@@ -44,3 +44,9 @@ yarn-error.*
 # Expo log
 expo.log
 .vercel
+
+# Supabase CLI cache, local DB backups, local Claude settings
+supabase/.temp/
+backup-*.json
+backup-*.sql
+.claude/settings.json
