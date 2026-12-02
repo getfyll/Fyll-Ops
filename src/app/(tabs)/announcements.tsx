@@ -12,6 +12,7 @@ import { useTabBarHeight } from '@/lib/useTabBarHeight';
 import { DESKTOP_PAGE_HEADER_MIN_HEIGHT, usePageHeadingStyle } from '@/lib/page-heading';
 import { storage } from '@/lib/storage';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 type AudienceType = 'all' | 'status' | 'source';
 type AnnouncementSection = 'compose' | 'setup';
@@ -140,6 +141,7 @@ const getAnnouncementTestErrorMessage = async (error: unknown) => {
 };
 
 export default function AnnouncementsScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
   const { announcementSection } = useLocalSearchParams<{ announcementSection?: string | string[] }>();
   const colors = useThemeColors();
@@ -403,7 +405,7 @@ export default function AnnouncementsScreen() {
                 borderColor: colors.border.light,
               }}
             >
-              <Text style={{ color: colors.text.primary, fontSize: 12, fontWeight: '500' }}>{tag}</Text>
+              <Text style={{ color: colors.text.primary, fontSize: 12, ...buttonLabelStyle }}>{tag}</Text>
               <Copy size={12} color={colors.text.secondary} />
             </Pressable>
           ))}
@@ -512,7 +514,7 @@ export default function AnnouncementsScreen() {
                     borderColor: colors.border.light,
                   }}
                 >
-                  <Text style={{ color: active ? (isDark ? '#000000' : '#FFFFFF') : colors.text.primary, fontSize: 13, fontWeight: '500' }}>
+                  <Text style={{ color: active ? (isDark ? '#000000' : '#FFFFFF') : colors.text.primary, fontSize: 13, ...buttonLabelStyle }}>
                     {section.label}
                   </Text>
                 </Pressable>
@@ -573,7 +575,7 @@ export default function AnnouncementsScreen() {
                 }}
               >
                 <View>
-                  <Text style={{ color: colors.text.primary, fontSize: 15, fontWeight: '500' }}>{selectedAudience.label}</Text>
+                  <Text style={{ color: colors.text.primary, fontSize: 15, ...buttonLabelStyle }}>{selectedAudience.label}</Text>
                   <Text style={{ color: colors.text.secondary, fontSize: 12, marginTop: 2 }}>{selectedAudience.helper}</Text>
                 </View>
                 <ChevronDown size={18} color={colors.text.secondary} />
@@ -598,7 +600,7 @@ export default function AnnouncementsScreen() {
                           borderBottomColor: colors.border.light,
                         }}
                       >
-                        <Text style={{ color: active ? colors.bg.primary : colors.text.primary, fontSize: 14, fontWeight: '500' }}>{option.label}</Text>
+                        <Text style={{ color: active ? colors.bg.primary : colors.text.primary, fontSize: 14, ...buttonLabelStyle }}>{option.label}</Text>
                       </Pressable>
                     );
                   })}
@@ -626,7 +628,7 @@ export default function AnnouncementsScreen() {
                             borderColor: active ? colors.text.primary : colors.border.light,
                           }}
                         >
-                          <Text style={{ color: active ? colors.bg.primary : colors.text.primary, fontSize: 13, fontWeight: '500' }}>{status}</Text>
+                          <Text style={{ color: active ? colors.bg.primary : colors.text.primary, fontSize: 13, ...buttonLabelStyle }}>{status}</Text>
                         </Pressable>
                       );
                     })}
@@ -655,7 +657,7 @@ export default function AnnouncementsScreen() {
                             borderColor: active ? colors.text.primary : colors.border.light,
                           }}
                         >
-                          <Text style={{ color: active ? colors.bg.primary : colors.text.primary, fontSize: 13, fontWeight: '500' }}>{source}</Text>
+                          <Text style={{ color: active ? colors.bg.primary : colors.text.primary, fontSize: 13, ...buttonLabelStyle }}>{source}</Text>
                         </Pressable>
                       );
                     })}
@@ -753,7 +755,7 @@ export default function AnnouncementsScreen() {
                 }}
               >
                 <Send size={17} color={canSend ? colors.bg.primary : colors.text.secondary} />
-                <Text style={{ color: canSend ? colors.bg.primary : colors.text.secondary, fontSize: 15, fontWeight: '600' }}>
+                <Text style={{ color: canSend ? colors.bg.primary : colors.text.secondary, fontSize: 15, ...buttonLabelStyle }}>
                   Send announcement
                 </Text>
               </Pressable>
@@ -830,7 +832,7 @@ export default function AnnouncementsScreen() {
                   }}
                 >
                   <Mail size={15} color={testEmailState === 'sending' ? colors.text.secondary : colors.bg.primary} />
-                  <Text style={{ color: testEmailState === 'sending' ? colors.text.secondary : colors.bg.primary, fontSize: 14, fontWeight: '600' }}>
+                  <Text style={{ color: testEmailState === 'sending' ? colors.text.secondary : colors.bg.primary, fontSize: 14, ...buttonLabelStyle }}>
                     {testEmailState === 'sending' ? 'Sending...' : 'Send test email'}
                   </Text>
                 </Pressable>
@@ -874,7 +876,7 @@ export default function AnnouncementsScreen() {
                       gap: 5,
                     }}
                   >
-                    <Text style={{ color: colors.text.secondary, fontSize: 12, fontWeight: '500' }}>
+                    <Text style={{ color: colors.text.secondary, fontSize: 12, ...buttonLabelStyle }}>
                       {showRecipientPreview ? 'Hide' : 'Show'}
                     </Text>
                     {showRecipientPreview ? (
@@ -1085,7 +1087,7 @@ export default function AnnouncementsScreen() {
                         borderColor: active ? colors.text.primary : colors.border.light,
                       }}
                     >
-                      <Text style={{ color: active ? colors.bg.primary : colors.text.primary, fontSize: 13, fontWeight: '500' }}>{mode.label}</Text>
+                      <Text style={{ color: active ? colors.bg.primary : colors.text.primary, fontSize: 13, ...buttonLabelStyle }}>{mode.label}</Text>
                     </Pressable>
                   );
                 })}

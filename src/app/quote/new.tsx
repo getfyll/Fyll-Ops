@@ -32,6 +32,7 @@ import {
 } from '@/lib/quotes';
 import { quotesQueryKey, saveQuote, useQuotes } from '@/lib/quotes-api';
 import { bankAccountSnapshot } from '@/lib/bank-account-regions';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 // New quote (and "edit quote" while the customer has not accepted yet): who it is for, what is in
 // it, how much they pay to start, and a private cost worksheet. Creating it gives a link to send.
@@ -55,6 +56,7 @@ const sameDay = (a: string, b: string) => new Date(a).toDateString() === new Dat
 type PickerRow = { key: string; productId: string; variantId: string; name: string; price: number; stock: number; imageUrl?: string };
 
 export default function NewQuoteScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
   const queryClient = useQueryClient();
   const palette = usePaymentsPalette();
@@ -283,7 +285,7 @@ export default function NewQuoteScreen() {
             onPress={async () => { await Clipboard.setStringAsync(link); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 1600); }}
             style={{ height: 36, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: linkCopied ? FYLL_LIME : palette.softFill }}
           >
-            <Text style={{ color: linkCopied ? FYLL_LIME_INK : palette.text, fontSize: fs(13), fontWeight: '600' }}>{linkCopied ? 'Copied' : 'Copy'}</Text>
+            <Text style={{ color: linkCopied ? FYLL_LIME_INK : palette.text, fontSize: fs(13), ...buttonLabelStyle }}>{linkCopied ? 'Copied' : 'Copy'}</Text>
           </Pressable>
         </View>
 
@@ -296,18 +298,18 @@ export default function NewQuoteScreen() {
 
         <View style={{ gap: 8 }}>
           <Pressable accessibilityRole="button" onPress={() => { void Linking.openURL(buildWhatsAppUrl(created.customerPhone, message)); }} style={(state) => limeButton({ pressed: state.pressed, hovered: isHovered(state) })}>
-            <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '700' }}>Send on WhatsApp</Text>
+            <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>Send on WhatsApp</Text>
           </Pressable>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Pressable accessibilityRole="button" onPress={() => { void Linking.openURL(link); }} style={(state) => ({ ...ghostButton(state), flex: 1 })}>
-              <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '600' }}>Preview as customer</Text>
+              <Text style={{ color: palette.text, fontSize: fs(14), ...buttonLabelStyle }}>Preview as customer</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => router.replace(`/quote/${created.id}` as never)} style={(state) => ({ ...ghostButton(state), flex: 1 })}>
-              <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '600' }}>View quote</Text>
+              <Text style={{ color: palette.text, fontSize: fs(14), ...buttonLabelStyle }}>View quote</Text>
             </Pressable>
           </View>
           <Pressable accessibilityRole="button" onPress={() => setCreated(null)} style={{ height: 36, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: palette.faint, fontSize: fs(13.5), fontWeight: '600' }}>Edit quote</Text>
+            <Text style={{ color: palette.faint, fontSize: fs(13.5), ...buttonLabelStyle }}>Edit quote</Text>
           </Pressable>
         </View>
       </QuoteScreenFrame>
@@ -346,7 +348,7 @@ export default function NewQuoteScreen() {
             style={(state) => ({ ...limeButton({ pressed: state.pressed, hovered: isHovered(state) }), opacity: canCreate ? (state.pressed ? 0.85 : 1) : 0.45 })}
           >
             {isSaving ? <ActivityIndicator color={FYLL_LIME_INK} /> : null}
-            <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '700' }}>
+            <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>
               {existing ? 'Save and re-send' : 'Create quote'}{totals.total > 0 ? ` · ${formatCurrency(totals.total)}` : ''}
             </Text>
           </Pressable>
@@ -414,7 +416,7 @@ export default function NewQuoteScreen() {
           style={(state) => ({ height: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.outline, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: isHovered(state) ? palette.softFill : 'transparent' })}
         >
           <Plus size={16} color={palette.textSoft} strokeWidth={2.4} />
-          <Text style={{ color: palette.textSoft, fontSize: fs(14), fontWeight: '600' }}>Add item</Text>
+          <Text style={{ color: palette.textSoft, fontSize: fs(14), ...buttonLabelStyle }}>Add item</Text>
           <Text style={hintStyle}>From inventory or custom</Text>
         </Pressable>
       </View>
@@ -431,7 +433,7 @@ export default function NewQuoteScreen() {
                 onPress={() => setDepositPercent(percent)}
                 style={{ flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? palette.inverseBg : palette.outline, backgroundColor: on ? palette.inverseBg : 'transparent' }}
               >
-                <Text style={{ color: on ? palette.inverseText : palette.textSoft, fontSize: fs(14.5), fontWeight: '600' }}>{percent === 100 ? 'Full' : `${percent}%`}</Text>
+                <Text style={{ color: on ? palette.inverseText : palette.textSoft, fontSize: fs(14.5), ...buttonLabelStyle }}>{percent === 100 ? 'Full' : `${percent}%`}</Text>
               </Pressable>
             );
           })}
@@ -462,7 +464,7 @@ export default function NewQuoteScreen() {
                 onPress={() => setValidUntil(endOfDayIso(days))}
                 style={{ flex: 1, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? palette.inverseBg : palette.outline, backgroundColor: on ? palette.inverseBg : 'transparent' }}
               >
-                <Text style={{ color: on ? palette.inverseText : palette.textSoft, fontSize: fs(13.5), fontWeight: '600' }}>{days} days</Text>
+                <Text style={{ color: on ? palette.inverseText : palette.textSoft, fontSize: fs(13.5), ...buttonLabelStyle }}>{days} days</Text>
               </Pressable>
             );
           })}
@@ -553,7 +555,7 @@ export default function NewQuoteScreen() {
                   onPress={() => setAddTab(tab)}
                   style={{ flex: 1, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: addTab === tab ? palette.inverseBg : 'transparent' }}
                 >
-                  <Text style={{ color: addTab === tab ? palette.inverseText : palette.muted, fontSize: fs(13.5), fontWeight: '600' }}>{tab === 'inventory' ? 'From inventory' : 'Custom item'}</Text>
+                  <Text style={{ color: addTab === tab ? palette.inverseText : palette.muted, fontSize: fs(13.5), ...buttonLabelStyle }}>{tab === 'inventory' ? 'From inventory' : 'Custom item'}</Text>
                 </Pressable>
               ))}
             </View>
@@ -612,7 +614,7 @@ export default function NewQuoteScreen() {
                   disabled={!draftName.trim() || numberOr(draftPrice) <= 0}
                   style={(state) => ({ ...limeButton({ pressed: state.pressed, hovered: isHovered(state) }), opacity: !draftName.trim() || numberOr(draftPrice) <= 0 ? 0.45 : 1 })}
                 >
-                  <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '700' }}>Add to quote</Text>
+                  <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>Add to quote</Text>
                 </Pressable>
               </View>
             )}

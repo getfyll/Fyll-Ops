@@ -17,35 +17,14 @@ import { formatCurrency, SOCIAL_CHECKOUT_EXPIRY_MS, type BankAccount, type Socia
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { bankAccountSnapshot } from '@/lib/bank-account-regions';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
+import { parseBill } from '@/lib/social-checkout-bill';
 
 // New payment link, presented over Payments: a centred dialog on desktop and
 // a bottom sheet on phones. Staff paste the bill they sent in the DM, we add
 // it up, and the right-hand preview shows exactly what the customer gets.
 
 const noWebOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
-
-type BillLine = { qty: number | null; name: string; amount: number };
-
-// "2x Gold hoop earrings  8,500" -> 2 × the business currency. Lines without a trailing
-// price are ignored; quantity is optional ("Delivery Lekki 5,000").
-const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-function parseBill(text: string, currencySymbol: string): BillLine[] {
-  const amountPattern = new RegExp(`^(?:(\\d+)\\s*[x×]\\s*)?(.+?)[\\s:–-]+(?:${escapeRegExp(currencySymbol)}|₦)?\\s*([\\d,]+(?:\\.\\d+)?)\\s*$`, 'i');
-  return text
-    .split('\n')
-    .map((raw) => raw.trim())
-    .filter(Boolean)
-    .map((line): BillLine | null => {
-      const match = line.match(amountPattern);
-      if (!match) return null;
-      const unit = Number(match[3].replace(/,/g, ''));
-      if (!Number.isFinite(unit) || unit <= 0) return null;
-      const qty = match[1] ? Number(match[1]) : null;
-      return { qty, name: match[2].trim(), amount: unit * (qty ?? 1) };
-    })
-    .filter((line): line is BillLine => Boolean(line));
-}
 
 const formatPlain = (value: number) => value.toLocaleString('en-NG', { maximumFractionDigits: 2 });
 
@@ -58,6 +37,7 @@ function formatExpiry(ms: number) {
 }
 
 export default function NewSocialCheckoutScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
   const queryClient = useQueryClient();
   const palette = usePaymentsPalette();
@@ -309,7 +289,7 @@ export default function NewSocialCheckoutScreen() {
           </View>
           {amountEdited && billLines.length > 0 ? (
             <Pressable onPress={() => setAmountEdited(false)} hitSlop={6}>
-              <Text style={{ color: palette.muted, fontSize: 12.5, fontWeight: '600' }}>Use bill total</Text>
+              <Text style={{ color: palette.muted, fontSize: 12.5, ...buttonLabelStyle }}>Use bill total</Text>
             </Pressable>
           ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 44, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: focusedField === 'amount' ? (palette.isDark ? 'rgba(213,224,87,0.6)' : '#111111') : palette.outline, backgroundColor: palette.page }}>
@@ -343,7 +323,7 @@ export default function NewSocialCheckoutScreen() {
           onPress={() => router.push('/payment-accounts' as never)}
           style={(state) => ({ padding: 14, borderRadius: 12, borderWidth: 1, borderColor: palette.warnBorder, backgroundColor: isHovered(state) ? palette.warnBg : 'transparent' })}
         >
-          <Text style={{ color: palette.warn, fontSize: 14, fontWeight: '600' }}>No bank accounts yet — add one</Text>
+          <Text style={{ color: palette.warn, fontSize: 14, ...buttonLabelStyle }}>No bank accounts yet — add one</Text>
         </Pressable>
       ) : (
         <>
@@ -370,7 +350,7 @@ export default function NewSocialCheckoutScreen() {
               </View>
             ) : null}
             {isDesktop ? (
-              <Text style={{ color: palette.textSoft, fontSize: 13, fontWeight: '600' }}>{showAccountPicker ? 'Done' : 'Change'}</Text>
+              <Text style={{ color: palette.textSoft, fontSize: 13, ...buttonLabelStyle }}>{showAccountPicker ? 'Done' : 'Change'}</Text>
             ) : showAccountPicker ? (
               <ChevronDown size={16} color={palette.faint} strokeWidth={2.2} />
             ) : (
@@ -435,7 +415,7 @@ export default function NewSocialCheckoutScreen() {
       style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.outline, backgroundColor: isHovered(state) ? palette.cardHover : 'transparent' })}
     >
       <Plus size={16} color={palette.textSoft} strokeWidth={2.2} />
-      <Text style={{ color: palette.textSoft, fontSize: 14, fontWeight: '600' }}>Add customer</Text>
+      <Text style={{ color: palette.textSoft, fontSize: 14, ...buttonLabelStyle }}>Add customer</Text>
       <Text style={{ color: palette.faint, fontSize: 12.5, flexShrink: 1 }} numberOfLines={1}>{isDesktop ? 'Optional · if you know them from the DM' : 'Optional'}</Text>
     </Pressable>
   );
@@ -450,7 +430,7 @@ export default function NewSocialCheckoutScreen() {
       {isCreating ? (
         <ActivityIndicator color={FYLL_LIME_INK} size="small" />
       ) : (
-        <Text style={{ color: isFormValid ? FYLL_LIME_INK : palette.faint, fontSize: isDesktop ? 14.5 : 15, fontWeight: '600' }}>
+        <Text style={{ color: isFormValid ? FYLL_LIME_INK : palette.faint, fontSize: isDesktop ? 14.5 : 15, ...buttonLabelStyle }}>
           {parsedAmount > 0 ? `Create link · ${formatCurrency(parsedAmount)}` : 'Create link'}
         </Text>
       )}
@@ -528,7 +508,7 @@ export default function NewSocialCheckoutScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, paddingLeft: 28, paddingRight: 20, borderTopWidth: 1, borderTopColor: palette.hairline }}>
       <View style={{ flex: 1 }}>{expiryNote}</View>
       <Pressable onPress={close} style={(state) => ghostButton(state)}>
-        <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>Cancel</Text>
+        <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Cancel</Text>
       </Pressable>
       {createButton(46)}
     </View>
@@ -560,16 +540,16 @@ export default function NewSocialCheckoutScreen() {
             style={(state) => ({ height: 36, paddingHorizontal: 12, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: isHovered(state) ? palette.outline : palette.softFill })}
           >
             {linkCopied ? <Check size={14} color={palette.text} strokeWidth={2.6} /> : null}
-            <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>{linkCopied ? 'Copied' : 'Copy'}</Text>
+            <Text style={{ color: palette.text, fontSize: 13, ...buttonLabelStyle }}>{linkCopied ? 'Copied' : 'Copy'}</Text>
           </Pressable>
         </View>
         <View style={{ width: '100%', flexDirection: isDesktop ? 'row' : 'column', gap: 8 }}>
           <Pressable accessibilityRole="button" onPress={handleCopyMessage} style={(state) => ({ ...limeButton(state, true, isDesktop ? 46 : 50), flex: isDesktop ? 1 : undefined })}>
             {messageCopied ? <Check size={16} color={FYLL_LIME_INK} strokeWidth={2.6} /> : null}
-            <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '600' }}>{messageCopied ? 'Message copied' : 'Copy message'}</Text>
+            <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>{messageCopied ? 'Message copied' : 'Copy message'}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={handleShareWhatsApp} style={(state) => ({ ...ghostButton(state, 46), flex: isDesktop ? 1 : undefined })}>
-            <Text style={{ color: palette.text, fontSize: 14.5, fontWeight: '600' }}>Share to WhatsApp</Text>
+            <Text style={{ color: palette.text, fontSize: 14.5, ...buttonLabelStyle }}>Share to WhatsApp</Text>
           </Pressable>
         </View>
         <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
@@ -579,7 +559,7 @@ export default function NewSocialCheckoutScreen() {
             style={(state) => ({ flex: isDesktop ? undefined : 1, height: 44, paddingHorizontal: 16, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1.5, borderColor: FYLL_LIME, backgroundColor: state.pressed || isHovered(state) ? 'rgba(213,224,87,0.14)' : 'transparent' })}
           >
             <ArrowUpRight size={15} color={palette.isDark ? FYLL_LIME : palette.limeOnSurface} strokeWidth={2.2} />
-            <Text style={{ color: palette.isDark ? FYLL_LIME : palette.limeOnSurface, fontSize: 13.5, fontWeight: '600' }}>View payment</Text>
+            <Text style={{ color: palette.isDark ? FYLL_LIME : palette.limeOnSurface, fontSize: 13.5, ...buttonLabelStyle }}>View payment</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -587,7 +567,7 @@ export default function NewSocialCheckoutScreen() {
             style={(state) => ({ flex: isDesktop ? undefined : 1, height: 44, paddingHorizontal: 16, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1.5, borderColor: FYLL_LIME, backgroundColor: state.pressed || isHovered(state) ? 'rgba(213,224,87,0.14)' : 'transparent' })}
           >
             <Plus size={15} color={palette.isDark ? FYLL_LIME : palette.limeOnSurface} strokeWidth={2.2} />
-            <Text style={{ color: palette.isDark ? FYLL_LIME : palette.limeOnSurface, fontSize: 13.5, fontWeight: '600' }}>Create another</Text>
+            <Text style={{ color: palette.isDark ? FYLL_LIME : palette.limeOnSurface, fontSize: 13.5, ...buttonLabelStyle }}>Create another</Text>
           </Pressable>
         </View>
       </View>

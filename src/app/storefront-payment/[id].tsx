@@ -20,6 +20,7 @@ import { SearchClearButton } from '@/components/SearchClearButton';
 import { ResolvedAttachmentImage } from '@/components/ResolvedAttachmentImage';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, InitialsAvatar, MoneyText, SectionLabel, isHovered, usePaymentsPalette, type StatusTone, useMobileFont, BackButton } from '@/components/payments/payments-ui';
 import { syncFyllOrderStatusToWooCommerce } from '@/lib/woocommerce';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 const SEPARATOR_LIGHT = '#EEEEEE';
 const SEPARATOR_DARK = '#333333';
@@ -932,6 +933,7 @@ const resolvePaymentDeliveryDetails = (payment: SharedPaymentRecord) => {
 
 export default function StorefrontPaymentDetailScreen() {
   const fs = useMobileFont();
+  const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -1791,7 +1793,7 @@ export default function StorefrontPaymentDetailScreen() {
           {canVerify ? (
             <Pressable onPress={() => verifyPaymentMutation.mutate()} disabled={verifyPaymentMutation.isPending || rejectPaymentMutation.isPending} style={(state) => ({ ...limeButton(state), flex: 1.3 })}>
               {verifyPaymentMutation.isPending ? <ActivityIndicator color={FYLL_LIME_INK} size="small" /> : <Check size={15} color={FYLL_LIME_INK} strokeWidth={2.6} />}
-              <Text style={{ color: FYLL_LIME_INK, fontSize: fs(14.5), fontWeight: '600' }}>{isCardPayment ? 'Mark card paid' : 'Approve'}</Text>
+              <Text style={{ color: FYLL_LIME_INK, fontSize: fs(14.5), ...buttonLabelStyle }}>{isCardPayment ? 'Mark card paid' : 'Approve'}</Text>
             </Pressable>
           ) : null}
           {canReject ? (
@@ -1804,7 +1806,7 @@ export default function StorefrontPaymentDetailScreen() {
               }
             }} disabled={rejectPaymentMutation.isPending || verifyPaymentMutation.isPending} style={(state) => ({ ...outlineButton(state, 46), flex: 1, borderColor: palette.dangerBorder })}>
               {rejectPaymentMutation.isPending ? <ActivityIndicator color={palette.danger} size="small" /> : <X size={15} color={palette.danger} strokeWidth={2.4} />}
-              <Text style={{ color: palette.danger, fontSize: fs(14.5), fontWeight: '600' }}>Reject</Text>
+              <Text style={{ color: palette.danger, fontSize: fs(14.5), ...buttonLabelStyle }}>Reject</Text>
             </Pressable>
           ) : null}
         </View>
@@ -1819,11 +1821,11 @@ export default function StorefrontPaymentDetailScreen() {
           <ChevronRight size={16} color={palette.faint} strokeWidth={2.2} />
         </Pressable>
         <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: palette.hairline }}>
-          <Pressable onPress={handleCreateLinkedOrder} style={(state) => ({ flex: 1, height: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) ? palette.cardHover : 'transparent' })}><Text style={{ color: palette.textSoft, fontSize: fs(13.5), fontWeight: '600' }}>New order</Text></Pressable>
+          <Pressable onPress={handleCreateLinkedOrder} style={(state) => ({ flex: 1, height: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) ? palette.cardHover : 'transparent' })}><Text style={{ color: palette.textSoft, fontSize: fs(13.5), ...buttonLabelStyle }}>New order</Text></Pressable>
           <View style={{ width: 1, backgroundColor: palette.hairline }} />
-          <Pressable onPress={handleOpenLinkOrder} style={(state) => ({ flex: 1, height: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) ? palette.cardHover : 'transparent' })}><Text style={{ color: palette.textSoft, fontSize: fs(13.5), fontWeight: '600' }}>Replace order</Text></Pressable>
+          <Pressable onPress={handleOpenLinkOrder} style={(state) => ({ flex: 1, height: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) ? palette.cardHover : 'transparent' })}><Text style={{ color: palette.textSoft, fontSize: fs(13.5), ...buttonLabelStyle }}>Replace order</Text></Pressable>
           <View style={{ width: 1, backgroundColor: palette.hairline }} />
-          <Pressable onPress={handleUnlinkOrder} style={(state) => ({ flex: 1, height: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) ? palette.cardHover : 'transparent' })}><Text style={{ color: palette.textSoft, fontSize: fs(13.5), fontWeight: '600' }}>Unlink</Text></Pressable>
+          <Pressable onPress={handleUnlinkOrder} style={(state) => ({ flex: 1, height: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) ? palette.cardHover : 'transparent' })}><Text style={{ color: palette.textSoft, fontSize: fs(13.5), ...buttonLabelStyle }}>Unlink</Text></Pressable>
         </View>
       </View>
     ) : isInactive ? (
@@ -1840,8 +1842,8 @@ export default function StorefrontPaymentDetailScreen() {
         {/* Orders are only created or linked once the payment is approved. */}
         {isVerified ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Pressable onPress={handleCreateLinkedOrder} style={(state) => ({ ...limeButton(state), flex: 1.3 })}><Text style={{ color: FYLL_LIME_INK, fontSize: fs(14.5), fontWeight: '600' }}>Create order</Text></Pressable>
-            <Pressable onPress={handleOpenLinkOrder} style={(state) => ({ ...outlineButton(state, 46), flex: 1 })}><Text style={{ color: palette.text, fontSize: fs(14.5), fontWeight: '600' }}>Link existing</Text></Pressable>
+            <Pressable onPress={handleCreateLinkedOrder} style={(state) => ({ ...limeButton(state), flex: 1.3 })}><Text style={{ color: FYLL_LIME_INK, fontSize: fs(14.5), ...buttonLabelStyle }}>Create order</Text></Pressable>
+            <Pressable onPress={handleOpenLinkOrder} style={(state) => ({ ...outlineButton(state, 46), flex: 1 })}><Text style={{ color: palette.text, fontSize: fs(14.5), ...buttonLabelStyle }}>Link existing</Text></Pressable>
           </View>
         ) : null}
       </View>
@@ -1852,7 +1854,7 @@ export default function StorefrontPaymentDetailScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
           <InitialsAvatar name={customerName} palette={palette} />
           <View style={{ flex: 1, gap: 2 }}><Text style={{ color: palette.faint, fontSize: fs(12) }}>Customer</Text><Text style={{ color: customerName ? palette.text : palette.faint, fontSize: fs(15), fontWeight: '500' }} numberOfLines={1}>{customerName || 'Not provided'}</Text></View>
-          {customerPhone ? <Pressable onPress={() => { void Linking.openURL(`tel:${customerPhone}`); }} hitSlop={8}><Text style={{ color: palette.limeOnSurface, fontSize: fs(13.5), fontWeight: '600' }}>Call</Text></Pressable> : null}
+          {customerPhone ? <Pressable onPress={() => { void Linking.openURL(`tel:${customerPhone}`); }} hitSlop={8}><Text style={{ color: palette.limeOnSurface, fontSize: fs(13.5), ...buttonLabelStyle }}>Call</Text></Pressable> : null}
         </View>
         {[
           customerPhone ? { key: 'phone', icon: Phone, value: customerPhone } : null,
@@ -1893,11 +1895,11 @@ export default function StorefrontPaymentDetailScreen() {
         <SectionLabel palette={palette}>{payment.paymentLinkUrl ? 'Payment link' : 'Payment reference'}</SectionLabel>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 14, paddingRight: 8, borderRadius: 12, backgroundColor: palette.inset, borderWidth: 1, borderColor: palette.hairline }}>
           <Text style={{ flex: 1, color: palette.textSoft, fontSize: fs(13.5) }} numberOfLines={1} selectable>{payment.paymentLinkUrl?.replace(/^https?:\/\//, '') || paymentReference}</Text>
-          <Pressable onPress={() => { void Clipboard.setStringAsync(payment.paymentLinkUrl || paymentReference); setSummaryCopied(true); setTimeout(() => setSummaryCopied(false), 1800); }} style={(state) => ({ height: 32, paddingHorizontal: 10, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: isHovered(state) ? palette.cardHover : palette.softFill })}>{summaryCopied ? <Check size={13} color={palette.text} strokeWidth={2.6} /> : <Copy size={13} color={palette.text} strokeWidth={2.2} />}<Text style={{ color: palette.text, fontSize: fs(12.5), fontWeight: '600' }}>{summaryCopied ? 'Copied' : 'Copy'}</Text></Pressable>
+          <Pressable onPress={() => { void Clipboard.setStringAsync(payment.paymentLinkUrl || paymentReference); setSummaryCopied(true); setTimeout(() => setSummaryCopied(false), 1800); }} style={(state) => ({ height: 32, paddingHorizontal: 10, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: isHovered(state) ? palette.cardHover : palette.softFill })}>{summaryCopied ? <Check size={13} color={palette.text} strokeWidth={2.6} /> : <Copy size={13} color={palette.text} strokeWidth={2.2} />}<Text style={{ color: palette.text, fontSize: fs(12.5), ...buttonLabelStyle }}>{summaryCopied ? 'Copied' : 'Copy'}</Text></Pressable>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Pressable onPress={handleCopySummary} style={(state) => ({ ...outlineButton(state), flex: 1 })}><Copy size={15} color={palette.text} strokeWidth={2} /><Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '600' }}>Copy summary</Text></Pressable>
-          {canEditPaymentAmount ? <Pressable onPress={() => { setEditAmount(String(payment.amount || '')); setIsEditingAmount((current) => !current); }} style={(state) => ({ ...outlineButton(state), flex: 1 })}>{isEditingAmount ? <X size={15} color={palette.text} strokeWidth={2.2} /> : <Pencil size={15} color={palette.text} strokeWidth={2} />}<Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '600' }}>{isEditingAmount ? 'Cancel edit' : 'Edit payment'}</Text></Pressable> : null}
+          <Pressable onPress={handleCopySummary} style={(state) => ({ ...outlineButton(state), flex: 1 })}><Copy size={15} color={palette.text} strokeWidth={2} /><Text style={{ color: palette.text, fontSize: fs(14), ...buttonLabelStyle }}>Copy summary</Text></Pressable>
+          {canEditPaymentAmount ? <Pressable onPress={() => { setEditAmount(String(payment.amount || '')); setIsEditingAmount((current) => !current); }} style={(state) => ({ ...outlineButton(state), flex: 1 })}>{isEditingAmount ? <X size={15} color={palette.text} strokeWidth={2.2} /> : <Pencil size={15} color={palette.text} strokeWidth={2} />}<Text style={{ color: palette.text, fontSize: fs(14), ...buttonLabelStyle }}>{isEditingAmount ? 'Cancel edit' : 'Edit payment'}</Text></Pressable> : null}
         </View>
         <Text style={{ color: palette.faint, fontSize: fs(12.5) }}>Use this reference for support and reconciliation.</Text>
       </View>
@@ -1914,7 +1916,7 @@ export default function StorefrontPaymentDetailScreen() {
       <View style={{ ...cardStyle, padding: 16, gap: 12 }}>
         <SectionLabel palette={palette}>Edit payment amount</SectionLabel>
         <TextInput value={editAmount} onChangeText={setEditAmount} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={palette.faint} style={[{ minHeight: 48, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: palette.outline, backgroundColor: palette.inputBg, color: palette.text, fontSize: 18, fontWeight: '600' }, noWebOutline]} />
-        <View style={{ flexDirection: 'row', gap: 8 }}><Pressable onPress={() => setIsEditingAmount(false)} style={(state) => ({ ...outlineButton(state), flex: 1 })}><Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '600' }}>Cancel</Text></Pressable><Pressable onPress={() => updatePaymentAmountMutation.mutate()} style={(state) => ({ ...limeButton(state, 44), flex: 1.3 })}>{updatePaymentAmountMutation.isPending ? <ActivityIndicator color={FYLL_LIME_INK} size="small" /> : <Save size={15} color={FYLL_LIME_INK} strokeWidth={2.2} />}<Text style={{ color: FYLL_LIME_INK, fontSize: fs(14), fontWeight: '600' }}>Save changes</Text></Pressable></View>
+        <View style={{ flexDirection: 'row', gap: 8 }}><Pressable onPress={() => setIsEditingAmount(false)} style={(state) => ({ ...outlineButton(state), flex: 1 })}><Text style={{ color: palette.text, fontSize: fs(14), ...buttonLabelStyle }}>Cancel</Text></Pressable><Pressable onPress={() => updatePaymentAmountMutation.mutate()} style={(state) => ({ ...limeButton(state, 44), flex: 1.3 })}>{updatePaymentAmountMutation.isPending ? <ActivityIndicator color={FYLL_LIME_INK} size="small" /> : <Save size={15} color={FYLL_LIME_INK} strokeWidth={2.2} />}<Text style={{ color: FYLL_LIME_INK, fontSize: fs(14), ...buttonLabelStyle }}>Save changes</Text></Pressable></View>
       </View>
     ) : null;
 
@@ -2022,7 +2024,7 @@ export default function StorefrontPaymentDetailScreen() {
               {!isDesktop ? <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: palette.outline, marginBottom: 10 }} /> : null}
               {moreActions.map((action) => {
                 const Icon = action.icon;
-                return <Pressable key={action.key} onPress={() => { setShowMoreActions(false); action.onPress(); }} style={(state) => ({ height: 52, borderRadius: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: state.pressed || isHovered(state) ? palette.softFill : 'transparent' })}><Icon size={18} color={palette.muted} strokeWidth={2.1} /><Text style={{ color: palette.text, fontSize: fs(15), fontWeight: '500' }}>{action.label}</Text></Pressable>;
+                return <Pressable key={action.key} onPress={() => { setShowMoreActions(false); action.onPress(); }} style={(state) => ({ height: 52, borderRadius: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: state.pressed || isHovered(state) ? palette.softFill : 'transparent' })}><Icon size={18} color={palette.muted} strokeWidth={2.1} /><Text style={{ color: palette.text, fontSize: fs(15), ...buttonLabelStyle }}>{action.label}</Text></Pressable>;
               })}
             </Pressable>
           </Pressable>

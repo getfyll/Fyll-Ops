@@ -16,6 +16,7 @@ import { useTabBarHeight } from '@/lib/useTabBarHeight';
 import type { AuditLog, AuditLogActivity, AuditLogActivityChange, AuditLogItem } from '@/lib/state/fyll-store';
 import type { ThemeColors } from '@/lib/theme';
 import { getAccuracyPercentage, getVarianceBreakdown } from './utils';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 interface AuditDetailViewProps {
   isDark: boolean;
@@ -46,6 +47,7 @@ export function AuditDetailView({
   onSave,
   onRestart,
 }: AuditDetailViewProps) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const [isEditing, setIsEditing] = React.useState(false);
   const [draftCounts, setDraftCounts] = React.useState<Record<string, string>>({});
   const [draftExpectedCounts, setDraftExpectedCounts] = React.useState<Record<string, string>>({});
@@ -186,7 +188,7 @@ export function AuditDetailView({
       })}
     >
       {icon}
-      <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: palette.text, fontSize: fs(14), ...buttonLabelStyle }}>{label}</Text>
     </Pressable>
   );
 
@@ -214,7 +216,7 @@ export function AuditDetailView({
         })}
       >
         <Check size={15} color={hasInvalidDraft ? palette.faint : FYLL_LIME_INK} strokeWidth={2.4} />
-        <Text style={{ color: hasInvalidDraft ? palette.faint : FYLL_LIME_INK, fontSize: fs(14), fontWeight: '600' }}>Save changes</Text>
+        <Text style={{ color: hasInvalidDraft ? palette.faint : FYLL_LIME_INK, fontSize: fs(14), ...buttonLabelStyle }}>Save changes</Text>
       </Pressable>
     </>
   );

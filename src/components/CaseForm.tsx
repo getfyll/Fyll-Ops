@@ -66,6 +66,7 @@ import useFyllStore, {
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { SearchClearButton } from '@/components/SearchClearButton';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 // Get icon for case type
 const getCaseTypeIcon = (type: CaseType, color: string, size: number = 18) => {
@@ -169,6 +170,7 @@ export function CaseForm({
   initialCaseType,
   enableReturnDetails,
 }: CaseFormProps) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const [bricolageLoaded] = useFonts({ BricolageGrotesque_500Medium, BricolageGrotesque_700Bold });
   const colors = useThemeColors();
   const palette = usePaymentsPalette();
@@ -806,7 +808,7 @@ export function CaseForm({
                         className="px-3 py-2 rounded-full active:opacity-80"
                         style={{ backgroundColor: colors.bg.primary, borderWidth: 1, borderColor: formBorder }}
                       >
-                        <Text style={{ color: colors.text.secondary }} className="text-xs font-semibold">
+                        <Text style={{ color: colors.text.secondary, ...buttonLabelStyle }} className="text-xs">
                           Clear
                         </Text>
                       </Pressable>
@@ -1013,7 +1015,7 @@ export function CaseForm({
               }}
             >
               <ImageIcon size={22} color={colors.text.muted} strokeWidth={1.6} />
-              <Text style={{ color: colors.text.primary }} className="text-sm font-semibold mt-3">
+              <Text style={{ color: colors.text.primary, ...buttonLabelStyle }} className="text-sm mt-3">
                 Upload proof images
               </Text>
               <Text style={{ color: colors.text.tertiary }} className="text-xs mt-1">
@@ -1227,7 +1229,7 @@ export function CaseForm({
                     style={{ flex: 1, height: 38, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: isSelected ? (p === 'Low' ? palette.softFill : `${priorityColor}2E`) : 'transparent' }}
                   >
                     {isSelected ? <Flag size={13} color={priorityColor} strokeWidth={2.4} /> : null}
-                    <Text style={{ color: isSelected ? priorityColor : palette.muted, fontSize: 13, fontWeight: '600' }}>{p}</Text>
+                    <Text style={{ color: isSelected ? priorityColor : palette.muted, fontSize: 13, ...buttonLabelStyle }}>{p}</Text>
                   </Pressable>
                 );
               })}
@@ -1274,7 +1276,7 @@ export function CaseForm({
               }}
               className="mt-2"
             >
-              <Text style={{ color: palette.limeOnSurface }} className="text-xs font-semibold">
+              <Text style={{ color: palette.limeOnSurface, ...buttonLabelStyle }} className="text-xs">
                 Customize case statuses in Settings
               </Text>
             </Pressable>
@@ -1327,7 +1329,7 @@ export function CaseForm({
                   onPress={handleSave}
                   style={({ pressed }) => ({ height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? FYLL_LIME_HOVER : FYLL_LIME })}
                 >
-                  <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '600' }}>
+                  <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>
                     {isEditing ? 'Update case' : 'Create case'}
                   </Text>
                 </Pressable>

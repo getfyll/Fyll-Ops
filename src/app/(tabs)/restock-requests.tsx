@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BricolageGrotesque_600SemiBold, useFonts } from '@expo-google-fonts/bricolage-grotesque';
@@ -32,7 +32,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 type PickedItem = { productId?: string; variantId?: string; itemName: string; variantLabel?: string };
 // Lime button labels: Bricolage SemiBold, 14px.
-function ButtonText({ style, children }: { style?: { color: string }; children: React.ReactNode }) {
+function ButtonText({ style, children }: { style?: StyleProp<TextStyle>; children: React.ReactNode }) {
   const [loaded] = useFonts({ BricolageGrotesque_600SemiBold });
   return (
     <Text style={[{ fontSize: 14, fontWeight: '600' }, style, loaded ? { fontFamily: 'BricolageGrotesque_600SemiBold', fontWeight: '400' } : null]}>{children}</Text>
@@ -240,34 +240,34 @@ export default function RestockRequestsScreen() {
       <>
             {request.status === 'requested' ? (
               <Pressable onPress={() => changeStatus(request, 'ordered')} style={(state) => ({ ...pill, borderColor: FYLL_LIME, backgroundColor: isHovered(state) ? FYLL_LIME_HOVER : FYLL_LIME })}>
-                <Text style={{ color: FYLL_LIME_INK, fontSize: font, fontWeight: '600' }}>Mark ordered</Text>
+                <ButtonText style={{ color: FYLL_LIME_INK, fontSize: font }}>Mark ordered</ButtonText>
               </Pressable>
             ) : null}
             {request.status === 'ordered' ? (
               <Pressable onPress={() => changeStatus(request, 'received')} style={(state) => ({ ...pill, borderColor: FYLL_LIME, backgroundColor: isHovered(state) ? FYLL_LIME_HOVER : FYLL_LIME })}>
                 <Check size={14} color={FYLL_LIME_INK} strokeWidth={2.4} />
-                <Text style={{ color: FYLL_LIME_INK, fontSize: font, fontWeight: '600' }}>Mark received</Text>
+                <ButtonText style={{ color: FYLL_LIME_INK, fontSize: font }}>Mark received</ButtonText>
               </Pressable>
             ) : null}
             {isRestockRequestOpen(request) ? (
               <Pressable onPress={() => askAgain(request)} style={(state) => ({ ...pill, backgroundColor: isHovered(state) ? palette.softFill : 'transparent' })}>
                 <Plus size={14} color={palette.text} strokeWidth={2.2} />
-                <Text style={{ color: palette.text, fontSize: font, fontWeight: '600' }}>Me too</Text>
+                <ButtonText style={{ color: palette.text, fontSize: font }}>Me too</ButtonText>
               </Pressable>
             ) : null}
             {isRestockRequestOpen(request) && canManage ? (
               <Pressable onPress={() => setDeclining(request)} style={(state) => ({ ...pill, backgroundColor: isHovered(state) ? palette.softFill : 'transparent' })}>
-                <Text style={{ color: palette.muted, fontSize: font, fontWeight: '600' }}>Decline</Text>
+                <ButtonText style={{ color: palette.muted, fontSize: font }}>Decline</ButtonText>
               </Pressable>
             ) : null}
             {request.status === 'ordered' ? (
               <Pressable onPress={() => changeStatus(request, 'requested')} style={(state) => ({ ...pill, backgroundColor: isHovered(state) ? palette.softFill : 'transparent' })}>
-                <Text style={{ color: palette.muted, fontSize: font, fontWeight: '600' }}>Undo</Text>
+                <ButtonText style={{ color: palette.muted, fontSize: font }}>Undo</ButtonText>
               </Pressable>
             ) : null}
             {!isRestockRequestOpen(request) ? (
               <Pressable onPress={() => changeStatus(request, 'requested')} style={(state) => ({ ...pill, backgroundColor: isHovered(state) ? palette.softFill : 'transparent' })}>
-                <Text style={{ color: palette.text, fontSize: font, fontWeight: '600' }}>Reopen</Text>
+                <ButtonText style={{ color: palette.text, fontSize: font }}>Reopen</ButtonText>
               </Pressable>
             ) : null}
             {canRemove(request) ? (
@@ -348,12 +348,12 @@ export default function RestockRequestsScreen() {
               {primary ? (
                 <Pressable onPress={() => changeStatus(request, primary.status)} style={(state) => ({ height: 28, paddingHorizontal: 12, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: isHovered(state) ? FYLL_LIME_HOVER : FYLL_LIME, opacity: state.pressed ? 0.8 : 1 })}>
                   <Check size={13} color={FYLL_LIME_INK} strokeWidth={2.6} />
-                  <Text style={{ color: FYLL_LIME_INK, fontSize: 12.5, fontWeight: '600' }}>{primary.label}</Text>
+                  <ButtonText style={{ color: FYLL_LIME_INK, fontSize: 12.5 }}>{primary.label}</ButtonText>
                 </Pressable>
               ) : null}
               {isRestockRequestOpen(request) && canManage ? (
                 <Pressable onPress={() => setDeclining(request)} style={(state) => ({ height: 28, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, justifyContent: 'center', backgroundColor: isHovered(state) ? palette.softFill : 'transparent' })}>
-                  <Text style={{ color: palette.muted, fontSize: 12.5, fontWeight: '600' }}>Decline</Text>
+                  <ButtonText style={{ color: palette.muted, fontSize: 12.5 }}>Decline</ButtonText>
                 </Pressable>
               ) : null}
               {items.length > 0 ? (
@@ -400,7 +400,7 @@ export default function RestockRequestsScreen() {
             {primary ? (
               <Pressable onPress={() => changeStatus(request, primary.status)} style={(state) => ({ height: 26, paddingHorizontal: 10, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: FYLL_LIME, opacity: state.pressed ? 0.8 : 1 })}>
                 <Check size={11} color={FYLL_LIME_INK} strokeWidth={2.8} />
-                <Text style={{ color: FYLL_LIME_INK, fontSize: 10, fontWeight: '600' }}>{primary.label}</Text>
+                <ButtonText style={{ color: FYLL_LIME_INK, fontSize: 10 }}>{primary.label}</ButtonText>
               </Pressable>
             ) : null}
             {items.length > 0 ? <RowMenu items={items} palette={palette} /> : <View style={{ width: 30 }} />}
@@ -507,7 +507,7 @@ export default function RestockRequestsScreen() {
             <View style={{ alignItems: 'center', paddingVertical: 40, gap: 10 }}>
               <Text style={{ color: palette.muted, fontSize: fs(14), textAlign: 'center' }}>Couldn't load requests.</Text>
               <Pressable onPress={() => requestsQuery.refetch()} style={{ ...ghostPill }}>
-                <Text style={{ color: palette.text, fontSize: fs(13), fontWeight: '600' }}>Try again</Text>
+                <ButtonText style={{ color: palette.text, fontSize: fs(13) }}>Try again</ButtonText>
               </Pressable>
             </View>
           ) : visible.length === 0 ? (
@@ -693,7 +693,7 @@ function RequestSheet({
                     })}
                     <Pressable onPress={() => { togglePick({ itemName: search.trim() }); setSearch(''); }} style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: isHovered(state) || state.pressed ? palette.nudgeBg : 'transparent' })}>
                       <Plus size={15} color={palette.limeOnSurface} strokeWidth={2.4} />
-                      <Text style={{ color: palette.limeOnSurface, fontSize: 14, fontWeight: '600', flex: 1 }} numberOfLines={1}>{`Add "${search.trim()}" as a new item`}</Text>
+                      <ButtonText style={{ color: palette.limeOnSurface, fontSize: 14, flex: 1 }}>{`Add "${search.trim()}" as a new item`}</ButtonText>
                     </Pressable>
                   </View>
                 ) : null}
@@ -780,10 +780,10 @@ function DeclineSheet({ request, palette, onClose, onConfirm }: { request: Resto
             />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Pressable onPress={onClose} style={{ flex: 1, height: 46, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>Cancel</Text>
+                <ButtonText style={{ color: palette.text }}>Cancel</ButtonText>
               </Pressable>
               <Pressable onPress={() => onConfirm(note)} style={{ flex: 1, height: 46, borderRadius: 999, backgroundColor: palette.inverseBg, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: palette.inverseText, fontSize: 14, fontWeight: '600' }}>Decline</Text>
+                <ButtonText style={{ color: palette.inverseText }}>Decline</ButtonText>
               </Pressable>
             </View>
           </Pressable>
@@ -844,7 +844,7 @@ function RowMenu({ items, palette }: { items: RowMenuItem[]; palette: PaymentsPa
                   onPress={() => { close(); item.onPress(); }}
                   style={(state) => ({ height: 38, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: state.pressed || isHovered(state) ? (palette.isDark ? 'rgba(255,255,255,0.06)' : '#F4F4F4') : 'transparent' })}
                 >
-                  <Text style={{ color: item.danger ? palette.danger : palette.text, fontSize: 12, fontWeight: '500' }}>{item.label}</Text>
+                  <ButtonText style={{ color: item.danger ? palette.danger : palette.text, fontSize: 12 }}>{item.label}</ButtonText>
                 </Pressable>
               ))}
             </Pressable>

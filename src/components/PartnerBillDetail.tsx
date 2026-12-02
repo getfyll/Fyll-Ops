@@ -9,6 +9,7 @@ import useFyllStore, { formatCurrency, type PartnerBillStatus, type PartnerJob }
 import { useThemeColors } from '@/lib/theme';
 import { useTabBarHeight } from '@/lib/useTabBarHeight';
 import { FYLL_LIME, FYLL_LIME_INK, MoneyText, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 const BILL_STATUS_META: Record<PartnerBillStatus, { label: string; bg: string; text: string }> = {
   pending: { label: 'Pending', bg: 'rgba(180, 83, 9, 0.1)', text: '#B45309' },
@@ -59,6 +60,7 @@ export function PartnerBillDetail({ billId, onClose, embedded = false }: {
   onClose: () => void;
   embedded?: boolean;
 }) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const colors = useThemeColors();
   const palette = usePaymentsPalette();
   const tabBarHeight = useTabBarHeight();
@@ -253,7 +255,7 @@ export function PartnerBillDetail({ billId, onClose, embedded = false }: {
             onPress={onClose}
             style={{ marginTop: 16, height: 46, borderRadius: 999, backgroundColor: FYLL_LIME, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' }}
           >
-            <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 14 }}>{embedded ? 'Close' : 'Back to bills'}</MoneyText>
+            <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>{embedded ? 'Close' : 'Back to bills'}</Text>
           </Pressable>
         </View>
       </View>
@@ -404,7 +406,7 @@ export function PartnerBillDetail({ billId, onClose, embedded = false }: {
                 onPress={handleReject}
                 style={{ flex: 1, height: 46, borderRadius: 999, backgroundColor: palette.dangerBg, borderWidth: 1, borderColor: palette.dangerBorder, alignItems: 'center', justifyContent: 'center' }}
               >
-                <MoneyText style={{ color: palette.danger, fontSize: 14 }}>Reject</MoneyText>
+                <Text style={{ color: palette.danger, fontSize: 14, ...buttonLabelStyle }}>Reject</Text>
               </Pressable>
               <Pressable
                 onPress={handleApprove}
@@ -412,7 +414,7 @@ export function PartnerBillDetail({ billId, onClose, embedded = false }: {
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Check size={15} color={FYLL_LIME_INK} strokeWidth={2.4} />
-                  <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 14 }}>Approve</MoneyText>
+                  <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>Approve</Text>
                 </View>
               </Pressable>
             </View>
@@ -454,9 +456,9 @@ export function PartnerBillDetail({ billId, onClose, embedded = false }: {
                   justifyContent: 'center',
                 }}
               >
-                <MoneyText style={{ color: noteDraft.trim() ? FYLL_LIME_INK : palette.faint, fontSize: 14 }}>
+                <Text style={{ color: noteDraft.trim() ? FYLL_LIME_INK : palette.faint, fontSize: 14, ...buttonLabelStyle }}>
                   Submit query
-                </MoneyText>
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -467,7 +469,7 @@ export function PartnerBillDetail({ billId, onClose, embedded = false }: {
               onPress={handleMarkPaid}
               style={{ height: 46, borderRadius: 999, backgroundColor: FYLL_LIME, alignItems: 'center', justifyContent: 'center' }}
             >
-              <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 14 }}>Mark paid</MoneyText>
+              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>Mark paid</Text>
             </Pressable>
           </View>
         ) : bill.status === 'paid' && editingPaidDate ? (
@@ -481,7 +483,7 @@ export function PartnerBillDetail({ billId, onClose, embedded = false }: {
                 }}
                 style={{ flex: 1, height: 46, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, alignItems: 'center', justifyContent: 'center' }}
               >
-                <MoneyText style={{ color: palette.text, fontSize: 14 }}>Cancel</MoneyText>
+                <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -491,7 +493,7 @@ export function PartnerBillDetail({ billId, onClose, embedded = false }: {
                 disabled={!paidDateChanged}
                 style={{ flex: 1, height: 46, borderRadius: 999, backgroundColor: paidDateChanged ? FYLL_LIME : palette.softFill, alignItems: 'center', justifyContent: 'center' }}
               >
-                <MoneyText style={{ color: paidDateChanged ? FYLL_LIME_INK : palette.faint, fontSize: 14 }}>Save date</MoneyText>
+                <Text style={{ color: paidDateChanged ? FYLL_LIME_INK : palette.faint, fontSize: 14, ...buttonLabelStyle }}>Save date</Text>
               </Pressable>
             </View>
           </View>
@@ -604,7 +606,7 @@ export function PartnerBillDetail({ billId, onClose, embedded = false }: {
                     onPress={() => setShowPaidDatePicker(false)}
                     style={{ marginTop: 12, height: 46, width: '100%', borderRadius: 999, backgroundColor: FYLL_LIME, alignItems: 'center', justifyContent: 'center' }}
                   >
-                    <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 14 }}>Done</MoneyText>
+                    <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>Done</Text>
                   </Pressable>
                 ) : null}
               </View>

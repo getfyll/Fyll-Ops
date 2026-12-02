@@ -14,6 +14,7 @@ import { AuditActionModal } from '@/components/inventory-audit/AuditActionModal'
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import type { AuditItem, AuditStatusFilter } from '@/components/inventory-audit/types';
 import { buildAuditItems, buildCategorySections, buildWarehouseAuditItems, getAuditProgress, getLiveVarianceBreakdown, isAuditableProduct, parseCount, reconcileAuditItemsWithInventory } from '@/components/inventory-audit/utils';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 type AuditView = 'home' | 'counting' | 'history' | 'detail';
 type AuditScope = 'products' | 'warehouse';
@@ -46,6 +47,7 @@ interface StoredAuditDraft {
 }
 
 export default function InventoryAuditScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
   const colors = useThemeColors();
   const isDark = useResolvedThemeMode() === 'dark';
@@ -627,7 +629,7 @@ export default function InventoryAuditScreen() {
               className="rounded-2xl px-4 py-4 mb-3"
               style={{ backgroundColor: colors.bg.secondary, borderWidth: 1, borderColor: colors.border.light }}
             >
-              <Text style={{ color: colors.text.primary }} className="text-base font-bold">Products</Text>
+              <Text style={{ color: colors.text.primary, fontSize: 16, ...buttonLabelStyle }}>Products</Text>
               <Text style={{ color: colors.text.tertiary }} className="text-xs mt-0.5">{catalogSkuCount} stock SKUs</Text>
             </Pressable>
             <Pressable
@@ -638,14 +640,14 @@ export default function InventoryAuditScreen() {
               className="rounded-2xl px-4 py-4"
               style={{ backgroundColor: colors.bg.secondary, borderWidth: 1, borderColor: colors.border.light }}
             >
-              <Text style={{ color: colors.text.primary }} className="text-base font-bold">Warehouse</Text>
+              <Text style={{ color: colors.text.primary, fontSize: 16, ...buttonLabelStyle }}>Warehouse</Text>
               <Text style={{ color: colors.text.tertiary }} className="text-xs mt-0.5">{warehouseAuditItemCount} materials and packaging items</Text>
             </Pressable>
             <Pressable
               onPress={() => setShowScopePrompt(false)}
               className="h-12 rounded-full items-center justify-center mt-4"
             >
-              <Text style={{ color: colors.text.secondary }} className="text-sm font-semibold">Cancel</Text>
+              <Text style={{ color: colors.text.secondary, fontSize: 14, ...buttonLabelStyle }}>Cancel</Text>
             </Pressable>
           </Pressable>
         </Pressable>

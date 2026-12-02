@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { usePageHeadingStyle } from '@/lib/page-heading';
 import { useTabBarHeight } from '@/lib/useTabBarHeight';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAILY_COUNT_SIZE = 12;
@@ -89,6 +90,7 @@ export function AuditOverview({
   products, orders, logs, hasActiveAudit, countedItems, totalItems,
   onBack, onStartDaily, onFullCount, onResume, onDiscard, onOpenLog, onOpenHistory, onViewOrders,
 }: AuditOverviewProps) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const palette = usePaymentsPalette();
   const tabBarHeight = useTabBarHeight();
   const { isMobile, width } = useBreakpoint();
@@ -271,13 +273,13 @@ export function AuditOverview({
 
   const ghost = (text: string, onPress: () => void, extra: object = {}) => (
     <Pressable onPress={onPress} style={(state) => ({ height: 40, paddingHorizontal: 16, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderColor: palette.outline, backgroundColor: isHovered(state) ? palette.softFill : 'transparent', opacity: state.pressed ? 0.75 : 1, ...extra })}>
-      <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>{text}</Text>
+      <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>{text}</Text>
     </Pressable>
   );
   const lime = (text: string, onPress: () => void, disabled = false, icon = false) => (
     <Pressable onPress={onPress} disabled={disabled} style={(state) => ({ height: 40, paddingHorizontal: 16, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: isHovered(state) ? FYLL_LIME_HOVER : FYLL_LIME, opacity: disabled ? 0.5 : state.pressed ? 0.85 : 1 })}>
       {icon ? <ClipboardCheck size={15} color={FYLL_LIME_INK} strokeWidth={2.2} /> : null}
-      <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>{text}</Text>
+      <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>{text}</Text>
     </Pressable>
   );
 
@@ -468,10 +470,10 @@ export function AuditOverview({
             <Text style={{ color: palette.muted, fontSize: fs(12.5), lineHeight: 18 }}>{review.body}</Text>
             <View style={{ flexDirection: 'row', gap: 8, paddingTop: 6 }}>
               <Pressable onPress={review.primary.onPress} style={(state) => ({ height: 30, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: palette.inverseBg, opacity: state.pressed ? 0.8 : 1 })}>
-                <Text style={{ color: palette.inverseText, fontSize: fs(13), fontWeight: '600' }}>{review.primary.label}</Text>
+                <Text style={{ color: palette.inverseText, fontSize: fs(13), ...buttonLabelStyle }}>{review.primary.label}</Text>
               </Pressable>
               <Pressable onPress={review.secondary.onPress} style={(state) => ({ height: 30, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: palette.outline, backgroundColor: isHovered(state) ? palette.softFill : 'transparent' })}>
-                <Text style={{ color: palette.textSoft, fontSize: fs(13), fontWeight: '600' }}>{review.secondary.label}</Text>
+                <Text style={{ color: palette.textSoft, fontSize: fs(13), ...buttonLabelStyle }}>{review.secondary.label}</Text>
               </Pressable>
             </View>
           </View>
@@ -511,7 +513,7 @@ export function AuditOverview({
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 14, paddingBottom: 10 }}>
         <Text style={h2}>Past counts</Text>
         {logStats.length > 8 ? (
-          <Pressable onPress={onOpenHistory}><Text style={{ color: palette.muted, fontSize: fs(13), fontWeight: '600' }}>View all</Text></Pressable>
+          <Pressable onPress={onOpenHistory}><Text style={{ color: palette.muted, fontSize: fs(13), ...buttonLabelStyle }}>View all</Text></Pressable>
         ) : null}
       </View>
       {logStats.length === 0 ? (

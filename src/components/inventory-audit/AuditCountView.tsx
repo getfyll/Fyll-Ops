@@ -21,6 +21,7 @@ import { ProgressRing } from './ProgressRing';
 import { SearchClearButton } from '@/components/SearchClearButton';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { usePageHeadingStyle } from '@/lib/page-heading';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 interface AuditCountViewProps {
   isDark: boolean;
@@ -96,6 +97,7 @@ export function AuditCountView({
   onPause,
   onSubmit,
 }: AuditCountViewProps) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const pageHeadingStyle = usePageHeadingStyle(useBreakpoint().isMobile);
   const [showFilterMenu, setShowFilterMenu] = React.useState(false);
   const [blindCountEnabled, setBlindCountEnabled] = React.useState(true);
@@ -269,7 +271,7 @@ export function AuditCountView({
                 className="rounded-full items-center justify-center px-5"
                 style={{ height: 44, borderWidth: 1, borderColor: cardBorder, backgroundColor: cardBg }}
               >
-                <Text style={{ color: colors.text.primary }} className="font-semibold text-sm">Export</Text>
+                <Text style={{ color: colors.text.primary, fontSize: 14, ...buttonLabelStyle }}>Export</Text>
               </Pressable>
               <Pressable
                 onPress={onRestartAudit}
@@ -277,7 +279,7 @@ export function AuditCountView({
                 style={{ height: 44, backgroundColor: primaryActionBg }}
               >
                 <ClipboardCheck size={16} color={primaryActionText} strokeWidth={2.25} />
-                <Text style={{ color: primaryActionText }} className="font-bold text-sm ml-2">Restart audit</Text>
+                <Text style={{ color: primaryActionText, fontSize: 14, marginLeft: 8, ...buttonLabelStyle }}>Restart audit</Text>
               </Pressable>
             </View>
           </View>
@@ -564,7 +566,7 @@ export function AuditCountView({
                     opacity: canSubmit ? 1 : 0.7,
                   }}
                 >
-                  <Text style={{ color: canSubmit ? primaryActionText : colors.text.muted }} className="font-bold text-sm">
+                  <Text style={{ color: canSubmit ? primaryActionText : colors.text.muted, fontSize: 14, ...buttonLabelStyle }}>
                     {canSubmit ? 'Complete audit' : `Complete audit · ${remaining} left`}
                   </Text>
                 </Pressable>
@@ -660,7 +662,7 @@ export function AuditCountView({
                       style={{ backgroundColor: insetBg, borderWidth: 1, borderColor: cardBorder }}
                     >
                       <Pause size={14} color={colors.text.secondary} strokeWidth={2.25} />
-                      <Text className="ml-1.5 text-xs font-semibold" style={{ color: colors.text.secondary }}>
+                      <Text style={{ color: colors.text.secondary, marginLeft: 6, fontSize: 12, ...buttonLabelStyle }}>
                         Pause
                       </Text>
                     </Pressable>
@@ -676,7 +678,7 @@ export function AuditCountView({
                       }}
                     >
                       <Check size={14} color={canSubmit ? primaryActionText : colors.text.muted} strokeWidth={2.5} />
-                      <Text className="ml-1.5 text-xs font-semibold" style={{ color: canSubmit ? primaryActionText : colors.text.muted }}>
+                      <Text style={{ color: canSubmit ? primaryActionText : colors.text.muted, marginLeft: 6, fontSize: 12, ...buttonLabelStyle }}>
                         Complete
                       </Text>
                     </Pressable>
@@ -878,7 +880,7 @@ export function AuditCountView({
                   opacity: canSubmit ? 1 : 0.6,
                 }}
               >
-                <Text style={{ color: canSubmit ? primaryActionText : colors.text.muted }} className="font-bold text-base">
+                <Text style={{ color: canSubmit ? primaryActionText : colors.text.muted, fontSize: 16, ...buttonLabelStyle }}>
                   Complete Audit
                 </Text>
               </Pressable>
@@ -989,7 +991,7 @@ export function AuditCountView({
                   className="rounded-full items-center justify-center"
                   style={{ height: 44, backgroundColor: insetBg, borderWidth: 1, borderColor: cardBorder }}
                 >
-                  <Text style={{ color: colors.text.secondary }} className="font-semibold text-sm">Clear filters</Text>
+                  <Text style={{ color: colors.text.secondary, fontSize: 14, ...buttonLabelStyle }}>Clear filters</Text>
                 </Pressable>
 
                 <Pressable
@@ -997,7 +999,7 @@ export function AuditCountView({
                   className="rounded-full items-center justify-center"
                   style={{ height: 50, backgroundColor: colors.text.primary }}
                 >
-                  <Text style={{ color: onPrimaryBg }} className="font-semibold">Apply</Text>
+                  <Text style={{ color: onPrimaryBg, ...buttonLabelStyle }}>Apply</Text>
                 </Pressable>
               </View>
 

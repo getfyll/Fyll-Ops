@@ -55,6 +55,7 @@ import { inferRefundRequestType } from '@/lib/refund-requests';
 import { sendThreadNotification } from '@/hooks/useWebPushNotifications';
 import { createReplacementOrder, describeOrderItem, getReplaceableItems } from '@/lib/replacement';
 import { CASE_EMAIL_LABELS, caseEmailTypeForResolution, getCaseCustomerEmail, isCaseEmailOn, sendCaseEmail } from '@/lib/supabase/case-emails';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 // Get icon for case type
 const getCaseTypeIcon = (type: CaseType, color: string, size: number = 20) => {
@@ -722,6 +723,7 @@ export function CaseDetailPanel({
   onNavigateToOrder,
   showBackButton = false,
 }: CaseDetailPanelProps) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const colors = useThemeColors();
   const palette = usePaymentsPalette();
   const isDark = palette.page === '#111111';
@@ -1408,7 +1410,7 @@ export function CaseDetailPanel({
                   ? assignedNames[0]
                   : `${assignedNames.length} assignees`}
             </Text>
-            <Text style={{ color: palette.faint, fontSize: isWebDesktop ? 11 : 12 }} className="font-semibold">
+              <Text style={{ color: palette.faint, fontSize: isWebDesktop ? 11 : 12, ...buttonLabelStyle }}>
               {showAssigneePicker ? 'Hide' : 'Assign'}
             </Text>
           </Pressable>
@@ -1509,7 +1511,7 @@ export function CaseDetailPanel({
                 className="px-2.5 py-1.5 rounded-full active:opacity-80"
                 style={{ backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border }}
               >
-                <Text style={{ color: palette.muted, fontSize: isWebDesktop ? 11 : 12 }} className="font-semibold">
+                <Text style={{ color: palette.muted, fontSize: isWebDesktop ? 11 : 12, ...buttonLabelStyle }}>
                   Assign to me
                 </Text>
               </Pressable>
@@ -1519,7 +1521,7 @@ export function CaseDetailPanel({
                   className="px-2.5 py-1.5 rounded-full active:opacity-80"
                   style={{ backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border }}
                 >
-                  <Text style={{ color: palette.faint, fontSize: isWebDesktop ? 11 : 12 }} className="font-semibold">
+                  <Text style={{ color: palette.faint, fontSize: isWebDesktop ? 11 : 12, ...buttonLabelStyle }}>
                     Clear all
                   </Text>
                 </Pressable>
@@ -1653,7 +1655,7 @@ export function CaseDetailPanel({
               style={{ backgroundColor: linkedOrderActionBg }}
             >
               <RefreshCcw size={12} color={linkedOrderActionTextColor} strokeWidth={2} />
-              <MoneyText style={{ color: linkedOrderActionTextColor, fontSize: 12 }}>View return</MoneyText>
+              <Text style={{ color: linkedOrderActionTextColor, fontSize: 12, ...buttonLabelStyle }}>View return</Text>
             </Pressable>
           </View>
         </View>
@@ -1710,8 +1712,8 @@ export function CaseDetailPanel({
                   strokeWidth={2}
                 />
                 <Text
-                  className="text-xs font-semibold ml-1.5"
-                  style={{ color: refundButtonText, fontSize: refundButtonLabelFontSize }}
+                  className="text-xs ml-1.5"
+                  style={{ color: refundButtonText, fontSize: refundButtonLabelFontSize, ...buttonLabelStyle }}
                 >
                   {refundRequestActionLabel}
                 </Text>
@@ -1788,9 +1790,9 @@ export function CaseDetailPanel({
             style={{ backgroundColor: replacementOrders.length > 0 ? palette.softFill : FYLL_LIME, borderWidth: replacementOrders.length > 0 ? 1 : 0, borderColor: palette.border }}
           >
             <RefreshCcw size={15} color={replacementOrders.length > 0 ? palette.text : FYLL_LIME_INK} strokeWidth={2} />
-            <MoneyText style={{ marginLeft: 6, fontSize: 14, color: replacementOrders.length > 0 ? palette.text : FYLL_LIME_INK }}>
+            <Text style={{ marginLeft: 6, fontSize: 14, color: replacementOrders.length > 0 ? palette.text : FYLL_LIME_INK, ...buttonLabelStyle }}>
               {replacementOrders.length > 0 ? 'Send another replacement' : 'Send replacement'}
-            </MoneyText>
+            </Text>
           </Pressable>
         </>
       ) : null}
@@ -1863,7 +1865,7 @@ export function CaseDetailPanel({
               className="flex-1 rounded-full py-3 items-center active:opacity-80"
               style={{ backgroundColor: palette.softFill, borderWidth: 1, borderColor: palette.border }}
             >
-              <MoneyText style={{ color: palette.muted, fontSize: 14 }}>Cancel</MoneyText>
+              <Text style={{ color: palette.muted, fontSize: 14, ...buttonLabelStyle }}>Cancel</Text>
             </Pressable>
             <Pressable
               onPress={() => {
@@ -1882,9 +1884,9 @@ export function CaseDetailPanel({
               className="flex-[2] rounded-full py-3 items-center active:opacity-80"
               style={{ backgroundColor: pickedCount === 0 ? palette.softFill : FYLL_LIME, opacity: replacementMutation.isPending ? 0.6 : 1 }}
             >
-              <MoneyText style={{ fontSize: 14, color: pickedCount === 0 ? palette.faint : FYLL_LIME_INK }}>
+              <Text style={{ fontSize: 14, color: pickedCount === 0 ? palette.faint : FYLL_LIME_INK, ...buttonLabelStyle }}>
                 {replacementMutation.isPending ? 'Creating…' : 'Create replacement order'}
-              </MoneyText>
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -1965,9 +1967,9 @@ export function CaseDetailPanel({
                 style={{ backgroundColor: caseOpenedSummary.trim() ? FYLL_LIME : palette.softFill, opacity: openedEmailMutation.isPending ? 0.6 : 1 }}
               >
                 <Mail size={15} color={caseOpenedSummary.trim() ? FYLL_LIME_INK : palette.faint} strokeWidth={2} />
-                <MoneyText style={{ marginLeft: 6, fontSize: 14, color: caseOpenedSummary.trim() ? FYLL_LIME_INK : palette.faint }}>
+                <Text style={{ marginLeft: 6, fontSize: 14, color: caseOpenedSummary.trim() ? FYLL_LIME_INK : palette.faint, ...buttonLabelStyle }}>
                   {openedEmailMutation.isPending ? 'Sending…' : 'Send "case opened" email'}
-                </MoneyText>
+                </Text>
               </Pressable>
               <Text style={{ color: palette.faint, fontSize: 11 }}>
                 Tells the customer we're looking into it and will update them within 1–2 business days.
@@ -2389,7 +2391,7 @@ export function CaseDetailPanel({
                   className="active:opacity-80"
                   style={{ paddingHorizontal: 8, height: 44, justifyContent: 'center' }}
                 >
-                  <Text style={{ color: palette.danger, fontSize: 16, fontWeight: '700' }}>Delete</Text>
+                  <Text style={{ color: palette.danger, fontSize: 16, ...buttonLabelStyle }}>Delete</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => setShowEditForm(true)}
@@ -2407,7 +2409,7 @@ export function CaseDetailPanel({
                   }}
                 >
                   <Edit2 size={16} color={palette.text} strokeWidth={2} />
-                  <Text style={{ color: palette.text, fontWeight: '700' }}>Edit</Text>
+                  <Text style={{ color: palette.text, ...buttonLabelStyle }}>Edit</Text>
                 </Pressable>
               </View>
             </View>
@@ -2467,7 +2469,7 @@ export function CaseDetailPanel({
                 style={{ backgroundColor: palette.softFill }}
               >
                 <Plus size={16} color={palette.text} strokeWidth={2} />
-                <Text style={{ color: palette.text }} className="font-semibold ml-2 text-sm">Add Note</Text>
+                <Text style={{ color: palette.text, ...buttonLabelStyle }} className="ml-2 text-sm">Add Note</Text>
               </Pressable>
 
               {shouldShowRefundPromptFromCase ? (
@@ -2490,8 +2492,8 @@ export function CaseDetailPanel({
                     strokeWidth={2}
                   />
                   <Text
-                    style={{ color: canStartRefundRequestFromCase ? palette.text : palette.faint }}
-                    className="font-semibold ml-2 text-sm"
+                    style={{ color: canStartRefundRequestFromCase ? palette.text : palette.faint, ...buttonLabelStyle }}
+                    className="ml-2 text-sm"
                   >
                     {refundRequestActionLabel}
                   </Text>
@@ -2508,7 +2510,7 @@ export function CaseDetailPanel({
                 style={{ backgroundColor: palette.softFill }}
               >
                 <Edit2 size={16} color={palette.text} strokeWidth={2} />
-                <Text style={{ color: palette.text }} className="font-semibold ml-2 text-sm">Edit Case</Text>
+                <Text style={{ color: palette.text, ...buttonLabelStyle }} className="ml-2 text-sm">Edit Case</Text>
               </Pressable>
 
               <Pressable
@@ -2521,7 +2523,7 @@ export function CaseDetailPanel({
                 style={{ backgroundColor: palette.softFill, borderWidth: 1, borderColor: palette.dangerBorder }}
               >
                 <Trash2 size={16} color={palette.danger} strokeWidth={2} />
-                <Text style={{ color: palette.danger }} className="font-semibold ml-2 text-sm">Delete Case</Text>
+                <Text style={{ color: palette.danger, ...buttonLabelStyle }} className="ml-2 text-sm">Delete Case</Text>
               </Pressable>
             </View>
           ) : null}
@@ -3167,7 +3169,7 @@ export function CaseDetailPanel({
               >
                 <View className="flex-row items-center justify-center gap-2">
                   <Plus size={18} color={palette.muted} strokeWidth={2} />
-                  <Text style={{ color: palette.muted }} className="text-sm font-semibold">
+                  <Text style={{ color: palette.muted, ...buttonLabelStyle }} className="text-sm">
                     Add Resolution
                   </Text>
                 </View>
@@ -3333,7 +3335,7 @@ export function CaseDetailPanel({
                 className="flex-1 py-4 rounded-full active:opacity-80"
                 style={{ backgroundColor: palette.softFill, borderWidth: 1, borderColor: palette.border }}
               >
-                <Text style={{ color: palette.muted }} className="text-center font-semibold">
+                <Text style={{ color: palette.muted, ...buttonLabelStyle }} className="text-center">
                   Cancel
                 </Text>
               </Pressable>
@@ -3343,9 +3345,9 @@ export function CaseDetailPanel({
                 className="flex-1 py-4 rounded-full active:opacity-80"
                 style={{ backgroundColor: isSubmittingRefundRequest ? palette.softFill : FYLL_LIME }}
               >
-                <MoneyText style={{ textAlign: 'center', fontSize: 14, color: isSubmittingRefundRequest ? palette.faint : FYLL_LIME_INK }}>
+                <Text style={{ textAlign: 'center', fontSize: 14, color: isSubmittingRefundRequest ? palette.faint : FYLL_LIME_INK, ...buttonLabelStyle }}>
                   {isSubmittingRefundRequest ? 'Submitting...' : 'Submit'}
-                </MoneyText>
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -3375,7 +3377,7 @@ export function CaseDetailPanel({
                 className="flex-1 py-4 rounded-full active:opacity-80"
                 style={{ backgroundColor: palette.softFill, borderWidth: 1, borderColor: palette.border }}
               >
-                <Text style={{ color: palette.muted }} className="text-center font-semibold">
+                <Text style={{ color: palette.muted, ...buttonLabelStyle }} className="text-center">
                   Cancel
                 </Text>
               </Pressable>
@@ -3384,7 +3386,7 @@ export function CaseDetailPanel({
                 className="flex-1 py-4 rounded-full active:opacity-80"
                 style={{ backgroundColor: palette.dangerBg, borderWidth: 1, borderColor: palette.dangerBorder }}
               >
-                <MoneyText style={{ textAlign: 'center', fontSize: 14, color: palette.danger }}>Delete</MoneyText>
+                <Text style={{ textAlign: 'center', fontSize: 14, color: palette.danger, ...buttonLabelStyle }}>Delete</Text>
               </Pressable>
             </View>
           </View>
@@ -3439,7 +3441,7 @@ export function CaseDetailPanel({
                 className="flex-1 py-4 rounded-full active:opacity-80"
                 style={{ backgroundColor: palette.softFill, borderWidth: 1, borderColor: palette.border }}
               >
-                <Text style={{ color: palette.muted }} className="text-center font-semibold">
+                <Text style={{ color: palette.muted, ...buttonLabelStyle }} className="text-center">
                   Cancel
                 </Text>
               </Pressable>
@@ -3448,9 +3450,9 @@ export function CaseDetailPanel({
                 className="flex-1 py-4 rounded-full active:opacity-80"
                 style={{ backgroundColor: FYLL_LIME }}
               >
-                <MoneyText style={{ textAlign: 'center', fontSize: 14, color: FYLL_LIME_INK }}>
+                <Text style={{ textAlign: 'center', fontSize: 14, color: FYLL_LIME_INK, ...buttonLabelStyle }}>
                   Post note
-                </MoneyText>
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -3640,7 +3642,7 @@ export function CaseDetailPanel({
                 className="flex-1 py-4 rounded-full active:opacity-80"
                 style={{ backgroundColor: palette.softFill, borderWidth: 1, borderColor: palette.border }}
               >
-                <Text style={{ color: palette.muted }} className="text-center font-semibold">
+                <Text style={{ color: palette.muted, ...buttonLabelStyle }} className="text-center">
                   Cancel
                 </Text>
               </Pressable>
@@ -3649,9 +3651,9 @@ export function CaseDetailPanel({
                 className="flex-1 py-4 rounded-full active:opacity-80"
                 style={{ backgroundColor: FYLL_LIME }}
               >
-                <MoneyText style={{ textAlign: 'center', fontSize: 14, color: FYLL_LIME_INK }}>
+                <Text style={{ textAlign: 'center', fontSize: 14, color: FYLL_LIME_INK, ...buttonLabelStyle }}>
                   Save resolution
-                </MoneyText>
+                </Text>
               </Pressable>
             </View>
           </View>

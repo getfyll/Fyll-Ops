@@ -22,6 +22,7 @@ import { OrderLabel80x90Preview, type OrderLabelData } from '@/components/labels
 import { formatAddressValue } from '@/lib/format-address';
 import { downloadInventoryLabelPdf, downloadShippingLabelPdf } from '@/lib/shipping-label-pdf';
 import { printHtmlOnWeb } from '@/lib/print-html-web';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 import {
   addFyllPrintQueueItem,
   buildInventoryQueueHtml,
@@ -167,6 +168,7 @@ function LinearGradientWash({ palette }: { palette: ReturnType<typeof usePayment
 }
 
 export default function FyllPrintScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const palette = usePaymentsPalette();
   const router = useRouter();
   const tabBarHeight = useTabBarHeight();
@@ -529,7 +531,7 @@ export default function FyllPrintScreen() {
       })}
     >
       <Icon size={16} color={FYLL_LIME_INK} strokeWidth={2.4} />
-      <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>{label}</Text>
     </Pressable>
   );
 
@@ -638,7 +640,7 @@ export default function FyllPrintScreen() {
             <Icon size={isDesktop ? 20 : 17} color={active ? FYLL_LIME_INK : palette.muted} strokeWidth={1.9} />
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text style={{ color: palette.text, fontSize: isDesktop ? 15.5 : 12, fontWeight: '600' }} numberOfLines={1}>{meta.label}</Text>
+            <Text style={{ color: palette.text, fontSize: isDesktop ? 15.5 : 12, ...buttonLabelStyle }} numberOfLines={1}>{meta.label}</Text>
             <Text style={{ color: palette.faint, fontSize: isDesktop ? 13 : 10 }} numberOfLines={1}>
               {category === 'inventory' ? 'Barcodes' : 'Dispatch'} · {size.label.replace('x', ' × ')}
             </Text>
@@ -770,11 +772,11 @@ export default function FyllPrintScreen() {
         </Text>
         {activeSelectedIds.length > 0 ? (
           <Pressable onPress={() => { void handleRemoveSelected(); }} accessibilityRole="button">
-            <Text style={{ color: palette.danger, fontSize: isDesktop ? 13.5 : 12, fontWeight: '600' }}>Remove selected</Text>
+            <Text style={{ color: palette.danger, fontSize: isDesktop ? 13.5 : 12, ...buttonLabelStyle }}>Remove selected</Text>
           </Pressable>
         ) : null}
         <Pressable onPress={() => { void handleClearCategory(); }} disabled={activeItems.length === 0 || isWorking} accessibilityRole="button" style={{ opacity: activeItems.length === 0 || isWorking ? 0.45 : 1 }}>
-          <Text style={{ color: palette.faint, fontSize: isDesktop ? 13.5 : 12, fontWeight: '600' }}>Clear queue</Text>
+          <Text style={{ color: palette.faint, fontSize: isDesktop ? 13.5 : 12, ...buttonLabelStyle }}>Clear queue</Text>
         </Pressable>
       </View>
       <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 6 }} showsVerticalScrollIndicator={false}>
@@ -889,7 +891,7 @@ export default function FyllPrintScreen() {
           ) : (
             <>
               {isDesktop ? <Printer size={17} color={canAct ? FYLL_LIME_INK : palette.faint} strokeWidth={2.2} /> : <Download size={17} color={canAct ? FYLL_LIME_INK : palette.faint} strokeWidth={2.2} />}
-              <Text style={{ color: canAct ? FYLL_LIME_INK : palette.faint, fontSize: 15, fontWeight: '700' }}>
+              <Text style={{ color: canAct ? FYLL_LIME_INK : palette.faint, fontSize: 15, ...buttonLabelStyle }}>
                 {isDesktop
                   ? activeSelectedIds.length > 0 ? `Print selected (${selectedLabelCount})` : `Print all (${selectedLabelCount})`
                   : activeSelectedIds.length > 0 ? `Download selected (${selectedLabelCount})` : `Download labels (${selectedLabelCount})`}
@@ -899,7 +901,7 @@ export default function FyllPrintScreen() {
         </Pressable>
         {isDesktop ? (
           <Pressable onPress={() => setPendingAction('download')} disabled={!canAct} accessibilityRole="button" style={{ height: 40, alignItems: 'center', justifyContent: 'center', opacity: canAct ? 1 : 0.45 }}>
-            <Text style={{ color: palette.muted, fontSize: 13.5, fontWeight: '600' }}>Download as PDF</Text>
+            <Text style={{ color: palette.muted, fontSize: 13.5, ...buttonLabelStyle }}>Download as PDF</Text>
           </Pressable>
         ) : null}
       </View>
@@ -924,7 +926,7 @@ export default function FyllPrintScreen() {
         accessibilityRole="button"
         style={(state) => ({ marginTop: 6, height: 46, paddingHorizontal: 22, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) || state.pressed ? FYLL_LIME_HOVER : FYLL_LIME })}
       >
-        <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '700' }}>{isInventoryTab ? 'Add products' : 'Add dispatch orders'}</Text>
+        <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>{isInventoryTab ? 'Add products' : 'Add dispatch orders'}</Text>
       </Pressable>
       {!isInventoryTab && readyToDispatchCount > 0 ? (
         <Text style={{ color: palette.faint, fontSize: isDesktop ? 13 : 10 }}>{readyToDispatchCount} order{readyToDispatchCount === 1 ? ' is' : 's are'} ready to dispatch</Text>
@@ -1070,7 +1072,7 @@ export default function FyllPrintScreen() {
                     style={(state) => ({ height: 50, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) || state.pressed ? FYLL_LIME_HOVER : FYLL_LIME, opacity: selectedDispatchOrders.length === 0 || isAddingDispatchOrders ? 0.45 : 1 })}
                   >
                     {isAddingDispatchOrders ? <ActivityIndicator color={FYLL_LIME_INK} /> : (
-                      <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '700' }}>Add {selectedDispatchOrders.length || ''} to queue</Text>
+                      <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>Add {selectedDispatchOrders.length || ''} to queue</Text>
                     )}
                   </Pressable>
                 </View>
@@ -1096,7 +1098,7 @@ export default function FyllPrintScreen() {
                   accessibilityRole="button"
                   style={(state) => ({ marginTop: 18, height: 50, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) || state.pressed ? FYLL_LIME_HOVER : FYLL_LIME })}
                 >
-                  <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '700' }}>{pendingAction === 'download' ? 'Download PDF' : 'Continue'}</Text>
+                  <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>{pendingAction === 'download' ? 'Download PDF' : 'Continue'}</Text>
                 </Pressable>
               </View>
             </View>

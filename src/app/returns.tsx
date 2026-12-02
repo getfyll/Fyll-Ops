@@ -27,6 +27,7 @@ import { DESKTOP_PAGE_HEADER_MIN_HEIGHT, usePageHeadingStyle } from '@/lib/page-
 import { SearchClearButton } from '@/components/SearchClearButton';
 import { EmptyState } from '@/components/EmptyState';
 import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 type ReturnDateFilter = '7d' | 'month' | '30d' | 'year';
 type ReturnSort = 'newest' | 'oldest';
@@ -82,6 +83,7 @@ const statusColors: Record<ReturnStatus, { bg: string; text: string; border: str
 
 
 export default function ReturnsScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
   const caseNavItems = useCaseNavItems('returns');
   const colors = useThemeColors();
@@ -407,7 +409,7 @@ export default function ReturnsScreen() {
               }}
             >
               <Plus size={16} color={FYLL_LIME_INK} strokeWidth={2.6} />
-              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>
+              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>
                 {isMobile ? 'New' : 'New return'}
               </Text>
             </Pressable>

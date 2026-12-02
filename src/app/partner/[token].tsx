@@ -22,6 +22,7 @@ import { useBreakpoint } from '@/lib/useBreakpoint';
 import useFyllStore, { formatCurrency, type ThemeMode } from '@/lib/state/fyll-store';
 import { supabase } from '@/lib/supabase';
 import { SearchClearButton } from '@/components/SearchClearButton';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 import {
   lookupPartnerPortal,
   lookupPartnerPortalByAuth,
@@ -171,6 +172,7 @@ const getDayGroup = (value?: string | null) => {
 };
 
 export default function PartnerPortalScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const colors = useThemeColors();
   const palette = usePaymentsPalette();
   const themeMode = useResolvedThemeMode();
@@ -1276,13 +1278,13 @@ export default function PartnerPortalScreen() {
                         onPress={(e) => { e.stopPropagation(); handleRejectJob(job); }}
                         style={{ height: 30, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(220, 38, 38, 0.1)', alignItems: 'center', justifyContent: 'center' }}
                       >
-                        <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600' }}>Reject</Text>
+                        <Text style={{ color: '#DC2626', fontSize: 12, ...buttonLabelStyle }}>Reject</Text>
                       </Pressable>
                       <Pressable
                         onPress={(e) => { e.stopPropagation(); handleAcceptJob(job); }}
                         style={{ height: 30, paddingHorizontal: 12, borderRadius: 999, backgroundColor: FYLL_LIME, alignItems: 'center', justifyContent: 'center' }}
                       >
-                        <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 12 }}>Accept</MoneyText>
+                        <Text style={{ color: FYLL_LIME_INK, fontSize: 12, ...buttonLabelStyle }}>Accept</Text>
                       </Pressable>
                     </View>
                   ) : null}
@@ -1365,13 +1367,13 @@ export default function PartnerPortalScreen() {
                       onPress={(e) => { e.stopPropagation(); handleRejectJob(job); }}
                       style={{ flex: 1, height: 34, borderRadius: 999, backgroundColor: 'rgba(220, 38, 38, 0.1)', alignItems: 'center', justifyContent: 'center' }}
                     >
-                      <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600' }}>Reject</Text>
+                      <Text style={{ color: '#DC2626', fontSize: 12, ...buttonLabelStyle }}>Reject</Text>
                     </Pressable>
                     <Pressable
                       onPress={(e) => { e.stopPropagation(); handleAcceptJob(job); }}
                       style={{ flex: 1, height: 34, borderRadius: 999, backgroundColor: FYLL_LIME, alignItems: 'center', justifyContent: 'center' }}
                     >
-                      <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 12 }}>Accept Job</MoneyText>
+                      <Text style={{ color: FYLL_LIME_INK, fontSize: 12, ...buttonLabelStyle }}>Accept Job</Text>
                     </Pressable>
                   </View>
                 ) : null}
@@ -1801,7 +1803,7 @@ export default function PartnerPortalScreen() {
               </View>
               <View style={{ width: 90, paddingLeft: 10, alignItems: 'flex-end' }}>
                 <View style={{ paddingHorizontal: 9, height: 22, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: hexToRgba('#DC2626', 0.14) }}>
-                  <Text style={{ color: '#DC2626', fontSize: 10, fontWeight: '600' }}>Open</Text>
+                  <Text style={{ color: '#DC2626', fontSize: 10, ...buttonLabelStyle }}>Open</Text>
                 </View>
               </View>
             </Pressable>
@@ -1825,7 +1827,7 @@ export default function PartnerPortalScreen() {
                   </Text>
                 </View>
                 <View style={{ paddingHorizontal: 9, height: 22, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: hexToRgba('#DC2626', 0.14) }}>
-                  <Text style={{ color: '#DC2626', fontSize: 10, fontWeight: '600' }}>Open</Text>
+                  <Text style={{ color: '#DC2626', fontSize: 10, ...buttonLabelStyle }}>Open</Text>
                 </View>
               </View>
               <Text style={{ color: palette.textSoft, fontSize: 12, lineHeight: 17, marginTop: 8 }} numberOfLines={3}>
@@ -2077,7 +2079,7 @@ export default function PartnerPortalScreen() {
             onPress={() => router.push('/partner-login' as never)}
             style={{ height: 48, borderRadius: 999, backgroundColor: FYLL_LIME, alignItems: 'center', justifyContent: 'center', marginTop: 16 }}
           >
-            <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 15 }}>Sign in to enable</MoneyText>
+            <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>Sign in to enable</Text>
           </Pressable>
         </View>
       ) : null}
@@ -2106,7 +2108,7 @@ export default function PartnerPortalScreen() {
               {notificationEnableStatus === 'loading' ? (
                 <ActivityIndicator size="small" color={FYLL_LIME_INK} />
               ) : (
-                <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 15 }}>Allow notifications</MoneyText>
+                <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>Allow notifications</Text>
               )}
             </Pressable>
           )}
@@ -2140,9 +2142,9 @@ export default function PartnerPortalScreen() {
             disabled={testPushStatus === 'sending'}
             style={{ height: 44, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, alignItems: 'center', justifyContent: 'center', marginTop: 14, opacity: testPushStatus === 'sending' ? 0.6 : 1 }}
           >
-            <MoneyText style={{ color: palette.text, fontSize: 14 }}>
+            <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>
               {testPushStatus === 'sending' ? 'Sending…' : testPushStatus === 'sent' ? 'Sent. Check your notifications' : testPushStatus === 'error' ? 'Failed to send' : 'Send test notification'}
-            </MoneyText>
+            </Text>
           </Pressable>
         </View>
       ) : null}
@@ -2160,7 +2162,7 @@ export default function PartnerPortalScreen() {
           style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 999, borderWidth: 1, borderColor: palette.dangerBorder, backgroundColor: palette.dangerBg }}
         >
           <LogOut size={16} color={palette.danger} strokeWidth={2} />
-          <MoneyText style={{ color: palette.danger, fontSize: 15 }}>Log out</MoneyText>
+          <Text style={{ color: palette.danger, fontSize: 15, ...buttonLabelStyle }}>Log out</Text>
         </Pressable>
       ) : (
         <Pressable
@@ -2168,7 +2170,7 @@ export default function PartnerPortalScreen() {
           style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 999, borderWidth: 1, borderColor: palette.border, opacity: 0.4 }}
         >
           <LogOut size={16} color={palette.muted} strokeWidth={2} />
-          <Text style={{ color: palette.muted, fontSize: 14, fontWeight: '600' }}>Log out</Text>
+          <Text style={{ color: palette.muted, fontSize: 14, ...buttonLabelStyle }}>Log out</Text>
         </Pressable>
       )}
 
@@ -2396,9 +2398,9 @@ export default function PartnerPortalScreen() {
               }}
             >
               <Plus size={15} color={billableJobs.length === 0 ? palette.faint : FYLL_LIME_INK} strokeWidth={2.4} />
-              <MoneyText style={{ color: billableJobs.length === 0 ? palette.faint : FYLL_LIME_INK, fontSize: 13 }}>
+              <Text style={{ color: billableJobs.length === 0 ? palette.faint : FYLL_LIME_INK, fontSize: 13, ...buttonLabelStyle }}>
                 New bill
-              </MoneyText>
+              </Text>
             </Pressable>
           ) : null}
         </View>
@@ -2608,12 +2610,12 @@ export default function PartnerPortalScreen() {
                 ) : !editingBillId ? (
                   <Send size={15} color={selectedBillJobIds.size === 0 ? palette.muted : FYLL_LIME_INK} strokeWidth={2.2} />
                 ) : null}
-                <MoneyText style={{ color: selectedBillJobIds.size === 0 ? palette.muted : FYLL_LIME_INK, fontSize: 15 }}>
+                <Text style={{ color: selectedBillJobIds.size === 0 ? palette.muted : FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>
                   {editingBillId ? 'Save Changes' : 'Send Bill'}
-                </MoneyText>
+                </Text>
               </Pressable>
               <Pressable onPress={() => { setShowNewBillModal(false); setEditingBillId(null); }} style={{ alignItems: 'center', paddingVertical: 6 }}>
-                <Text style={{ color: palette.textSoft, fontSize: 12, fontWeight: '600' }}>Cancel</Text>
+                <Text style={{ color: palette.textSoft, fontSize: 12, ...buttonLabelStyle }}>Cancel</Text>
               </Pressable>
             </View>
           </Pressable>
@@ -2689,9 +2691,9 @@ export default function PartnerPortalScreen() {
               ) : !editingBillId ? (
                 <Send size={15} color={selectedBillJobIds.size === 0 ? palette.muted : palette.page} strokeWidth={2.2} />
               ) : null}
-              <MoneyText style={{ color: selectedBillJobIds.size === 0 ? palette.muted : FYLL_LIME_INK, fontSize: 15 }}>
+              <Text style={{ color: selectedBillJobIds.size === 0 ? palette.muted : FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>
                 {editingBillId ? 'Save Changes' : 'Send Bill'}
-              </MoneyText>
+              </Text>
             </Pressable>
           </View>
 
@@ -2746,7 +2748,7 @@ export default function PartnerPortalScreen() {
                       onPress={() => setPendingVoidBillId(viewingBill.billId)}
                       style={{ height: 34, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(220, 38, 38, 0.3)', alignItems: 'center', justifyContent: 'center' }}
                     >
-                      <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600' }}>Void</Text>
+                      <Text style={{ color: '#DC2626', fontSize: 12, ...buttonLabelStyle }}>Void</Text>
                     </Pressable>
                   ) : null}
                   {viewingBill.status !== 'paid' ? (
@@ -2758,7 +2760,7 @@ export default function PartnerPortalScreen() {
                       }}
                       style={{ height: 34, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: palette.border, alignItems: 'center', justifyContent: 'center' }}
                     >
-                      <Text style={{ color: palette.text, fontSize: 12, fontWeight: '600' }}>Edit</Text>
+                      <Text style={{ color: palette.text, fontSize: 12, ...buttonLabelStyle }}>Edit</Text>
                     </Pressable>
                   ) : null}
                   <Pressable
@@ -2970,13 +2972,13 @@ export default function PartnerPortalScreen() {
                     onPress={() => handleRejectJob(job)}
                     style={{ flex: 1, height: 42, borderRadius: 999, backgroundColor: 'rgba(220, 38, 38, 0.1)', alignItems: 'center', justifyContent: 'center' }}
                   >
-                    <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600' }}>Reject Job</Text>
+                    <Text style={{ color: '#DC2626', fontSize: 12, ...buttonLabelStyle }}>Reject Job</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => handleAcceptJob(job)}
                     style={{ flex: 1, height: 42, borderRadius: 999, backgroundColor: FYLL_LIME, alignItems: 'center', justifyContent: 'center' }}
                   >
-                    <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 12 }}>Accept Job</MoneyText>
+                    <Text style={{ color: FYLL_LIME_INK, fontSize: 12, ...buttonLabelStyle }}>Accept Job</Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -3215,7 +3217,7 @@ export default function PartnerPortalScreen() {
                         opacity: updateFeeMutation.isPending ? 0.65 : 1,
                       }}
                     >
-                      <Text style={{ color: canCommitFee(job) ? palette.page : palette.muted, fontSize: 12, fontWeight: '700' }}>
+                      <Text style={{ color: canCommitFee(job) ? palette.page : palette.muted, fontSize: 12, ...buttonLabelStyle }}>
                         {updateFeeMutation.isPending ? 'Saving...' : 'Save'}
                       </Text>
                     </Pressable>
@@ -3302,7 +3304,7 @@ export default function PartnerPortalScreen() {
               disabled={updateBillJobsMutation.isPending}
               style={{ flex: 1, height: 44, borderRadius: 999, borderWidth: 1, borderColor: palette.border, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>Cancel</Text>
+              <Text style={{ color: palette.text, fontSize: 13, ...buttonLabelStyle }}>Cancel</Text>
             </Pressable>
             <Pressable
               onPress={handleConfirmVoidBill}
@@ -3310,7 +3312,7 @@ export default function PartnerPortalScreen() {
               style={{ flex: 1, height: 44, borderRadius: 999, backgroundColor: '#DC2626', alignItems: 'center', justifyContent: 'center', opacity: updateBillJobsMutation.isPending ? 0.6 : 1, flexDirection: 'row', gap: 6 }}
             >
               {updateBillJobsMutation.isPending ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
-              <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600' }}>Void bill</Text>
+              <Text style={{ color: '#FFFFFF', fontSize: 13, ...buttonLabelStyle }}>Void bill</Text>
             </Pressable>
           </View>
         </Pressable>
@@ -3359,7 +3361,7 @@ export default function PartnerPortalScreen() {
             onPress={() => { if (typeof window !== 'undefined') window.location.reload(); }}
             style={{ height: 52, borderRadius: 999, backgroundColor: FYLL_LIME, alignItems: 'center', justifyContent: 'center', marginTop: 18 }}
           >
-            <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 16 }}>I've allowed it</MoneyText>
+            <Text style={{ color: FYLL_LIME_INK, fontSize: 16, ...buttonLabelStyle }}>I've allowed it</Text>
           </Pressable>
         ) : (
           <Pressable
@@ -3370,7 +3372,7 @@ export default function PartnerPortalScreen() {
             {notificationEnableStatus === 'loading' ? (
               <ActivityIndicator size="small" color={FYLL_LIME_INK} />
             ) : (
-              <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 16 }}>Allow notifications</MoneyText>
+              <Text style={{ color: FYLL_LIME_INK, fontSize: 16, ...buttonLabelStyle }}>Allow notifications</Text>
             )}
           </Pressable>
         )}
@@ -3422,7 +3424,7 @@ export default function PartnerPortalScreen() {
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
         <Pressable onPress={dismissNotificationToast} style={{ height: 38, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: isDarkMode ? '#C7C7C0' : '#555650', fontSize: 13, fontWeight: '600' }}>{isIosBrowserTab ? 'Got it' : 'Not now'}</Text>
+          <Text style={{ color: isDarkMode ? '#C7C7C0' : '#555650', fontSize: 13, ...buttonLabelStyle }}>{isIosBrowserTab ? 'Got it' : 'Not now'}</Text>
         </Pressable>
         {isIosBrowserTab ? null : (
           <Pressable
@@ -3433,7 +3435,7 @@ export default function PartnerPortalScreen() {
             {notificationEnableStatus === 'loading' ? (
               <ActivityIndicator size="small" color="#252900" />
             ) : (
-              <Text style={{ color: '#252900', fontSize: 13, fontWeight: '700' }}>Enable notifications</Text>
+              <Text style={{ color: '#252900', fontSize: 13, ...buttonLabelStyle }}>Enable notifications</Text>
             )}
           </Pressable>
         )}

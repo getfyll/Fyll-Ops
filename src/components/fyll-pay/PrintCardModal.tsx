@@ -49,7 +49,7 @@ export function PrintCardModal({ visible, onClose, onPrint, buttonFont }: Props)
     >
       <View style={{ height: 92, alignItems: 'center', justifyContent: 'flex-end' }}>{art}</View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Text style={{ color: palette.text, fontSize: 15, fontWeight: '700' }}>{title}</Text>
+        <Text style={[{ color: palette.text, fontSize: 15 }, buttonFont]}>{title}</Text>
         {selected ? (
           <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: FYLL_LIME, alignItems: 'center', justifyContent: 'center' }}>
             <Check size={13} color={FYLL_LIME_INK} strokeWidth={3} />

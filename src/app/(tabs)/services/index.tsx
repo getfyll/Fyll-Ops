@@ -20,10 +20,12 @@ import { SearchClearButton } from '@/components/SearchClearButton';
 import { EmptyState } from '@/components/EmptyState';
 import { useFonts, BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque';
 import { FYLL_LIME, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 const SERVICE_TABLE_COLUMNS = { price: 110, added: 120, status: 120, trail: 28, gap: 16 } as const;
 
 export default function ServicesScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const [bricolageLoaded] = useFonts({ BricolageGrotesque_700Bold });
   const colors = useThemeColors();
   const palette = usePaymentsPalette();
@@ -226,7 +228,7 @@ export default function ServicesScreen() {
               style={{ paddingHorizontal: 16, height: 40, flexDirection: 'row', gap: 6, backgroundColor: FYLL_LIME }}
             >
               <Plus size={15} color={FYLL_LIME_INK} strokeWidth={2.6} />
-              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>New service</Text>
+              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>New service</Text>
             </Pressable>
           </View>
         </View>
@@ -399,7 +401,7 @@ export default function ServicesScreen() {
                     style={{ backgroundColor: FYLL_LIME, height: 40, gap: 6 }}
                   >
                     <Plus size={15} color={FYLL_LIME_INK} strokeWidth={2.6} />
-                    <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>
+                    <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>
                       New service
                     </Text>
                   </Pressable>

@@ -22,6 +22,7 @@ import { ResolvedAttachmentImage } from '@/components/ResolvedAttachmentImage';
 import { ServiceDetailPanel } from '@/components/ServiceDetailPanel';
 import { BackButton, FYLL_LIME, FYLL_LIME_INK, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 const VARIABLE_TYPES: ServiceVariableType[] = ['Select', 'Number', 'Toggle', 'Text'];
 const FIELD_TYPES: ServiceFieldType[] = ['Text', 'Date', 'Time', 'Number', 'Price', 'Select'];
@@ -38,6 +39,7 @@ const formatOptionAmount = (amount?: number) => (
 );
 
 export default function ServiceDetailScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const router = useRouter();
   const colors = useThemeColors();
@@ -143,7 +145,7 @@ export default function ServiceDetailScreen() {
       <SafeAreaView className="flex-1 items-center justify-center" style={{ backgroundColor: colors.bg.primary }}>
         <Text style={{ color: colors.text.tertiary }} className="text-lg">Service not found</Text>
         <Pressable onPress={() => router.back()} className="mt-4 active:opacity-50">
-          <Text style={{ color: colors.text.primary }} className="font-semibold">Go Back</Text>
+          <Text style={{ color: colors.text.primary, ...buttonLabelStyle }}>Go Back</Text>
         </Pressable>
       </SafeAreaView>
     );
@@ -427,7 +429,7 @@ export default function ServiceDetailScreen() {
                 style={{ height: 40, paddingHorizontal: 16, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: FYLL_LIME }}
               >
                 <Edit2 size={15} color={FYLL_LIME_INK} strokeWidth={2.2} />
-                <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>Edit service</Text>
+                <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>Edit service</Text>
               </Pressable>
             </View>
           </View>
@@ -461,7 +463,7 @@ export default function ServiceDetailScreen() {
                       className="active:opacity-70"
                       style={{ height: 40, paddingHorizontal: 14, justifyContent: 'center' }}
                     >
-                      <Text style={{ color: palette.text, fontSize: 14, fontWeight: '500' }}>Edit service</Text>
+                      <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Edit service</Text>
                     </Pressable>
                     <Pressable
                       disabled={isStatusSaving}
@@ -472,7 +474,7 @@ export default function ServiceDetailScreen() {
                       className="active:opacity-70"
                       style={{ height: 40, paddingHorizontal: 14, justifyContent: 'center', opacity: isStatusSaving ? 0.5 : 1 }}
                     >
-                      <Text style={{ color: serviceActive ? palette.danger : palette.tones.verified.ink, fontSize: 14, fontWeight: '500' }}>
+                      <Text style={{ color: serviceActive ? palette.danger : palette.tones.verified.ink, fontSize: 14, ...buttonLabelStyle }}>
                         {isStatusSaving ? 'Saving…' : serviceActive ? 'Deactivate service' : 'Activate service'}
                       </Text>
                     </Pressable>
@@ -484,7 +486,7 @@ export default function ServiceDetailScreen() {
                       className="active:opacity-70"
                       style={{ height: 40, paddingHorizontal: 14, justifyContent: 'center' }}
                     >
-                      <Text style={{ color: palette.danger, fontSize: 14, fontWeight: '500' }}>Delete service</Text>
+                      <Text style={{ color: palette.danger, fontSize: 14, ...buttonLabelStyle }}>Delete service</Text>
                     </Pressable>
                   </View>
                 </>
@@ -571,14 +573,14 @@ export default function ServiceDetailScreen() {
                 className="flex-row items-center px-4 rounded-full active:opacity-80"
                 style={{ backgroundColor: colors.bg.secondary, height: 40, borderWidth: 1, borderColor: colors.border.light }}
               >
-                <Text style={{ color: colors.text.primary }} className="font-semibold text-sm">Cancel</Text>
+                <Text style={{ color: colors.text.primary, fontSize: 14, ...buttonLabelStyle }}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={handleSave}
                 className="flex-row items-center px-4 rounded-full active:opacity-80"
                 style={{ backgroundColor: colors.text.primary, height: 40 }}
               >
-                <Text style={{ color: colors.bg.primary }} className="font-semibold text-sm">Save</Text>
+                <Text style={{ color: colors.bg.primary, fontSize: 14, ...buttonLabelStyle }}>Save</Text>
               </Pressable>
             </View>
           )}
@@ -1082,7 +1084,7 @@ export default function ServiceDetailScreen() {
                   </View>
                   {isMobileWeb && (
                     <Pressable onPress={() => handleRemoveVariable(variable.id)} className="active:opacity-70" style={{ marginTop: 8, alignSelf: 'flex-start' }}>
-                      <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '600' }}>Delete Variable</Text>
+                      <Text style={{ color: '#EF4444', fontSize: 12, ...buttonLabelStyle }}>Delete Variable</Text>
                     </Pressable>
                   )}
                 </View>
@@ -1375,7 +1377,7 @@ export default function ServiceDetailScreen() {
                 </View>
                 {isMobileWeb && (
                   <Pressable onPress={() => handleRemoveField(field.id)} className="active:opacity-70" style={{ marginTop: 8, alignSelf: 'flex-start' }}>
-                    <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '600' }}>Delete Field</Text>
+                    <Text style={{ color: '#EF4444', fontSize: 12, ...buttonLabelStyle }}>Delete Field</Text>
                   </Pressable>
                 )}
               </View>
@@ -1403,8 +1405,8 @@ export default function ServiceDetailScreen() {
                 <Text
                   style={{
                     color: serviceActive ? '#9CA3AF' : '#10B981',
-                    fontWeight: '700',
                     fontSize: 15,
+                    ...buttonLabelStyle,
                   }}
                 >
                   {isStatusSaving
@@ -1421,7 +1423,7 @@ export default function ServiceDetailScreen() {
                 className="rounded-full p-4 items-center justify-center active:opacity-80"
                 style={{ backgroundColor: colors.text.primary }}
               >
-                <Text style={{ color: colors.bg.primary }} className="font-semibold text-base">Save Service</Text>
+                <Text style={{ color: colors.bg.primary, fontSize: 16, ...buttonLabelStyle }}>Save Service</Text>
               </Pressable>
             </View>
             <View style={{ marginTop: 12 }}>
@@ -1431,7 +1433,7 @@ export default function ServiceDetailScreen() {
                 style={{ backgroundColor: 'rgba(239, 68, 68, 0.15)' }}
               >
                 <Trash2 size={18} color="#EF4444" strokeWidth={2} />
-                <Text className="text-red-500 font-semibold ml-2">Delete Service</Text>
+                <Text style={{ color: '#EF4444', marginLeft: 8, ...buttonLabelStyle }}>Delete Service</Text>
               </Pressable>
             </View>
           </>

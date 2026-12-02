@@ -57,6 +57,7 @@ import { pickImageSimple } from '@/hooks/useImagePicker';
 import { uploadBusinessAttachment } from '@/lib/storage-attachments';
 import { SearchClearButton } from '@/components/SearchClearButton';
 import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 const generateId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -294,6 +295,7 @@ const isJobInPeriod = (job: PartnerJob, period: JobPeriod) => {
 
 export default function PartnersScreen() {
   const [bricolageLoaded] = useFonts({ BricolageGrotesque_700Bold });
+  const buttonLabelStyle = useBricolageButtonLabel();
   const colors = useThemeColors();
   const isDark = useResolvedThemeMode() === 'dark';
   const { height: viewportHeight } = useWindowDimensions();
@@ -1191,7 +1193,7 @@ export default function PartnersScreen() {
                 style={{ height: 40, borderRadius: 999, borderWidth: 1, borderColor: colors.border.light, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
               >
                 <BarChart3 size={15} color={colors.text.secondary} strokeWidth={2} />
-                <Text style={{ color: colors.text.secondary, fontSize: 12.5, fontWeight: '600' }}>Reports</Text>
+                <Text style={{ color: colors.text.secondary, fontSize: 12.5, ...buttonLabelStyle }}>Reports</Text>
               </Pressable>
               {activePartnerSection === 'all' ? (
                 <Pressable
@@ -1199,7 +1201,7 @@ export default function PartnersScreen() {
                   style={{ height: 40, borderRadius: 999, borderWidth: 1, borderColor: colors.border.light, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
                 >
                   <Building2 size={15} color={colors.text.secondary} strokeWidth={2} />
-                  <Text style={{ color: colors.text.secondary, fontSize: 12.5, fontWeight: '600' }}>Add Partner</Text>
+                  <Text style={{ color: colors.text.secondary, fontSize: 12.5, ...buttonLabelStyle }}>Add Partner</Text>
                 </Pressable>
               ) : null}
               <Pressable
@@ -1208,7 +1210,7 @@ export default function PartnersScreen() {
                 style={{ height: 40, borderRadius: 999, backgroundColor: partners.length === 0 ? colors.bg.secondary : FYLL_LIME, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
               >
                 <Plus size={16} color={partners.length === 0 ? colors.text.tertiary : FYLL_LIME_INK} strokeWidth={2.6} />
-                <Text style={{ color: partners.length === 0 ? colors.text.tertiary : FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>New Job</Text>
+                <Text style={{ color: partners.length === 0 ? colors.text.tertiary : FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>New Job</Text>
               </Pressable>
             </View>
             ) : (
@@ -1218,7 +1220,7 @@ export default function PartnersScreen() {
                 style={{ height: 40, borderRadius: 999, backgroundColor: partners.length === 0 ? colors.bg.secondary : FYLL_LIME, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
               >
                 <Plus size={16} color={partners.length === 0 ? colors.text.tertiary : FYLL_LIME_INK} strokeWidth={2.6} />
-                <Text style={{ color: partners.length === 0 ? colors.text.tertiary : FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>New Job</Text>
+                <Text style={{ color: partners.length === 0 ? colors.text.tertiary : FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>New Job</Text>
               </Pressable>
             )}
           </View>
@@ -1262,7 +1264,7 @@ export default function PartnersScreen() {
                     backgroundColor: selected ? FYLL_LIME : 'transparent',
                   }}
                 >
-                  <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.muted, fontSize: 12, fontWeight: '600' }}>{period.label}</Text>
+                  <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.muted, fontSize: 12, ...buttonLabelStyle }}>{period.label}</Text>
                 </Pressable>
               );
             })}
@@ -1356,9 +1358,9 @@ export default function PartnersScreen() {
                       borderColor: colors.border.light,
                     }}
                   >
-                    <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.primary, fontSize: 12, fontWeight: '600' }}>{chip.label}</Text>
+                    <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.primary, fontSize: 12, ...buttonLabelStyle }}>{chip.label}</Text>
                     {chip.count > 0 ? (
-                      <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.muted, fontSize: 12, fontWeight: '600', marginLeft: 6 }}>{chip.count}</Text>
+                      <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.muted, fontSize: 12, marginLeft: 6, ...buttonLabelStyle }}>{chip.count}</Text>
                     ) : null}
                   </Pressable>
                 );
@@ -1542,7 +1544,7 @@ export default function PartnersScreen() {
                               <Pressable key={status} onPress={(e) => { e.stopPropagation(); handleSetJobStatus(job, status); }} style={{ paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border.light }}>
                                 <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 24, borderRadius: 999, backgroundColor: optionMeta.bg, paddingHorizontal: 10 }}>
                                   <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: optionMeta.text }} />
-                                  <Text style={{ color: optionMeta.text, fontSize: 12, fontWeight: '500' }}>{optionMeta.label}</Text>
+                                  <Text style={{ color: optionMeta.text, fontSize: 12, ...buttonLabelStyle }}>{optionMeta.label}</Text>
                                 </View>
                               </Pressable>
                             );
@@ -1563,7 +1565,7 @@ export default function PartnersScreen() {
                           onPress={(e) => { e.stopPropagation(); handleDispatchJob(job); }}
                           style={{ height: 28, borderRadius: 999, backgroundColor: colors.text.primary, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
                         >
-                          <Text style={{ color: colors.bg.primary, fontSize: 12, fontWeight: '600' }}>Send</Text>
+                          <Text style={{ color: colors.bg.primary, fontSize: 12, ...buttonLabelStyle }}>Send</Text>
                         </Pressable>
                       ) : (
                         <Pressable
@@ -1576,18 +1578,18 @@ export default function PartnersScreen() {
                       {actionMenuJobId === job.id ? (
                         <View style={{ position: 'absolute', top: 36, right: 0, minWidth: 150, borderRadius: 10, borderWidth: 1, borderColor: colors.border.light, backgroundColor: colors.bg.card, overflow: 'hidden', zIndex: 200, shadowColor: '#000000', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 12 }}>
                           <Pressable onPress={(e) => { e.stopPropagation(); handleOpenEditJob(job); }} style={{ paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border.light }}>
-                            <Text style={{ color: colors.text.primary, fontSize: 12.5, fontWeight: '600' }}>Edit Job</Text>
+                            <Text style={{ color: colors.text.primary, fontSize: 12.5, ...buttonLabelStyle }}>Edit Job</Text>
                           </Pressable>
                           {!job.hasOpenIssue ? (
                             <Pressable onPress={(e) => { e.stopPropagation(); handleOpenReportIssue(job); }} style={{ paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border.light }}>
-                              <Text style={{ color: '#B45309', fontSize: 12.5, fontWeight: '600' }}>Report Issue</Text>
+                              <Text style={{ color: '#B45309', fontSize: 12.5, ...buttonLabelStyle }}>Report Issue</Text>
                             </Pressable>
                           ) : null}
                           <Pressable onPress={(e) => { e.stopPropagation(); handleSetJobStatus(job, 'cancelled'); }} style={{ paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border.light }}>
-                            <Text style={{ color: '#DC2626', fontSize: 12.5, fontWeight: '600' }}>Cancel job</Text>
+                            <Text style={{ color: '#DC2626', fontSize: 12.5, ...buttonLabelStyle }}>Cancel job</Text>
                           </Pressable>
                           <Pressable onPress={(e) => { e.stopPropagation(); handleRequestDeleteJob(job); }} style={{ paddingHorizontal: 12, paddingVertical: 12 }}>
-                            <Text style={{ color: '#DC2626', fontSize: 12.5, fontWeight: '600' }}>Delete job</Text>
+                            <Text style={{ color: '#DC2626', fontSize: 12.5, ...buttonLabelStyle }}>Delete job</Text>
                           </Pressable>
                         </View>
                       ) : null}
@@ -1668,7 +1670,7 @@ export default function PartnersScreen() {
                             onPress={(event) => { event.stopPropagation(); handleDispatchJob(job); }}
                             style={{ height: 26, borderRadius: 999, backgroundColor: colors.text.primary, paddingHorizontal: 11, alignItems: 'center', justifyContent: 'center' }}
                           >
-                            <Text style={{ color: colors.bg.primary, fontSize: 10, fontWeight: '600' }}>Send</Text>
+                            <Text style={{ color: colors.bg.primary, fontSize: 10, ...buttonLabelStyle }}>Send</Text>
                           </Pressable>
                         ) : (
                           <ChevronRight size={15} color={colors.text.muted} strokeWidth={2} />
@@ -1717,7 +1719,7 @@ export default function PartnersScreen() {
                         backgroundColor: selected ? FYLL_LIME : 'transparent',
                       }}
                     >
-                      <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.muted, fontSize: 12, fontWeight: '600' }}>{period.label}</Text>
+                      <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.muted, fontSize: 12, ...buttonLabelStyle }}>{period.label}</Text>
                     </Pressable>
                   );
                 })}
@@ -1788,9 +1790,9 @@ export default function PartnersScreen() {
                         borderColor: colors.border.light,
                       }}
                     >
-                      <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.primary, fontSize: 12, fontWeight: '600' }}>{filter.label}</Text>
+                      <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.primary, fontSize: 12, ...buttonLabelStyle }}>{filter.label}</Text>
                       {count > 0 ? (
-                        <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.muted, fontSize: 12, fontWeight: '600', marginLeft: 6 }}>{count}</Text>
+                        <Text style={{ color: selected ? FYLL_LIME_INK : colors.text.muted, fontSize: 12, marginLeft: 6, ...buttonLabelStyle }}>{count}</Text>
                       ) : null}
                     </Pressable>
                   );
@@ -1948,7 +1950,7 @@ export default function PartnersScreen() {
                           <View style={{ alignItems: 'flex-end', gap: 7 }}>
                             <Text style={{ color: colors.text.primary, fontSize: 12, fontWeight: '600' }}>{formatCurrency(bill.total)}</Text>
                             <View style={{ height: 26, borderRadius: 999, backgroundColor: colors.bg.secondary, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' }}>
-                              <Text style={{ color: colors.text.secondary, fontSize: 10, fontWeight: '600' }}>{actionLabel}</Text>
+                              <Text style={{ color: colors.text.secondary, fontSize: 10, ...buttonLabelStyle }}>{actionLabel}</Text>
                             </View>
                           </View>
                         </Pressable>
@@ -2048,7 +2050,7 @@ export default function PartnersScreen() {
                                 onPress={(e) => { e.stopPropagation(); handleResolveIssue(issue); }}
                                 style={{ height: 28, paddingHorizontal: 12, borderRadius: 999, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center' }}
                               >
-                                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>Resolve</Text>
+                                <Text style={{ color: '#FFFFFF', fontSize: 12, ...buttonLabelStyle }}>Resolve</Text>
                               </Pressable>
                             ) : (
                               <Text style={{ color: colors.text.tertiary, fontSize: 11 }}>
@@ -2111,7 +2113,7 @@ export default function PartnersScreen() {
                               onPress={(e) => { e.stopPropagation(); handleResolveIssue(issue); }}
                               style={{ height: 34, borderRadius: 999, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center', marginTop: 10 }}
                             >
-                              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>Mark Resolved</Text>
+                              <Text style={{ color: '#FFFFFF', fontSize: 12, ...buttonLabelStyle }}>Mark Resolved</Text>
                             </Pressable>
                           ) : null}
                         </Pressable>
@@ -2194,7 +2196,7 @@ export default function PartnersScreen() {
                               style={{ height: 30, borderRadius: 999, borderWidth: 1, borderColor: colors.border.light, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}
                             >
                               <Copy size={12} color={colors.text.secondary} strokeWidth={2} />
-                              <Text style={{ color: colors.text.secondary, fontSize: 12, fontWeight: '600' }}>Copy</Text>
+                              <Text style={{ color: colors.text.secondary, fontSize: 12, ...buttonLabelStyle }}>Copy</Text>
                             </Pressable>
                             <Pressable
                               onPress={(e) => { e.stopPropagation(); handleRequestDeletePartner(partner); }}
@@ -2232,7 +2234,7 @@ export default function PartnersScreen() {
                             style={{ height: 30, borderRadius: 999, borderWidth: 1, borderColor: colors.border.light, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}
                           >
                             <Copy size={12} color={colors.text.secondary} strokeWidth={2} />
-                            <Text style={{ color: colors.text.secondary, fontSize: 12, fontWeight: '600' }}>Copy</Text>
+                            <Text style={{ color: colors.text.secondary, fontSize: 12, ...buttonLabelStyle }}>Copy</Text>
                           </Pressable>
                           <Pressable
                             onPress={(e) => { e.stopPropagation(); handleRequestDeletePartner(partner); }}
@@ -2305,7 +2307,7 @@ export default function PartnersScreen() {
                           style={{ height: 44, borderRadius: 999, backgroundColor: colors.text.primary, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}
                         >
                           <Copy size={14} color={colors.bg.primary} strokeWidth={2} />
-                          <Text style={{ color: colors.bg.primary, fontSize: 13, fontWeight: '600' }}>Copy invite link</Text>
+                          <Text style={{ color: colors.bg.primary, fontSize: 13, ...buttonLabelStyle }}>Copy invite link</Text>
                         </Pressable>
                       ) : null}
                     </View>
@@ -2346,7 +2348,7 @@ export default function PartnersScreen() {
                   onPress={() => { setShowAddPartnerModal(false); setLastCreatedPartnerLink(null); setLastCreatedPartnerId(null); setLastCreatedPartnerName(null); setPartnerInvite(null); setInviteEmailDraft(''); }}
                   style={{ height: 40, borderRadius: 12, borderWidth: 1, borderColor: colors.border.light, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text style={{ color: colors.text.secondary, fontSize: 12.5, fontWeight: '600' }}>Done</Text>
+                  <Text style={{ color: colors.text.secondary, fontSize: 12.5, ...buttonLabelStyle }}>Done</Text>
                 </Pressable>
               </View>
             ) : (
@@ -2469,7 +2471,7 @@ export default function PartnersScreen() {
                       }}
                       style={{ height: 42, borderRadius: 10, backgroundColor: colors.text.primary, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' }}
                     >
-                      <Text style={{ color: colors.bg.primary, fontSize: 12, fontWeight: '600' }}>Add</Text>
+                      <Text style={{ color: colors.bg.primary, fontSize: 12, ...buttonLabelStyle }}>Add</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -2539,7 +2541,7 @@ export default function PartnersScreen() {
                       }}
                       style={{ height: 42, borderRadius: 10, backgroundColor: colors.text.primary, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' }}
                     >
-                      <Text style={{ color: colors.bg.primary, fontSize: 12, fontWeight: '600' }}>Add</Text>
+                      <Text style={{ color: colors.bg.primary, fontSize: 12, ...buttonLabelStyle }}>Add</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -2548,7 +2550,7 @@ export default function PartnersScreen() {
                   disabled={!newPartnerName.trim()}
                   style={{ height: 46, borderRadius: 999, backgroundColor: newPartnerName.trim() ? colors.text.primary : colors.bg.secondary, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}
                 >
-                  <Text style={{ color: newPartnerName.trim() ? colors.bg.primary : colors.text.tertiary, fontSize: 13, fontWeight: '600' }}>Add partner</Text>
+                  <Text style={{ color: newPartnerName.trim() ? colors.bg.primary : colors.text.tertiary, fontSize: 13, ...buttonLabelStyle }}>Add partner</Text>
                 </Pressable>
               </>
             )}
@@ -2677,7 +2679,7 @@ export default function PartnersScreen() {
                         onPress={() => handleCopyPartnerInviteLink(partnerInvite.inviteCode, editingPartner?.name)}
                         style={{ height: 38, borderRadius: 999, borderWidth: 1, borderColor: colors.border.light, alignItems: 'center', justifyContent: 'center' }}
                       >
-                        <Text style={{ color: colors.text.primary, fontSize: 12, fontWeight: '600' }}>Copy invite link</Text>
+                        <Text style={{ color: colors.text.primary, fontSize: 12, ...buttonLabelStyle }}>Copy invite link</Text>
                       </Pressable>
                     ) : null}
                   </View>
@@ -2697,7 +2699,7 @@ export default function PartnersScreen() {
                       disabled={!inviteEmailDraft.trim() || isCreatingInvite}
                       style={{ flex: 0.3, height: 52, borderRadius: 999, backgroundColor: colors.text.primary, alignItems: 'center', justifyContent: 'center', opacity: !inviteEmailDraft.trim() || isCreatingInvite ? 0.5 : 1 }}
                     >
-                      <Text style={{ color: colors.bg.primary, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>Invite</Text>
+                      <Text style={{ color: colors.bg.primary, fontSize: 12, ...buttonLabelStyle }} numberOfLines={1}>Invite</Text>
                     </Pressable>
                   </View>
                 )}
@@ -2747,7 +2749,7 @@ export default function PartnersScreen() {
                         disabled={!newJobCategoryDraft.trim() || isSavingJobTaxonomy}
                         style={{ flex: 0.3, height: 44, borderRadius: 999, backgroundColor: colors.text.primary, alignItems: 'center', justifyContent: 'center', opacity: !newJobCategoryDraft.trim() || isSavingJobTaxonomy ? 0.5 : 1 }}
                       >
-                        <Text style={{ color: colors.bg.primary, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>Add</Text>
+                        <Text style={{ color: colors.bg.primary, fontSize: 12, ...buttonLabelStyle }} numberOfLines={1}>Add</Text>
                       </Pressable>
                     </View>
                   </>
@@ -2798,7 +2800,7 @@ export default function PartnersScreen() {
                         disabled={!newJobServiceDraft.trim() || isSavingJobTaxonomy}
                         style={{ flex: 0.3, height: 44, borderRadius: 999, backgroundColor: colors.text.primary, alignItems: 'center', justifyContent: 'center', opacity: !newJobServiceDraft.trim() || isSavingJobTaxonomy ? 0.5 : 1 }}
                       >
-                        <Text style={{ color: colors.bg.primary, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>Add</Text>
+                        <Text style={{ color: colors.bg.primary, fontSize: 12, ...buttonLabelStyle }} numberOfLines={1}>Add</Text>
                       </Pressable>
                     </View>
                   </>
@@ -2900,7 +2902,7 @@ export default function PartnersScreen() {
                     }}
                     style={{ height: 42, borderRadius: 10, backgroundColor: colors.text.primary, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' }}
                   >
-                    <Text style={{ color: colors.bg.primary, fontSize: 12, fontWeight: '600' }}>Add</Text>
+                    <Text style={{ color: colors.bg.primary, fontSize: 12, ...buttonLabelStyle }}>Add</Text>
                   </Pressable>
                 </View>
               </View>
@@ -2979,7 +2981,7 @@ export default function PartnersScreen() {
                     }}
                     style={{ height: 42, borderRadius: 10, backgroundColor: colors.text.primary, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' }}
                   >
-                    <Text style={{ color: colors.bg.primary, fontSize: 12, fontWeight: '600' }}>Add</Text>
+                    <Text style={{ color: colors.bg.primary, fontSize: 12, ...buttonLabelStyle }}>Add</Text>
                   </Pressable>
                 </View>
               </View>
@@ -3006,14 +3008,14 @@ export default function PartnersScreen() {
                   onPress={closePartnerEditor}
                   style={{ flex: 1, height: 46, borderRadius: 999, borderWidth: 1, borderColor: colors.border.light, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text style={{ color: colors.text.secondary, fontSize: 13, fontWeight: '600' }}>Cancel</Text>
+                  <Text style={{ color: colors.text.secondary, fontSize: 13, ...buttonLabelStyle }}>Cancel</Text>
                 </Pressable>
                 <Pressable
                   onPress={handleSavePartner}
                   disabled={!editPartnerName.trim()}
                   style={{ flex: 1, height: 46, borderRadius: 999, backgroundColor: editPartnerName.trim() ? colors.text.primary : colors.bg.secondary, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text style={{ color: editPartnerName.trim() ? colors.bg.primary : colors.text.tertiary, fontSize: 13, fontWeight: '600' }}>Save partner</Text>
+                  <Text style={{ color: editPartnerName.trim() ? colors.bg.primary : colors.text.tertiary, fontSize: 13, ...buttonLabelStyle }}>Save partner</Text>
                 </Pressable>
               </View>
             </ScrollView>
@@ -3048,13 +3050,13 @@ export default function PartnersScreen() {
                 onPress={() => setPartnerPendingDelete(null)}
                 style={{ flex: 1, height: 44, borderRadius: 999, borderWidth: 1, borderColor: colors.border.light, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ color: colors.text.secondary, fontSize: 13, fontWeight: '600' }}>Cancel</Text>
+                <Text style={{ color: colors.text.secondary, fontSize: 13, ...buttonLabelStyle }}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={handleConfirmDeletePartner}
                 style={{ flex: 1, height: 44, borderRadius: 999, backgroundColor: '#DC2626', alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600' }}>Delete</Text>
+                <Text style={{ color: '#FFFFFF', fontSize: 13, ...buttonLabelStyle }}>Delete</Text>
               </Pressable>
             </View>
           </Pressable>
@@ -3081,13 +3083,13 @@ export default function PartnersScreen() {
                 onPress={() => setJobPendingDelete(null)}
                 style={{ flex: 1, height: 44, borderRadius: 999, borderWidth: 1, borderColor: colors.border.light, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ color: colors.text.secondary, fontSize: 13, fontWeight: '600' }}>Cancel</Text>
+                <Text style={{ color: colors.text.secondary, fontSize: 13, ...buttonLabelStyle }}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={handleConfirmDeleteJob}
                 style={{ flex: 1, height: 44, borderRadius: 999, backgroundColor: '#DC2626', alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600' }}>Delete</Text>
+                <Text style={{ color: '#FFFFFF', fontSize: 13, ...buttonLabelStyle }}>Delete</Text>
               </Pressable>
             </View>
           </Pressable>
@@ -3173,7 +3175,7 @@ export default function PartnersScreen() {
                         onPress={handleApproveActiveBill}
                         style={{ height: 46, borderRadius: 12, backgroundColor: colors.text.primary, alignItems: 'center', justifyContent: 'center' }}
                       >
-                        <Text style={{ color: colors.bg.primary, fontSize: 13, fontWeight: '700' }}>Approve Bill</Text>
+                        <Text style={{ color: colors.bg.primary, fontSize: 13, ...buttonLabelStyle }}>Approve Bill</Text>
                       </Pressable>
                       <View style={{ flexDirection: 'row', gap: 10 }}>
                         <Pressable
@@ -3186,7 +3188,7 @@ export default function PartnersScreen() {
                           onPress={handleRejectActiveBill}
                           style={{ flex: 1, height: 44, borderRadius: 12, borderWidth: 1, borderColor: '#FCA5A5', alignItems: 'center', justifyContent: 'center' }}
                         >
-                          <Text style={{ color: '#DC2626', fontSize: 13, fontWeight: '600' }}>Reject</Text>
+                          <Text style={{ color: '#DC2626', fontSize: 13, ...buttonLabelStyle }}>Reject</Text>
                         </Pressable>
                       </View>
                     </>
@@ -3195,14 +3197,14 @@ export default function PartnersScreen() {
                       onPress={handleMarkActiveBillPaid}
                       style={{ height: 46, borderRadius: 12, backgroundColor: colors.text.primary, alignItems: 'center', justifyContent: 'center' }}
                     >
-                      <Text style={{ color: colors.bg.primary, fontSize: 13, fontWeight: '700' }}>Mark Paid</Text>
+                      <Text style={{ color: colors.bg.primary, fontSize: 13, ...buttonLabelStyle }}>Mark Paid</Text>
                     </Pressable>
                   ) : null}
                   <Pressable
                     onPress={closeBillReview}
                     style={{ height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border.light, alignItems: 'center', justifyContent: 'center' }}
                   >
-                    <Text style={{ color: colors.text.secondary, fontSize: 13, fontWeight: '600' }}>Close</Text>
+                    <Text style={{ color: colors.text.secondary, fontSize: 13, ...buttonLabelStyle }}>Close</Text>
                   </Pressable>
                 </View>
               </>
@@ -3371,7 +3373,7 @@ export default function PartnersScreen() {
                           onPress={() => handleOpenEditJob(activeMobileJob)}
                           style={{ paddingHorizontal: 14, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.border.light }}
                         >
-                          <Text style={{ color: colors.text.primary, fontSize: 12.5, fontWeight: '500' }}>Edit Job</Text>
+                          <Text style={{ color: colors.text.primary, fontSize: 12.5, ...buttonLabelStyle }}>Edit Job</Text>
                         </Pressable>
                         {!activeMobileJob.hasOpenIssue ? (
                           <Pressable
@@ -3391,13 +3393,13 @@ export default function PartnersScreen() {
                           }}
                           style={{ paddingHorizontal: 14, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.border.light }}
                         >
-                          <Text style={{ color: '#DC2626', fontSize: 12.5, fontWeight: '500' }}>Cancel job</Text>
+                          <Text style={{ color: '#DC2626', fontSize: 12.5, ...buttonLabelStyle }}>Cancel job</Text>
                         </Pressable>
                         <Pressable
                           onPress={() => handleRequestDeleteJob(activeMobileJob)}
                           style={{ paddingHorizontal: 14, paddingVertical: 13 }}
                         >
-                          <Text style={{ color: '#DC2626', fontSize: 12.5, fontWeight: '500' }}>Delete job</Text>
+                          <Text style={{ color: '#DC2626', fontSize: 12.5, ...buttonLabelStyle }}>Delete job</Text>
                         </Pressable>
                       </View>
                     ) : null}
@@ -3458,7 +3460,7 @@ export default function PartnersScreen() {
                         onPress={() => handleResolveIssue(openIssue)}
                         style={{ height: 38, borderRadius: 999, backgroundColor: '#DC2626', alignItems: 'center', justifyContent: 'center', marginTop: 12 }}
                       >
-                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>Mark Resolved</Text>
+                        <Text style={{ color: '#FFFFFF', fontSize: 12, ...buttonLabelStyle }}>Mark Resolved</Text>
                       </Pressable>
                     </View>
                   ) : null}
@@ -3557,7 +3559,7 @@ export default function PartnersScreen() {
                         onPress={() => handleDispatchJob(activeMobileJob)}
                         style={{ height: 44, borderRadius: 999, backgroundColor: colors.text.primary, alignItems: 'center', justifyContent: 'center', marginTop: 14 }}
                       >
-                        <Text style={{ color: colors.bg.primary, fontSize: 13, fontWeight: '600' }}>Send to partner</Text>
+                        <Text style={{ color: colors.bg.primary, fontSize: 13, ...buttonLabelStyle }}>Send to partner</Text>
                       </Pressable>
                     ) : null}
                   </View>
@@ -3935,7 +3937,7 @@ export default function PartnersScreen() {
                     ) : issueSaveState === 'saved' ? (
                       <View style={{ marginTop: 16, height: 42, borderRadius: 999, backgroundColor: hexToRgba('#16A34A', 0.14), alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}>
                         <Check size={15} color="#16A34A" strokeWidth={2.4} />
-                        <Text style={{ color: '#16A34A', fontSize: 13, fontWeight: '700' }}>Saved</Text>
+                        <Text style={{ color: '#16A34A', fontSize: 13, ...buttonLabelStyle }}>Saved</Text>
                       </View>
                     ) : null}
                   </View>
@@ -3967,7 +3969,7 @@ export default function PartnersScreen() {
                         style={{ marginTop: 14, height: 42, borderRadius: 999, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}
                       >
                         <Check size={15} color="#FFFFFF" strokeWidth={2.4} />
-                        <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>Mark Resolved</Text>
+                        <Text style={{ color: '#FFFFFF', fontSize: 13, ...buttonLabelStyle }}>Mark Resolved</Text>
                       </Pressable>
                     </View>
                   ) : (
@@ -4084,7 +4086,7 @@ export default function PartnersScreen() {
                 onPress={handleCloseReportIssue}
                 style={{ flex: 1, height: 44, borderRadius: 999, borderWidth: 1, borderColor: colors.border.light, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ color: colors.text.primary, fontSize: 13, fontWeight: '600' }}>Cancel</Text>
+                <Text style={{ color: colors.text.primary, fontSize: 13, ...buttonLabelStyle }}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={handleSubmitIssue}

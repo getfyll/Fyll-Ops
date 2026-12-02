@@ -27,6 +27,7 @@ import { DesktopSidebar } from '@/components/DesktopSidebar';
 import { BackButton, FYLL_LIME, FYLL_LIME_INK, MoneyText, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { useFonts, BricolageGrotesque_500Medium } from '@expo-google-fonts/bricolage-grotesque';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 const SERVICE_VARIABLE_TYPES: ServiceVariableType[] = ['Select', 'Number', 'Toggle', 'Text'];
 const SERVICE_FIELD_TYPES: ServiceFieldType[] = ['Text', 'Date', 'Time', 'Number', 'Price', 'Select'];
@@ -43,6 +44,7 @@ const formatOptionAmount = (amount?: number) => (
 );
 
 export default function NewServiceScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const [bricolageMediumLoaded] = useFonts({ BricolageGrotesque_500Medium });
   const router = useRouter();
   const { serviceId } = useLocalSearchParams<{ serviceId?: string }>();
@@ -354,7 +356,7 @@ export default function NewServiceScreen() {
       className="rounded-full items-center justify-center active:opacity-80"
       style={{ height, backgroundColor: FYLL_LIME, opacity: isValid && !isSubmitting ? 1 : 0.45 }}
     >
-      <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '600' }}>
+      <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>
         {isSubmitting ? (isEditing ? 'Saving…' : 'Creating…') : (isEditing ? 'Save changes' : 'Create service')}
       </Text>
     </Pressable>
@@ -455,12 +457,12 @@ export default function NewServiceScreen() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
                     <Pressable onPress={handlePickServiceImage} disabled={imagePicker.isLoading} className="active:opacity-70" style={{ height: 34, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       <Camera size={14} color={palette.textSoft} strokeWidth={2} />
-                      <Text style={{ color: palette.textSoft, fontSize: 12, fontWeight: '600' }}>{serviceImageUrl ? 'Change photo' : 'Choose photo'}</Text>
+                      <Text style={{ color: palette.textSoft, fontSize: 12, ...buttonLabelStyle }}>{serviceImageUrl ? 'Change photo' : 'Choose photo'}</Text>
                     </Pressable>
                     {serviceImageUrl ? (
                       <Pressable onPress={handleRemoveServiceImage} className="active:opacity-70" style={{ height: 34, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: palette.dangerBorder, backgroundColor: palette.dangerBg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <Trash2 size={14} color={palette.danger} strokeWidth={2} />
-                        <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '600' }}>Remove</Text>
+                        <Text style={{ color: palette.danger, fontSize: 12, ...buttonLabelStyle }}>Remove</Text>
                       </Pressable>
                     ) : null}
                   </View>
@@ -569,7 +571,7 @@ export default function NewServiceScreen() {
               </View>
             ) : (
               <View style={{ marginTop: 14, borderRadius: 14, padding: 13, backgroundColor: palette.nudgeBg, borderWidth: 1, borderColor: palette.nudgeBorder }}>
-                <Text style={{ color: palette.limeOnSurface, fontSize: 12, fontWeight: '600' }}>Set prices inside Variables</Text>
+                <Text style={{ color: palette.limeOnSurface, fontSize: 12, ...buttonLabelStyle }}>Set prices inside Variables</Text>
                 <Text style={{ color: palette.nudgeSub, fontSize: 12, lineHeight: 17, marginTop: 3 }}>Each Select option can have its own amount.</Text>
               </View>
             )}
@@ -585,7 +587,7 @@ export default function NewServiceScreen() {
                 style={{ backgroundColor: 'transparent', borderWidth: 1, borderColor: palette.outline, height: 34, gap: 5 }}
               >
                 <Plus size={14} color={palette.text} strokeWidth={2} />
-                <Text style={{ color: palette.text, fontSize: 12, fontWeight: '600' }}>Add variable</Text>
+                <Text style={{ color: palette.text, fontSize: 12, ...buttonLabelStyle }}>Add variable</Text>
               </Pressable>
             </View>
 
@@ -690,7 +692,7 @@ export default function NewServiceScreen() {
                           </View>
                           <Pressable onPress={() => handleRemoveServiceVariable(variable.id)} className="active:opacity-70" style={{ height: 36, paddingHorizontal: 13, borderRadius: 999, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.dangerBg, borderWidth: 1, borderColor: palette.dangerBorder }}>
                             <Trash2 size={14} color={palette.danger} strokeWidth={2} />
-                            <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '600' }}>Remove variable</Text>
+                            <Text style={{ color: palette.danger, fontSize: 12, ...buttonLabelStyle }}>Remove variable</Text>
                           </Pressable>
                         </View>
                       )}
@@ -842,7 +844,7 @@ export default function NewServiceScreen() {
                     </View>
                     {isMobileWeb && (
                       <Pressable onPress={() => handleRemoveServiceVariable(variable.id)} className="active:opacity-70" style={{ marginTop: 8, alignSelf: 'flex-start' }}>
-                        <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '600' }}>Delete Variable</Text>
+                        <Text style={{ color: '#EF4444', fontSize: 12, ...buttonLabelStyle }}>Delete Variable</Text>
                       </Pressable>
                     )}
                     </>
@@ -902,7 +904,7 @@ export default function NewServiceScreen() {
                 style={{ backgroundColor: 'transparent', borderWidth: 1, borderColor: palette.outline, height: 34, gap: 5 }}
               >
                 <Plus size={14} color={palette.text} strokeWidth={2} />
-                <Text style={{ color: palette.text, fontSize: 12, fontWeight: '600' }}>Add field</Text>
+                <Text style={{ color: palette.text, fontSize: 12, ...buttonLabelStyle }}>Add field</Text>
               </Pressable>
             </View>
             <View className="gap-3">
@@ -1001,7 +1003,7 @@ export default function NewServiceScreen() {
                         </View>
                         <Pressable onPress={() => handleRemoveServiceField(field.id)} className="active:opacity-70" style={{ height: 36, paddingHorizontal: 13, borderRadius: 999, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.dangerBg, borderWidth: 1, borderColor: palette.dangerBorder }}>
                           <Trash2 size={14} color={palette.danger} strokeWidth={2} />
-                          <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '600' }}>Remove field</Text>
+                          <Text style={{ color: palette.danger, fontSize: 12, ...buttonLabelStyle }}>Remove field</Text>
                         </Pressable>
                       </View>
                     )}
@@ -1151,7 +1153,7 @@ export default function NewServiceScreen() {
                   </View>
                   {isMobileWeb && (
                     <Pressable onPress={() => handleRemoveServiceField(field.id)} className="active:opacity-70" style={{ marginTop: 8, alignSelf: 'flex-start' }}>
-                      <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '600' }}>Delete Field</Text>
+                      <Text style={{ color: '#EF4444', fontSize: 12, ...buttonLabelStyle }}>Delete Field</Text>
                     </Pressable>
                   )}
                   </>

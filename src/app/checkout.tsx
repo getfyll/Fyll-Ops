@@ -1,210 +1,391 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text as NativeText, Pressable, TextInput, Alert, ActivityIndicator, Image, Platform, ScrollView, Share, Linking, useWindowDimensions, type TextProps, type PressableStateCallbackType } from 'react-native';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { View, Text as NativeText, Pressable, TextInput, ActivityIndicator, Image, Platform, ScrollView, Share, Linking, useColorScheme, useWindowDimensions, type TextProps, type PressableStateCallbackType } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
-import { useFonts, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
-import { Landmark, Check, Copy, Upload, CircleAlert, ChevronDown, ChevronLeft, ChevronRight, Clock, Lock, ArrowRight, Share2 } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useFonts, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
+import { PublicSans_600SemiBold } from '@expo-google-fonts/public-sans';
+import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock, Copy, Landmark, Lock, Share2, Upload, X } from 'lucide-react-native';
 import { getSocialCheckoutPublic, saveSocialCheckoutDetails, submitSocialCheckoutPayment } from '@/lib/supabase/social-checkout-public';
 import { queueSocialCheckoutEmail } from '@/lib/supabase/social-checkout-emails';
 import { uploadSocialCheckoutProof } from '@/lib/storage-attachments';
-import { formatCurrency } from '@/lib/state/fyll-store';
+import { formatCurrency, type BankAccountSnapshot } from '@/lib/state/fyll-store';
 import { SearchClearButton } from '@/components/SearchClearButton';
 import { getBankAccountTransferFields } from '@/lib/bank-account-regions';
-import { getCountry } from '@/lib/locale';
+import { CURRENCIES, getCountry } from '@/lib/locale';
+import { splitBillNote } from '@/lib/social-checkout-bill';
 import { getPickupStatesForCountry } from '@/lib/pickup-locations';
 
-const fyllColors = {
-  primary: '#F4F4EF',
-  ink: '#141414',
-  accent: '#D5E057',
-  accentSoft: 'rgba(213,224,87,0.12)',
-  muted: 'rgba(244,244,239,0.62)',
-  faint: 'rgba(244,244,239,0.42)',
-  surface: 'rgba(27,27,27,0.88)',
-  surfaceStrong: 'rgba(18,18,17,0.92)',
-  border: 'rgba(255,255,255,0.13)',
-};
-const fyllFieldPhone = require('../../assets/fyll-field-phone.jpg');
+// Public, unauthenticated bill page: a customer opens it from a link staff shared over
+// WhatsApp/Instagram, no Fyll account involved. Reachable at /checkout?code=... or
+// /${businessSlug}/bill/${code} (see [businessSlug]/bill/[code].tsx and tracking-url.ts's
+// buildSocialCheckoutPath). Both are exempted from the auth redirect in src/app/_layout.tsx.
+//
+// Styled as Fyll Pay ("fyll | Pay"), the same window Fyll Store checkout uses:
+// your details -> bank card + receipt -> "Confirming your payment".
+// Phone: one centred column. Web: a compact two-pane dialog over the Field (single column while confirming).
+// The page is Fyll's, not the store's: it always uses Fyll lime, and follows the shopper's Fyll theme.
+
 const fyllFieldDesktop = require('../../assets/fyll-field-desktop.jpg');
-const fyllWordmarkPng = require('../../assets/fyll-wordmark-thick-light.png');
+const fyllFieldPhone = require('../../assets/fyll-field-phone.jpg');
+// Same dark-ink wordmark as Fyll Store's pay modal; tinted light in dark mode.
+const FYLL_WORDMARK = require('../../assets/fyllfyll wordmark.png');
+const WORDMARK_RATIO = 344 / 195;
 // Fyll customer accounts (one account for every Fyll store).
 const FYLL_SIGN_UP_URL = 'https://account.fyll.store';
 
-function Text({ style, ...props }: TextProps) {
-  return <NativeText {...props} style={[style, { fontWeight: '500' }]} />;
+const LIME = '#D5E057';
+const LIME_HOVER = '#E1EB6B';
+// Text on lime (ticks, "Copied", the pay button) and on the light Copy pills stays this dark in both modes.
+const ON_LIME = '#1E1E1E';
+
+const LIGHT = {
+  ink: '#1E1E1E', body: '#55564E', label: '#6B6C63',
+  panel: '#F8F8F4', side: '#F8F8F4', webMain: '#FFFFFF', surface: '#FFFFFF', dialogEdge: 'transparent',
+  hairline: 'rgba(30,30,30,0.08)', softLine: 'rgba(30,30,30,0.06)', strongLine: 'rgba(30,30,30,0.1)',
+  chip: '#ECECE5', chipHover: '#E2E2DA', timer: '#EFEFE8', timerInk: '#55564E', lockLine: '#D7D9CF',
+  card: '#1E1E1E', cardEdge: 'transparent',
+  inputBorder: '#D6D6CC', placeholder: '#A3A39A', focus: '#9AA616', readOnly: '#F1F1EA',
+  dashed: 'rgba(30,30,30,0.22)', uploadBg: 'rgba(213,224,87,0.35)', uploadInk: '#1E1E1E',
+  receiptEdge: 'rgba(125,138,0,0.5)', removeBg: 'rgba(30,30,30,0.06)', selected: 'rgba(213,224,87,0.28)',
+  disabled: '#E6E6DE', disabledInk: '#6B6C63', solid: '#1E1E1E', onSolid: '#FFFFFF',
+  spin: '#9AA616', spinTrack: 'rgba(154,166,22,0.18)', ringTrack: 'rgba(213,224,87,0.3)',
+  error: '#DC2626', wordmarkTint: '#1E1E1E', iconDisc: '#FFFFFF',
+  link: '#5F6A00', noteBg: '#F4F4EF', sideNoteBg: '#EFEFE8', fieldLabel: '#55564E',
+  backdrop: ['rgba(20,20,20,0.1)', 'rgba(20,20,20,0.3)', '#141414'] as [string, string, string],
+};
+type Palette = typeof LIGHT;
+const DARK: Palette = {
+  ink: '#F4F4EF', body: '#B9BAB0', label: '#A3A49A',
+  panel: '#1B1C18', side: '#202119', webMain: '#1B1C18', surface: '#23251F', dialogEdge: 'rgba(255,255,255,0.08)',
+  hairline: 'rgba(255,255,255,0.08)', softLine: 'rgba(255,255,255,0.06)', strongLine: 'rgba(255,255,255,0.1)',
+  chip: 'rgba(255,255,255,0.08)', chipHover: 'rgba(255,255,255,0.13)', timer: 'rgba(255,255,255,0.08)', timerInk: '#D5D6CC', lockLine: 'rgba(255,255,255,0.18)',
+  card: '#2A2C25', cardEdge: 'rgba(255,255,255,0.09)',
+  inputBorder: 'rgba(255,255,255,0.16)', placeholder: '#7D7E75', focus: '#D5E057', readOnly: 'rgba(255,255,255,0.04)',
+  dashed: 'rgba(255,255,255,0.2)', uploadBg: 'rgba(213,224,87,0.16)', uploadInk: '#D5E057',
+  receiptEdge: 'rgba(213,224,87,0.45)', removeBg: 'rgba(255,255,255,0.08)', selected: 'rgba(213,224,87,0.16)',
+  disabled: '#2A2B26', disabledInk: '#8C8D84', solid: '#D5E057', onSolid: '#1E1E1E',
+  spin: '#D5E057', spinTrack: 'rgba(213,224,87,0.18)', ringTrack: 'rgba(213,224,87,0.16)',
+  error: '#F87171', wordmarkTint: '#F4F4EF', iconDisc: '#2A2C25',
+  link: '#D5E057', noteBg: 'rgba(255,255,255,0.06)', sideNoteBg: 'rgba(255,255,255,0.06)', fieldLabel: '#B9BAB0',
+  backdrop: ['rgba(10,10,9,0.45)', 'rgba(10,10,9,0.6)', '#0E0E0D'],
+};
+
+const PaletteContext = createContext<Palette>(LIGHT);
+const FontsContext = createContext<boolean>(false);
+// Web (the two-pane dialog) uses slightly smaller fields and a tighter Confirming panel.
+const WideContext = createContext<boolean>(false);
+const useC = () => useContext(PaletteContext);
+
+// Follows the device's light/dark setting, live. (Fyll Store's `fyll-theme` key isn't a signal here: the
+// Store writes "light" on every load even when nobody picked it, and on localhost both apps share storage.)
+function useShopperTheme(): 'light' | 'dark' {
+  return useColorScheme() === 'dark' ? 'dark' : 'light';
 }
 
-function AmountText({ fontReady, style, ...props }: TextProps & { fontReady: boolean }) {
-  return (
-    <NativeText
-      {...props}
-      style={[
-        { fontFamily: fontReady ? 'PublicSans_800ExtraBold' : undefined, fontWeight: '800' },
-        style,
-      ]}
-    />
-  );
+const WEB_SYSTEM_FONT = Platform.OS === 'web' ? "system-ui, -apple-system, 'Segoe UI', sans-serif" : undefined;
+const DM_FAMILY = { '400': 'DMSans_400Regular', '500': 'DMSans_500Medium', '600': 'DMSans_600SemiBold', '700': 'DMSans_700Bold' } as const;
+type Weight = keyof typeof DM_FAMILY;
+
+// Body text: DM Sans.
+function T({ w = '400', style, ...props }: TextProps & { w?: Weight }) {
+  const fonts = useContext(FontsContext);
+  return <NativeText {...props} style={[fonts ? { fontFamily: DM_FAMILY[w], fontWeight: '400' } : { fontFamily: WEB_SYSTEM_FONT, fontWeight: w }, style]} />;
 }
 
-// Public, unauthenticated page — a customer opens this from a link staff
-// shared over WhatsApp/Instagram, no Fyll account involved. Reachable at
-// /checkout?code=... or /${businessSlug}/bill/${code} (see
-// [businessSlug]/bill/[code].tsx and tracking-url.ts's
-// buildSocialCheckoutPath). Both segments are exempted from the auth
-// redirect in src/app/_layout.tsx the same way order-tracking/track are.
-//
-// Styled to match the reference design: quiet card sections, a tap-to-copy
-// account number box, and a plain confirmation screen.
+// Headings, amounts and figures: Public Sans 600.
+function H({ style, ...props }: TextProps) {
+  const fonts = useContext(FontsContext);
+  return <NativeText {...props} style={[fonts ? { fontFamily: 'PublicSans_600SemiBold', fontWeight: '400' } : { fontFamily: WEB_SYSTEM_FONT, fontWeight: '600' }, style]} />;
+}
 
-// Every screen mounts its own background; once the Field image has loaded,
-// later screens show it immediately instead of fading it in again.
-let fieldImageHasLoaded = false;
-const FIELD_FADE = Platform.OS === 'web' ? ({ transitionProperty: 'opacity', transitionDuration: '450ms', transitionTimingFunction: 'ease-out' } as object) : null;
+// Buttons only: Bricolage Grotesque 600.
+function B({ style, ...props }: TextProps) {
+  const fonts = useContext(FontsContext);
+  return <NativeText {...props} style={[fonts ? { fontFamily: 'BricolageGrotesque_600SemiBold', fontWeight: '400' } : { fontFamily: WEB_SYSTEM_FONT, fontWeight: '600' }, style]} />;
+}
 
-function PublicPageBackground({
-  children,
-  fieldHeight,
-  fadeStart = 0.55,
-}: {
-  children: React.ReactNode;
-  fieldHeight?: number;
-  fadeStart?: number;
-}) {
-  const { width, height } = useWindowDimensions();
-  const compact = width < 768;
-  // The Field covers well over half the screen (the dark fade only takes the bottom third), with a soft
-  // dark scrim at the very top so white header text stays readable on the light green.
-  const fieldAreaHeight = Math.max(fieldHeight ?? (compact ? 760 : 680), Math.round(height * 0.68));
-  const [fieldVisible, setFieldVisible] = useState<boolean>(fieldImageHasLoaded);
+const WEB_NO_OUTLINE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
+const FOCUS_RING = Platform.OS === 'web' ? ({ boxShadow: '0 0 0 3px rgba(213,224,87,0.3)' } as object) : null;
+const WEB_TRANSITION = Platform.OS === 'web'
+  ? ({ transitionProperty: 'background-color, border-color, transform, opacity', transitionDuration: '160ms', transitionTimingFunction: 'ease-out' } as object)
+  : null;
+const DIALOG_SHADOW = Platform.OS === 'web'
+  ? ({ boxShadow: '0 30px 80px rgba(0,0,0,0.32)' } as object)
+  : { shadowColor: '#000000', shadowOffset: { width: 0, height: 18 }, shadowOpacity: 0.28, shadowRadius: 30, elevation: 18 };
 
+// react-native-web reports mouse hover on Pressable state; native never sets it.
+const isHovered = (state: PressableStateCallbackType) => (state as PressableStateCallbackType & { hovered?: boolean }).hovered === true;
+const pressFeedback = (state: PressableStateCallbackType) => ({ transform: [{ scale: state.pressed ? 0.98 : 1 }] });
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function spaced(accountNumber: string): string {
+  const digits = accountNumber.replace(/\s+/g, '');
+  return /^\d{10}$/.test(digits) ? `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}` : accountNumber;
+}
+
+// "20h 30m", then "1m 05s" near the end.
+function formatTimeLeft(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
+  return `${seconds}s`;
+}
+
+// ---------------------------------------------------------------------------
+// Small pieces shared by every screen
+// ---------------------------------------------------------------------------
+
+function Wordmark({ height }: { height: number }) {
+  const C = useC();
+  return <Image source={FYLL_WORDMARK} accessibilityLabel="Fyll" resizeMode="contain" style={{ width: Math.round(height * WORDMARK_RATIO), height, tintColor: C.wordmarkTint }} />;
+}
+
+// "fyll | Pay": the Fyll wordmark, a hairline, then "Pay" in grey (the same lockup as fyll | Track).
+function Lockup() {
+  const C = useC();
   return (
-    <View style={{ flex: 1, backgroundColor: fyllColors.ink }}>
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: fieldAreaHeight, overflow: 'hidden' }}>
-        <Image
-          source={compact ? fyllFieldPhone : fyllFieldDesktop}
-          resizeMode="cover"
-          onLoad={() => {
-            fieldImageHasLoaded = true;
-            setFieldVisible(true);
-          }}
-          style={[{ width: '100%', height: '100%', opacity: fieldVisible ? 1 : 0 }, FIELD_FADE]}
-        />
-        <LinearGradient
-          colors={fieldHeight ? ['rgba(20,20,20,0)', fyllColors.ink] : ['rgba(20,20,20,0)', 'rgba(20,20,20,0.08)', fyllColors.ink]}
-          locations={fieldHeight ? [Math.max(fadeStart, 0.62), 1] : [0, 0.56, 1]}
-          style={{ position: 'absolute', inset: 0 }}
-        />
-        {/* Even dark tint over the whole Field so white text keeps its contrast anywhere on it. */}
-        <View style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(20,20,20,0.38)' }} />
-        <LinearGradient
-          colors={['rgba(20,20,20,0.55)', 'rgba(20,20,20,0.22)', 'rgba(20,20,20,0)']}
-          locations={[0, 0.3, 0.55]}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: Math.min(fieldAreaHeight, 340) }}
-        />
-      </View>
-      <SafeAreaView className="flex-1" style={{ backgroundColor: 'transparent' }}>
-        {children}
-      </SafeAreaView>
+    <View accessibilityRole="header" accessibilityLabel="Fyll Pay" style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+      <Wordmark height={15} />
+      <View style={{ width: 1, height: 15, backgroundColor: C.lockLine }} />
+      <H style={{ color: C.label, fontSize: 14, letterSpacing: -0.2 }}>Pay</H>
     </View>
   );
 }
 
-// Frosted pane from the payment-request design: translucent olive-charcoal
-// over the Field, real backdrop blur on web, BlurView on native.
-const REQUEST_GLASS_STYLE = {
-  borderRadius: 30,
-  overflow: 'hidden' as const,
-  borderWidth: 1,
-  borderColor: 'rgba(255,255,255,0.12)',
-  backgroundColor: 'rgba(34,36,26,0.55)',
-};
+function SecuredBy({ align = 'center' }: { align?: 'center' | 'flex-start' }) {
+  const C = useC();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: align, gap: 6 }}>
+      <Lock size={12} color={C.label} strokeWidth={2.4} />
+      <T style={{ color: C.label, fontSize: 12 }}>Secured by</T>
+      <Wordmark height={11} />
+    </View>
+  );
+}
 
-// 'hero' is the payment-request card, 'panel' the confirmation timeline,
-// 'card' the smaller checkout section pane.
-function RequestGlass({ children, style, variant = 'hero' }: { children: React.ReactNode; style?: object; variant?: 'hero' | 'panel' | 'card' }) {
-  const isHero = variant !== 'card';
-  const radius = variant === 'hero' ? 30 : variant === 'panel' ? 28 : 26;
-  const highlight = variant === 'hero' ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.1)';
-  if (Platform.OS === 'web') {
+function StoreLine({ name, logo }: { name: string; logo: string | null }) {
+  const C = useC();
+  const [failed, setFailed] = useState<boolean>(false);
+  useEffect(() => setFailed(false), [logo]);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' }}>
+      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.hairline, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+        {logo && !failed ? (
+          <Image source={{ uri: logo }} onError={() => setFailed(true)} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+        ) : (
+          <T w="600" style={{ color: ON_LIME, fontSize: 11 }}>{name.slice(0, 1).toUpperCase()}</T>
+        )}
+      </View>
+      <T numberOfLines={1} style={{ color: C.label, fontSize: 15, flexShrink: 1 }}>{`Pay ${name}`}</T>
+    </View>
+  );
+}
+
+// "9:56 left to pay". Turns red in the last 2 minutes.
+function TimerPill({ label, urgent }: { label: string; urgent: boolean }) {
+  const C = useC();
+  const ink = urgent ? '#991B1B' : C.timerInk;
+  return (
+    <View
+      accessibilityRole="timer"
+      accessibilityLabel={`Link expires in ${label}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 12, borderRadius: 999, backgroundColor: urgent ? '#FEE2E2' : C.timer }}
+    >
+      <Clock size={12} color={ink} strokeWidth={2.6} />
+      <T w="600" style={{ color: ink, fontSize: 12.5, fontVariant: ['tabular-nums'] }}>{`Link expires in ${label}`}</T>
+    </View>
+  );
+}
+
+function CircleButton({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
+  const C = useC();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={(state) => [{ width: 40, height: 40, borderRadius: 20, backgroundColor: isHovered(state) ? C.chipHover : C.chip, alignItems: 'center', justifyContent: 'center' }, pressFeedback(state), WEB_TRANSITION, WEB_NO_OUTLINE]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+// The lime pay / continue button. Grey and disabled until the step is complete.
+function LimeButton({ label, enabled, busy = false, onPress }: { label: string; enabled: boolean; busy?: boolean; onPress: () => void }) {
+  const C = useC();
+  const lit = enabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !enabled, busy }}
+      disabled={!enabled}
+      onPress={onPress}
+      style={(state) => [
+        { height: 56, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: lit ? (enabled && isHovered(state) ? LIME_HOVER : LIME) : C.disabled },
+        enabled ? pressFeedback(state) : null,
+        WEB_TRANSITION,
+      ]}
+    >
+      {busy ? <ActivityIndicator size="small" color={ON_LIME} /> : null}
+      <B style={{ color: lit ? ON_LIME : C.disabledInk, fontSize: 16 }}>{label}</B>
+    </Pressable>
+  );
+}
+
+// Secondary full-width pill: grey ("Share proof of payment") or solid ("Sign up to Fyll").
+function PillButton({ label, onPress, tone, icon }: { label: string; onPress: () => void; tone: 'grey' | 'solid'; icon?: React.ReactNode }) {
+  const C = useC();
+  const bg = tone === 'solid' ? C.solid : C.chip;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={(state) => [
+        { height: 56, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: tone === 'grey' && isHovered(state) ? C.chipHover : bg, opacity: tone === 'solid' && isHovered(state) ? 0.92 : 1 },
+        pressFeedback(state),
+        WEB_TRANSITION,
+      ]}
+    >
+      {icon}
+      <B style={{ color: tone === 'solid' ? C.onSolid : C.ink, fontSize: 16 }}>{label}</B>
+    </Pressable>
+  );
+}
+
+function CopyPill({ label, copied, onPress }: { label: string; copied: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Copy ${label.toLowerCase()}`}
+      onPress={onPress}
+      style={(state) => [
+        { height: 36, paddingHorizontal: 15, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, backgroundColor: copied ? LIME : isHovered(state) ? '#FFFFFF' : '#F4F4EF' },
+        pressFeedback(state),
+        WEB_TRANSITION,
+      ]}
+    >
+      {copied ? <Check size={13} color={ON_LIME} strokeWidth={3} /> : <Copy size={13} color={ON_LIME} strokeWidth={2.2} />}
+      <B style={{ color: ON_LIME, fontSize: 13.5 }}>{copied ? 'Copied' : 'Copy'}</B>
+    </Pressable>
+  );
+}
+
+// The dark bank card: everything to copy into a bank app.
+function BankCard({
+  amountLabel,
+  storeName,
+  bankAccount,
+  reference,
+  copiedKey,
+  onCopy,
+}: {
+  amountLabel: string;
+  storeName: string;
+  bankAccount: BankAccountSnapshot;
+  reference: string;
+  copiedKey: string | null;
+  onCopy: (key: string, value: string) => void;
+}) {
+  const C = useC();
+  const fields = getBankAccountTransferFields(bankAccount);
+  return (
+    <View style={{ borderRadius: 22, padding: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.cardEdge, gap: 14 }}>
+      {fields.length > 0 ? (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <T w="600" numberOfLines={1} style={{ color: '#B9BAB0', fontSize: 12.5, flexShrink: 1 }}>{`Transfer exactly ${amountLabel}`}</T>
+            {bankAccount.bankName ? <T w="700" numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 14, flexShrink: 1 }}>{bankAccount.bankName}</T> : null}
+          </View>
+          {fields.map((field, index) => (
+            <View key={field.label} style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                <T style={{ color: '#9D9E94', fontSize: 12 }}>{field.label}</T>
+                <H selectable numberOfLines={1} adjustsFontSizeToFit style={{ color: '#F4F4EF', fontSize: index === 0 ? 27 : 20, lineHeight: index === 0 ? 32 : 25, letterSpacing: 0.5, fontVariant: ['tabular-nums'] }}>
+                  {spaced(field.value)}
+                </H>
+                {index === 0 && bankAccount.accountName ? <T numberOfLines={2} style={{ color: '#B9BAB0', fontSize: 12 }}>{bankAccount.accountName}</T> : null}
+              </View>
+              <CopyPill label={field.label} copied={copiedKey === field.label} onPress={() => onCopy(field.label, field.value.replace(/\s+/g, ''))} />
+            </View>
+          ))}
+          <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.12)' }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <T style={{ color: '#9D9E94', fontSize: 12 }}>Add to narration</T>
+              <T w="700" selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 17, letterSpacing: 0.4 }}>{reference}</T>
+            </View>
+            <CopyPill label="Payment reference" copied={copiedKey === 'reference'} onPress={() => onCopy('reference', reference)} />
+          </View>
+        </>
+      ) : (
+        <T style={{ color: '#F4F4EF', fontSize: 14, lineHeight: 20 }}>{`${storeName} hasn't added bank details to this link yet. Message them to pay.`}</T>
+      )}
+    </View>
+  );
+}
+
+function ReceiptRow({ name, onPick, onRemove }: { name: string | null; onPick: () => void; onRemove: () => void }) {
+  const C = useC();
+  if (name) {
     return (
-      <View
-        style={[
-          REQUEST_GLASS_STYLE,
-          {
-            borderRadius: radius,
-            backdropFilter: 'blur(22px) saturate(140%)',
-            WebkitBackdropFilter: 'blur(22px) saturate(140%)',
-            boxShadow: isHero
-              ? `0 30px 60px rgba(0,0,0,0.45), inset 0 1px 0 ${highlight}`
-              : `0 24px 50px rgba(0,0,0,0.4), inset 0 1px 0 ${highlight}`,
-          } as object,
-          style,
-        ]}
-      >
-        {children}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.receiptEdge }}>
+        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' }}>
+          <Check size={18} color={ON_LIME} strokeWidth={2.6} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+          <T style={{ color: C.label, fontSize: 12.5 }}>Receipt added</T>
+          <T w="600" numberOfLines={1} style={{ color: C.ink, fontSize: 15 }}>{name}</T>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Remove receipt"
+          onPress={onRemove}
+          hitSlop={6}
+          style={(state) => [{ width: 34, height: 34, borderRadius: 17, backgroundColor: isHovered(state) ? C.chipHover : C.removeBg, alignItems: 'center', justifyContent: 'center' }, WEB_TRANSITION]}
+        >
+          <X size={14} color={C.ink} strokeWidth={2.4} />
+        </Pressable>
       </View>
     );
   }
   return (
-    <View style={[{ borderRadius: radius, shadowColor: '#000000', shadowOpacity: isHero ? 0.45 : 0.4, shadowRadius: isHero ? 30 : 25, shadowOffset: { width: 0, height: isHero ? 30 : 24 }, elevation: 12 }, style]}>
-      <BlurView intensity={40} tint="dark" style={[REQUEST_GLASS_STYLE, { borderRadius: radius }]}>
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1, backgroundColor: highlight }} />
-        {children}
-      </BlurView>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Add your payment receipt"
+      onPress={onPick}
+      style={(state) => [
+        { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1.5, borderStyle: 'dashed', borderColor: isHovered(state) ? C.receiptEdge : C.dashed },
+        pressFeedback(state),
+        WEB_TRANSITION,
+      ]}
+    >
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.uploadBg, alignItems: 'center', justifyContent: 'center' }}>
+        <Upload size={18} color={C.uploadInk} strokeWidth={2.2} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <T style={{ color: C.label, fontSize: 12.5 }}>Then add your receipt</T>
+        <T w="600" style={{ color: C.ink, fontSize: 15 }}>Screenshot or photo</T>
+      </View>
+      <T w="600" style={{ color: C.label, fontSize: 13 }}>Add</T>
+    </Pressable>
   );
 }
 
-function CardLabel({ children, style }: { children: React.ReactNode; style?: object }) {
-  return <DText weight="700" style={[{ color: 'rgba(244,244,239,0.5)', fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' }, style]}>{children}</DText>;
-}
-
-const INPUT_FOCUS_RING = Platform.OS === 'web' ? ({ boxShadow: '0 0 0 3px rgba(213,224,87,0.18)' } as object) : null;
-const WEB_NO_OUTLINE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
-
-// react-native-web reports mouse hover on Pressable state; native never sets it.
-const isHovered = (state: PressableStateCallbackType) => (state as PressableStateCallbackType & { hovered?: boolean }).hovered === true;
-const WEB_TRANSITION = Platform.OS === 'web'
-  ? ({ transitionProperty: 'background-color, border-color, box-shadow, transform, opacity', transitionDuration: '160ms', transitionTimingFunction: 'ease-out' } as object)
-  : null;
-
-// Primary lime pill (58px). lit=false renders the muted disabled pill.
-function limeButtonStyle(state: PressableStateCallbackType, lit: boolean, interactive: boolean = lit) {
-  const hovered = interactive && isHovered(state);
-  const pressed = interactive && state.pressed;
-  return [
-    {
-      height: 58,
-      borderRadius: 999,
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-      gap: 8,
-      backgroundColor: lit ? (hovered ? '#E1EB6B' : fyllColors.accent) : 'rgba(255,255,255,0.07)',
-      borderWidth: lit ? 0 : 1,
-      borderColor: 'rgba(255,255,255,0.1)',
-      transform: [{ translateY: hovered && !pressed ? -1 : 0 }, { scale: pressed ? 0.98 : 1 }],
-    },
-    !lit
-      ? null
-      : Platform.OS === 'web'
-        ? ({
-          boxShadow: hovered
-            ? '0 12px 32px rgba(213,224,87,0.42), inset 0 1px 0 rgba(255,255,255,0.55)'
-            : '0 8px 24px rgba(213,224,87,0.28), inset 0 1px 0 rgba(255,255,255,0.5)',
-        } as object)
-        : { shadowColor: fyllColors.accent, shadowOpacity: 0.28, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
-    WEB_TRANSITION,
-  ];
-}
-
-function CheckoutInput({
+function PayInput({
   label,
   value,
   onChangeText,
@@ -220,266 +401,311 @@ function CheckoutInput({
   onChangeText: (text: string) => void;
   placeholder?: string;
   keyboardType?: 'default' | 'email-address' | 'phone-pad';
-  autoComplete?: 'name' | 'tel' | 'email' | 'street-address';
+  autoComplete?: 'name' | 'tel' | 'email' | 'street-address' | 'postal-code';
   multiline?: boolean;
   hint?: string;
   editable?: boolean;
 }) {
-  const [isFocused, setIsFocused] = useState<boolean>(false);
+  const C = useC();
+  const fonts = useContext(FontsContext);
+  const wide = useContext(WideContext);
+  const [focused, setFocused] = useState<boolean>(false);
   return (
-    <View style={{ gap: 6 }}>
-      <DText style={{ color: 'rgba(244,244,239,0.7)', fontSize: 12.5 }}>{label}</DText>
+    <View style={{ gap: 5 }}>
+      <T w="600" style={{ color: C.fieldLabel, fontSize: 12.5 }}>{label}</T>
       <TextInput
+        accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="rgba(244,244,239,0.4)"
+        placeholderTextColor={C.placeholder}
         keyboardType={keyboardType ?? 'default'}
         autoComplete={autoComplete}
         editable={editable}
         autoCapitalize={keyboardType === 'email-address' ? 'none' : 'sentences'}
         multiline={multiline}
         textAlignVertical={multiline ? 'top' : 'center'}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         style={[
           {
-            height: multiline ? 104 : 52,
-            paddingHorizontal: 16,
-            paddingVertical: multiline ? 14 : 0,
-            borderRadius: 16,
+            height: multiline ? 92 : wide ? 42 : 44,
+            paddingHorizontal: wide ? 13 : 14,
+            paddingVertical: multiline ? 12 : 0,
+            borderRadius: wide ? 13 : 14,
             borderWidth: 1,
-            borderColor: isFocused ? fyllColors.accent : 'rgba(255,255,255,0.14)',
-            backgroundColor: editable ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.025)',
-            color: editable ? '#FFFFFF' : 'rgba(244,244,239,0.7)',
-            fontSize: 15,
+            borderColor: focused ? C.focus : C.inputBorder,
+            backgroundColor: editable ? C.surface : C.readOnly,
+            color: editable ? C.ink : C.body,
+            fontSize: wide ? 15 : 16,
             lineHeight: multiline ? 22 : undefined,
+            fontFamily: fonts ? 'DMSans_400Regular' : WEB_SYSTEM_FONT,
           },
-          isFocused ? INPUT_FOCUS_RING : null,
+          focused ? FOCUS_RING : null,
           WEB_NO_OUTLINE,
         ]}
       />
-      {hint ? <DText style={{ color: 'rgba(244,244,239,0.5)', fontSize: 12, lineHeight: 17 }}>{hint}</DText> : null}
+      {hint ? <T style={{ color: C.label, fontSize: 11.5, lineHeight: 16 }}>{hint}</T> : null}
     </View>
   );
 }
 
-function CopyRow({ label, value, copied, onPress, fontReady }: { label: string; value: string; copied: boolean; onPress: () => void; fontReady: boolean }) {
+/** A ring that turns forever: the "we're working on it" mark on the Confirming screen. */
+function SpinningRing({ size, thickness, color, track }: { size: number; thickness: number; color: string; track: string }) {
+  const rotation = useSharedValue(0);
+  useEffect(() => {
+    rotation.value = withRepeat(withTiming(360, { duration: 1100, easing: Easing.linear }), -1, false);
+    return () => cancelAnimation(rotation);
+  }, [rotation]);
+  const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Copy ${label.toLowerCase()}`}
-      onPress={onPress}
-      style={(state) => [
-        {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-          paddingVertical: 14,
-          paddingHorizontal: 16,
-          borderRadius: 18,
-          borderWidth: 1,
-          borderColor: copied ? 'rgba(213,224,87,0.6)' : isHovered(state) ? 'rgba(213,224,87,0.4)' : 'rgba(255,255,255,0.14)',
-          backgroundColor: copied ? 'rgba(213,224,87,0.1)' : isHovered(state) ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.04)',
-          opacity: state.pressed ? 0.8 : 1,
-        },
-        WEB_TRANSITION,
+    <Animated.View
+      pointerEvents="none"
+      style={[{ width: size, height: size, borderRadius: size / 2, borderWidth: thickness, borderColor: track, borderTopColor: color }, spinStyle]}
+    />
+  );
+}
+
+function ConfirmStep({ state, n, title, detail, first = false }: { state: 'done' | 'working' | 'waiting'; n: number; title: string; detail?: string | null; first?: boolean }) {
+  const C = useC();
+  const wide = useContext(WideContext);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: wide ? 10 : 13, borderTopWidth: first ? 0 : 1, borderTopColor: C.softLine }}>
+      {state === 'done' ? (
+        <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' }}>
+          <Check size={14} color={ON_LIME} strokeWidth={3} />
+        </View>
+      ) : state === 'working' ? (
+        <SpinningRing size={26} thickness={2.5} color={C.spin} track={C.spinTrack} />
+      ) : (
+        <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.timer, alignItems: 'center', justifyContent: 'center' }}>
+          <T w="700" style={{ color: C.label, fontSize: 13 }}>{n}</T>
+        </View>
+      )}
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <T w="600" style={{ color: state === 'waiting' ? C.label : C.ink, fontSize: 15 }}>{title}</T>
+        {detail ? <T numberOfLines={1} style={{ color: C.label, fontSize: 12.5 }}>{detail}</T> : null}
+      </View>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Layout: the page, a single-column sheet, and the two-pane web dialog
+// ---------------------------------------------------------------------------
+
+// The Field fades to near-black behind the sheet (darker in dark mode). Phone: the sheet is a
+// rounded card filling the screen. Web: the dialog sits in the middle.
+function PayFrame({ wide, children }: { wide: boolean; children: React.ReactNode }) {
+  const C = useC();
+  return (
+    <View style={{ flex: 1, backgroundColor: C.backdrop[2] }}>
+      <Image source={wide ? fyllFieldDesktop : fyllFieldPhone} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />
+      <LinearGradient colors={C.backdrop} locations={[0, 0.45, 1]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+      <SafeAreaView
+        style={wide
+          ? { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 24 }
+          : { flex: 1, paddingHorizontal: 10, paddingTop: 12, paddingBottom: 10 }}
+      >
+        {children}
+      </SafeAreaView>
+    </View>
+  );
+}
+
+function SingleSheet({ wide, left, children, footer }: { wide: boolean; left?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
+  const C = useC();
+  return (
+    <View
+      accessibilityRole={'dialog' as never}
+      accessibilityLabel="Fyll Pay"
+      style={[
+        wide
+          ? { width: '100%', maxWidth: 460, maxHeight: '100%' }
+          : { flex: 1, width: '100%', maxWidth: 420, alignSelf: 'center' },
+        { borderRadius: wide ? 28 : 30, overflow: 'hidden', backgroundColor: C.panel, borderWidth: 1, borderColor: C.dialogEdge },
+        DIALOG_SHADOW,
       ]}
     >
-      <View style={{ flex: 1, gap: 4 }}>
-        <DText weight="700" style={{ color: copied ? fyllColors.accent : 'rgba(244,244,239,0.5)', fontSize: 11, letterSpacing: 1.2 }}>
-          {copied ? 'COPIED' : `${label} · TAP TO COPY`}
-        </DText>
-        <AmountText fontReady={fontReady} selectable style={{ color: '#FFFFFF', fontSize: 22, letterSpacing: 0.8 }}>{value}</AmountText>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 16, paddingHorizontal: 16 }}>
+        <View style={{ width: 40, height: 40 }}>{left}</View>
+        <View style={{ flex: 1, alignItems: 'center' }}><Lockup /></View>
+        <View style={{ width: 40 }} />
       </View>
-      {copied ? <Check size={22} color={fyllColors.accent} strokeWidth={2.6} /> : <Copy size={22} color="rgba(244,244,239,0.75)" strokeWidth={1.9} />}
-    </Pressable>
-  );
-}
-
-function DText({ weight = '400', style, ...props }: TextProps & { weight?: '400' | '600' | '700' }) {
-  const family = Platform.OS === 'web' ? "system-ui, -apple-system, 'Segoe UI', sans-serif" : undefined;
-  return <NativeText {...props} style={[{ fontFamily: family, fontWeight: weight }, style]} />;
-}
-
-const MONO_FONT = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, SFMono-Regular, Menlo, monospace' });
-
-function MerchantLogo({ logo, name, size = 76, ring, innerBorder }: { logo: string | null; name: string; size?: number; ring?: number; innerBorder?: number }) {
-  const [failed, setFailed] = useState(false);
-  const inset = ring ?? Math.max(4, Math.round(size * 0.055));
-
-  useEffect(() => {
-    setFailed(false);
-  }, [logo]);
-
-  return (
-    <LinearGradient
-      colors={['#D5E057', '#7D8A00', '#E5EF61', '#D5E057']}
-      locations={[0, 0.38, 0.72, 1]}
-      start={{ x: 0.1, y: 1 }}
-      end={{ x: 0.9, y: 0 }}
-      style={{ width: size, height: size, borderRadius: size / 2, padding: inset, shadowColor: '#000000', shadowOpacity: 0.34, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}
-    >
-      <View className="flex-1 rounded-full items-center justify-center overflow-hidden" style={{ backgroundColor: '#FFFFFF', borderWidth: innerBorder ?? Math.max(2, Math.round(size * 0.035)), borderColor: '#1D1F15' }}>
-        {logo && !failed ? (
-          <Image source={{ uri: logo }} onError={() => setFailed(true)} resizeMode="contain" style={{ width: '78%', height: '78%' }} />
-        ) : (
-          <Text style={{ color: '#30330F', fontSize: Math.round(size * 0.34) }}>{name.slice(0, 1).toUpperCase()}</Text>
-        )}
-      </View>
-    </LinearGradient>
-  );
-}
-
-
-// The top bar every payment-link screen shares with the quote page: the Fyll wordmark on the left
-// and a "Secured by fyll" pill on the right.
-function PublicHeader() {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 22, paddingHorizontal: 8 }}>
-      <Image source={fyllWordmarkPng} accessibilityLabel="Fyll" resizeMode="contain" style={{ width: 28 * (900 / 493), height: 28, tintColor: '#F7F8EA' }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(20,20,20,0.35)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' }}>
-        <Lock size={12} color="#EEF2C4" strokeWidth={2.4} />
-        <DText weight="600" style={{ color: '#EEF2C4', fontSize: 12 }}>Secured by fyll</DText>
-      </View>
-    </View>
-  );
-}
-
-type StatusTone = 'lime' | 'amber' | 'red';
-const STATUS_TONE_RGB: Record<StatusTone, string> = { lime: '213,224,87', amber: '251,191,36', red: '248,113,113' };
-const STATUS_TONE_HEX: Record<StatusTone, string> = { lime: '#D5E057', amber: '#FBBF24', red: '#F87171' };
-
-type LucideIcon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
-
-// Centered wordmark, glowing status ring, headline and body — the top of the
-// Confirming design, shared by every end state of a payment link.
-function StatusHero({ tone, icon: Icon, title, body, fontReady }: { tone: StatusTone; icon: LucideIcon; title: string; body?: string; fontReady: boolean }) {
-  const rgb = STATUS_TONE_RGB[tone];
-  return (
-    <View>
-      <PublicHeader />
-      <View style={{ marginTop: 64, alignItems: 'center', gap: 18, paddingHorizontal: 16 }}>
-        <View
-          style={[
-            { width: 116, height: 116, borderRadius: 58, alignItems: 'center', justifyContent: 'center', backgroundColor: `rgba(${rgb},0.08)` },
-            Platform.OS === 'web'
-              ? ({ boxShadow: `0 0 60px rgba(${rgb},0.3)` } as object)
-              : { shadowColor: STATUS_TONE_HEX[tone], shadowOpacity: 0.3, shadowRadius: 30, shadowOffset: { width: 0, height: 0 } },
-          ]}
-        >
-          <View
-            style={[
-              { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,20,20,0.45)', borderWidth: 1, borderColor: `rgba(${rgb},0.45)` },
-              Platform.OS === 'web' ? ({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as object) : null,
-            ]}
-          >
-            <Icon size={40} color={STATUS_TONE_HEX[tone]} strokeWidth={2} />
-          </View>
-        </View>
-        <AmountText fontReady={fontReady} style={{ color: '#F4F4EF', fontSize: 30, lineHeight: 33, letterSpacing: -1.2, textAlign: 'center' }}>{title}</AmountText>
-        {body ? <DText style={{ color: 'rgba(244,244,239,0.7)', fontSize: 14.5, lineHeight: 22.5, textAlign: 'center' }}>{body}</DText> : null}
-      </View>
-    </View>
-  );
-}
-
-function TimelineRow({ status, label, meta }: { status: 'done' | 'active' | 'todo'; label: string; meta?: string }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      {status === 'done' ? (
-        <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: fyllColors.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Check size={14} color="#1E1E1E" strokeWidth={3} />
-        </View>
-      ) : status === 'active' ? (
-        <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: fyllColors.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: fyllColors.accent }} />
-        </View>
-      ) : (
-        <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: 'rgba(255,255,255,0.2)' }} />
-      )}
-      <DText weight={status === 'todo' ? '400' : '600'} style={{ flex: 1, color: status === 'todo' ? 'rgba(244,244,239,0.55)' : '#F4F4EF', fontSize: 14.5, lineHeight: 20 }}>{label}</DText>
-      {meta ? (
-        <DText weight={status === 'active' ? '600' : '400'} style={{ color: status === 'active' ? fyllColors.accent : 'rgba(244,244,239,0.5)', fontSize: 12 }}>{meta}</DText>
-      ) : null}
-    </View>
-  );
-}
-
-function PublicMessageState({
-  tone,
-  icon,
-  title,
-  body,
-  fontReady,
-}: {
-  tone: StatusTone;
-  icon: LucideIcon;
-  title: string;
-  body?: string;
-  fontReady: boolean;
-}) {
-  return (
-    <PublicPageBackground fieldHeight={420} fadeStart={0.45}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingHorizontal: 16 }} showsVerticalScrollIndicator={false}>
-        <View style={{ width: '100%', maxWidth: 440, flexGrow: 1 }}>
-          <StatusHero tone={tone} icon={icon} title={title} body={body} fontReady={fontReady} />
-          <View style={{ marginTop: 'auto', paddingTop: 40, paddingBottom: 24, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }}>
-            <DText style={{ color: 'rgba(244,244,239,0.45)', fontSize: 12 }}>Secured by</DText>
-            <Image source={fyllWordmarkPng} accessibilityLabel="Fyll" resizeMode="contain" style={{ width: 11 * (900 / 493), height: 11, tintColor: fyllColors.accent }} />
-          </View>
-        </View>
+      <ScrollView
+        style={wide ? { flexShrink: 1 } : { flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6, gap: 14 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {children}
       </ScrollView>
-    </PublicPageBackground>
+      <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 16, gap: 10 }}>
+        {footer}
+        <SecuredBy />
+      </View>
+    </View>
   );
 }
 
-function formatExpiryCountdown(ms: number) {
-  if (ms <= 0) return 'Expired';
-  const totalSeconds = Math.floor(ms / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+// Web: one fixed-size dialog for every step, so it never jumps between details, pay and confirming.
+function TwoPaneSheet({ side, children, footer }: { side: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
+  const C = useC();
+  return (
+    <View
+      accessibilityRole={'dialog' as never}
+      accessibilityLabel="Fyll Pay"
+      style={[{ width: '100%', maxWidth: 760, height: 540, maxHeight: '100%', borderRadius: 30, overflow: 'hidden', backgroundColor: C.webMain, borderWidth: 1, borderColor: C.dialogEdge, flexDirection: 'row' }, DIALOG_SHADOW]}
+    >
+      <ScrollView
+        style={{ width: 290, flexGrow: 0, flexShrink: 0, backgroundColor: C.side, borderRightWidth: 1, borderRightColor: C.hairline }}
+        contentContainerStyle={{ padding: 24, flexGrow: 1 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {side}
+      </ScrollView>
+      <ScrollView
+        style={{ flex: 1, minWidth: 0 }}
+        contentContainerStyle={{ paddingTop: 26, paddingBottom: 26, paddingLeft: 26, paddingRight: 28, gap: 12, flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {children}
+        {footer ? <View style={{ marginTop: 'auto', paddingTop: 4, gap: 10 }}>{footer}</View> : null}
+      </ScrollView>
+    </View>
+  );
 }
+
+// "Your details" on the left, "Step 1 of 3" (or an action) on the right.
+function StepHeader({ title, right }: { title: string; right?: React.ReactNode }) {
+  const C = useC();
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
+      <H accessibilityRole="header" style={{ color: C.ink, fontSize: 21, letterSpacing: -0.3, flexShrink: 1 }}>{title}</H>
+      {right}
+    </View>
+  );
+}
+
+// The merchant's pasted note, read as a bill: priced lines, the total, then anything else they wrote.
+function BillCard({
+  lines,
+  note,
+  totalLabel,
+  storeName,
+  format,
+  compact = false,
+}: {
+  lines: { qty: number | null; name: string; amount: number }[];
+  note: string;
+  totalLabel: string;
+  storeName: string;
+  format: (value: number) => string;
+  compact?: boolean;
+}) {
+  const C = useC();
+  const lineSize = compact ? 12.5 : 14.5;
+  const rows = (
+    <>
+      {lines.map((line, index) => (
+        <View
+          key={`${line.name}-${index}`}
+          style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: compact ? 8 : 11, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: C.softLine }}
+        >
+          <T style={{ flex: 1, color: compact ? C.body : C.ink, fontSize: lineSize, lineHeight: lineSize + 5 }}>{line.qty && line.qty > 1 ? `${line.qty} × ${line.name}` : line.name}</T>
+          <T style={{ color: compact ? C.body : C.ink, fontSize: lineSize, fontVariant: ['tabular-nums'] }}>{format(line.amount)}</T>
+        </View>
+      ))}
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          gap: 10,
+          paddingTop: lines.length ? (compact ? 10 : 12) : compact ? 8 : 10,
+          paddingBottom: compact ? 0 : 2,
+          borderTopWidth: lines.length ? 1 : 0,
+          borderTopColor: C.strongLine,
+        }}
+      >
+        <T w="700" style={{ color: C.ink, fontSize: compact ? 13.5 : 15.5 }}>Total</T>
+        <T w="700" style={{ color: C.ink, fontSize: compact ? 13.5 : 15.5, fontVariant: ['tabular-nums'] }}>{totalLabel}</T>
+      </View>
+      {note ? (
+        <View style={{ marginTop: 12, paddingVertical: compact ? 9 : 10, paddingHorizontal: compact ? 11 : 12, borderRadius: 12, backgroundColor: compact ? C.sideNoteBg : C.noteBg }}>
+          <T style={{ color: C.body, fontSize: compact ? 12 : 13, lineHeight: compact ? 17 : 18 }}>
+            <T w="600" style={{ color: C.ink }}>{`Note from ${storeName}: `}</T>
+            {note}
+          </T>
+        </View>
+      ) : null}
+    </>
+  );
+  if (compact) {
+    return <View style={{ borderTopWidth: 1, borderTopColor: C.hairline }}>{rows}</View>;
+  }
+  return (
+    <View style={{ borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.hairline, paddingTop: 6, paddingHorizontal: 18, paddingBottom: 14 }}>
+      {rows}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Screen
+// ---------------------------------------------------------------------------
+
+type SubmittedSnapshot = { amountLabel: string; receiptName: string; atMs: number; proofUrl: string };
 
 export default function PublicSocialCheckoutScreen() {
-  const [bricolageReady, fontError] = useFonts({ BricolageGrotesque_800ExtraBold });
-  // Hold the loading screen until the fonts are in, so the page never flashes
-  // in the browser's default serif. A font error just falls back to system type.
-  const fontsSettled = bricolageReady || fontError != null;
+  const [fontsLoaded, fontError] = useFonts({
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
+    PublicSans_600SemiBold,
+    BricolageGrotesque_600SemiBold,
+  });
+  // Hold the loading state until the fonts are in, so the page never flashes the browser's
+  // default serif. A font error just falls back to system type.
+  const fontsSettled = fontsLoaded || fontError != null;
+  const palette = useShopperTheme() === 'dark' ? DARK : LIGHT;
+  const { width } = useWindowDimensions();
+  const wide = width >= 768;
+
   const params = useLocalSearchParams<{ code?: string | string[] }>();
   const code = (typeof params.code === 'string' ? params.code : Array.isArray(params.code) ? params.code[0] : '') ?? '';
 
-  const [copiedAccount, setCopiedAccount] = useState(false);
-  const [copiedReference, setCopiedReference] = useState(false);
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [customerEmail, setCustomerEmail] = useState('');
-  const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [deliveryState, setDeliveryState] = useState('');
-  const [deliveryPostcode, setDeliveryPostcode] = useState('');
-  const [stateSearchQuery, setStateSearchQuery] = useState('');
-  const [showStatePicker, setShowStatePicker] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [customerName, setCustomerName] = useState<string>('');
+  const [customerPhone, setCustomerPhone] = useState<string>('');
+  const [customerEmail, setCustomerEmail] = useState<string>('');
+  const [deliveryAddress, setDeliveryAddress] = useState<string>('');
+  const [deliveryState, setDeliveryState] = useState<string>('');
+  const [deliveryPostcode, setDeliveryPostcode] = useState<string>('');
+  const [stateSearchQuery, setStateSearchQuery] = useState<string>('');
+  const [showStatePicker, setShowStatePicker] = useState<boolean>(false);
+  // Details already saved on this link (the customer came back): shown as a short summary until they change them.
+  const [hasSavedDetails, setHasSavedDetails] = useState<boolean>(false);
+  const [editingDetails, setEditingDetails] = useState<boolean>(false);
   const [proofUri, setProofUri] = useState<string | null>(null);
   const [proofName, setProofName] = useState<string>('');
-  const [justSubmitted, setJustSubmitted] = useState(false);
-  const [submittedAtMs, setSubmittedAtMs] = useState<number | null>(null);
-  const [proofPublicUrl, setProofPublicUrl] = useState<string>('');
+  const [payError, setPayError] = useState<string | null>(null);
+  // Frozen at submit time so the Confirming screen never re-derives what was paid.
+  const [submitted, setSubmitted] = useState<SubmittedSnapshot | null>(null);
   const [proofShareCopied, setProofShareCopied] = useState<boolean>(false);
-  const [checkoutStage, setCheckoutStage] = useState<'request' | 'checkout'>('request');
-  // Inside checkout: 1 = your details, 2 = pay (bank account), 3 = upload receipt. Later steps stay hidden
-  // until the one before is done.
-  const [checkoutStep, setCheckoutStep] = useState<1 | 2 | 3>(1);
+  // Phone: the bill, your details, then pay. Web shows the bill on the left all along, so it starts at details.
+  const [step, setStep] = useState<'bill' | 'details' | 'pay'>('bill');
   const prefilledRef = useRef(false);
-  const [nowMs, setNowMs] = useState(Date.now());
+  const [nowMs, setNowMs] = useState<number>(Date.now());
 
   const draftQuery = useQuery({
     queryKey: ['social-checkout-public', code],
     queryFn: () => getSocialCheckoutPublic(code),
     enabled: code.trim().length > 0,
-    // While the seller is checking the transfer, keep the confirmation page live.
-    refetchInterval: (query) => (query.state.data?.status === 'payment_submitted' ? 30000 : false),
+    // While the seller is checking the transfer, keep the Confirming screen live.
+    refetchInterval: (query) => (query.state.data?.status === 'payment_submitted' ? 15000 : false),
   });
   const draftData = draftQuery.data;
   const refetchDraft = draftQuery.refetch;
@@ -492,6 +718,10 @@ export default function PublicSocialCheckoutScreen() {
     return () => clearInterval(interval);
   }, []);
 
+  useEffect(() => () => {
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+  }, []);
+
   useEffect(() => {
     const expiresAtMs = draftData?.expiresAt ? Date.parse(draftData.expiresAt) : Number.NaN;
     if (draftData?.status === 'awaiting_payment' && Number.isFinite(expiresAtMs) && expiresAtMs <= nowMs) {
@@ -499,7 +729,7 @@ export default function PublicSocialCheckoutScreen() {
     }
   }, [draftData?.expiresAt, draftData?.status, nowMs, refetchDraft]);
 
-  // Someone who already gave their details (e.g. came back to the link) resumes at the payment step.
+  // Someone who already gave their details (came back to the link) sees them as a summary instead of a blank form.
   useEffect(() => {
     if (prefilledRef.current || !draftData || draftData.status !== 'awaiting_payment') return;
     prefilledRef.current = true;
@@ -515,8 +745,8 @@ export default function PublicSocialCheckoutScreen() {
     if (address) setDeliveryAddress(address);
     if (stateValue) setDeliveryState(stateValue);
     if (postcode) setDeliveryPostcode(postcode);
-    if (name.length > 1 && phone.length >= 7 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && address.length > 4 && stateValue) {
-      setCheckoutStep(2);
+    if (name.length > 1 && phone.length >= 7 && EMAIL_PATTERN.test(email) && address.length > 4 && stateValue) {
+      setHasSavedDetails(true);
     }
   }, [draftData]);
 
@@ -535,17 +765,16 @@ export default function PublicSocialCheckoutScreen() {
     },
     onSuccess: () => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setCheckoutStep(2);
+      setStep('pay');
     },
     onError: (error: Error) => {
       if (error.message === 'expired') {
-        Alert.alert('Link expired', 'This payment link has expired. Ask the seller to send you a new one.');
-        draftQuery.refetch();
+        void refetchDraft();
         return;
       }
       // Saving ahead of payment is a bonus: never block the customer from paying because of it.
       // The full details are sent again with the receipt.
-      setCheckoutStep(2);
+      setStep('pay');
     },
   });
 
@@ -572,42 +801,39 @@ export default function PublicSocialCheckoutScreen() {
       return upload.publicUrl;
     },
     onSuccess: (publicUrl: string) => {
-      setProofPublicUrl(publicUrl);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setJustSubmitted(true);
-      setSubmittedAtMs(Date.now());
-      void draftQuery.refetch();
+      setSubmitted({
+        amountLabel: draftData ? formatCurrency(draftData.amount, draftData.currency) : '',
+        receiptName: proofName || 'Receipt',
+        atMs: Date.now(),
+        proofUrl: publicUrl,
+      });
+      setPayError(null);
+      void refetchDraft();
     },
     onError: (error: Error) => {
       if (error.message === 'expired') {
-        Alert.alert('Link expired', 'This payment link has expired. Ask the seller to send you a new one.');
-        draftQuery.refetch();
+        void refetchDraft();
         return;
       }
-      Alert.alert('Something went wrong', 'Please check your connection and try again.');
+      setPayError('We could not send your receipt. Check your connection and try again.');
     },
   });
 
-  const handleCopyAccountNumber = async (accountNumber: string) => {
-    await Clipboard.setStringAsync(accountNumber);
+  const handleCopy = async (key: string, value: string) => {
+    await Clipboard.setStringAsync(value);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setCopiedAccount(true);
-    setTimeout(() => setCopiedAccount(false), 1800);
+    setCopiedKey(key);
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopiedKey(null), 1500);
   };
-
-  const handleCopyReference = async () => {
-    await Clipboard.setStringAsync(code);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setCopiedReference(true);
-    setTimeout(() => setCopiedReference(false), 1800);
-  };
-
 
   const handlePickProof = async () => {
+    setPayError(null);
     try {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permissionResult.granted) {
-        Alert.alert('Permission needed', 'Please allow access to your photos to upload proof of payment.');
+        setPayError('Allow access to your photos to add your receipt.');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
@@ -617,103 +843,135 @@ export default function PublicSocialCheckoutScreen() {
         setProofName(result.assets[0].fileName ?? 'Receipt photo');
       }
     } catch {
-      Alert.alert('Error', 'Could not open your photo library. Please try again.');
+      setPayError('Could not open your photos. Please try again.');
     }
   };
 
   const areDetailsValid =
     customerName.trim().length > 1 &&
     customerPhone.trim().length >= 7 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim()) &&
+    EMAIL_PATTERN.test(customerEmail.trim()) &&
     deliveryAddress.trim().length > 4 &&
     deliveryState.trim().length > 0;
-  const isFormValid = areDetailsValid && !!proofUri;
+
+  const withTheme = (node: React.ReactNode) => (
+    <PaletteContext.Provider value={palette}>
+      <FontsContext.Provider value={fontsLoaded}>
+        <WideContext.Provider value={wide}>{node}</WideContext.Provider>
+      </FontsContext.Provider>
+    </PaletteContext.Provider>
+  );
+  const C = palette;
+
+  // A plain message in the Fyll Pay sheet: missing / not found / expired / cancelled / rejected.
+  const renderMessage = ({ tone, icon: Icon, title, body, aside }: { tone: 'red' | 'amber'; icon: typeof Clock; title: string; body: string; aside?: string }) =>
+    withTheme(
+      <PayFrame wide={wide}>
+        <SingleSheet wide={wide}>
+          <View style={{ alignItems: 'center', gap: 12, paddingTop: wide ? 18 : 40, paddingHorizontal: 8 }}>
+            <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: tone === 'red' ? '#FEE2E2' : '#FEF3C7', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon size={34} color={tone === 'red' ? '#B91C1C' : '#B45309'} strokeWidth={2.2} />
+            </View>
+            <H accessibilityRole="header" style={{ color: C.ink, fontSize: 24, lineHeight: 29, letterSpacing: -0.5, marginTop: 6, textAlign: 'center' }}>{title}</H>
+            <T style={{ color: C.body, fontSize: 15, lineHeight: 22, textAlign: 'center', maxWidth: 360 }}>{body}</T>
+            {aside ? (
+              <View style={{ padding: 14, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.hairline, marginTop: 4, width: '100%' }}>
+                <T style={{ color: C.body, fontSize: 13.5, lineHeight: 20, textAlign: 'center' }}>{aside}</T>
+              </View>
+            ) : null}
+          </View>
+        </SingleSheet>
+      </PayFrame>,
+    );
 
   if (!fontsSettled || draftQuery.isLoading) {
-    return (
-      <PublicPageBackground fieldHeight={420} fadeStart={0.45}>
-        <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', paddingHorizontal: 16 }}>
-          <PublicHeader />
-        </View>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={fyllColors.accent} />
-        </View>
-      </PublicPageBackground>
-    );
-  }
-  if (!code.trim()) {
-    return (
-      <PublicMessageState
-        tone="red"
-        icon={CircleAlert}
-        fontReady={bricolageReady}
-        title="Missing payment link code"
-        body="Open the full link the seller sent you, or ask them to send it again."
-      />
+    return withTheme(
+      <PayFrame wide={wide}>
+        <SingleSheet wide={wide}>
+          <View style={{ minHeight: wide ? 260 : 360, alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator color={C.spin} />
+          </View>
+        </SingleSheet>
+      </PayFrame>,
     );
   }
 
+  if (!code.trim()) {
+    return renderMessage({ tone: 'red', icon: CircleAlert, title: 'Missing payment link code', body: 'Open the full link the seller sent you, or ask them to send it again.' });
+  }
 
   const draft = draftQuery.data;
-
   if (draftQuery.isError || !draft) {
-    return (
-      <PublicMessageState
-        tone="red"
-        icon={CircleAlert}
-        fontReady={bricolageReady}
-        title="We couldn't find that payment link"
-        body="Double check the link, or ask the seller to send a new one."
-      />
-    );
+    return renderMessage({ tone: 'red', icon: CircleAlert, title: "We couldn't find that payment link", body: 'Double check the link, or ask the seller to send a new one.' });
   }
 
-  const showTerminalState = justSubmitted || draft.status !== 'awaiting_payment';
-  const billNote = draft.billNote.trim();
+  const storeName = draft.businessName;
+  const formatMoney = (value: number) => formatCurrency(value, draft.currency);
+  const amountLabel = formatMoney(draft.amount);
+  const bill = splitBillNote(draft.billNote, CURRENCIES[draft.currency]?.symbol ?? '');
   const expiresAtMs = draft.expiresAt ? Date.parse(draft.expiresAt) : Number.NaN;
-  const expiryMsRemaining = Number.isFinite(expiresAtMs) ? Math.max(0, expiresAtMs - nowMs) : 0;
-  const expiryLabel = Number.isFinite(expiresAtMs) ? formatExpiryCountdown(expiryMsRemaining) : '24:00:00';
-  const isExpiredByTime = Number.isFinite(expiresAtMs) && expiryMsRemaining <= 0;
-  const missingDetails = [
-    !customerName.trim() ? 'name' : '',
-    customerPhone.trim().length < 7 ? 'phone' : '',
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim()) ? 'email' : '',
-    deliveryAddress.trim().length <= 4 ? 'address' : '',
-    !deliveryState.trim() ? 'state' : '',
-  ].filter(Boolean);
+  const msLeft = Number.isFinite(expiresAtMs) ? Math.max(0, expiresAtMs - nowMs) : 24 * 60 * 60 * 1000;
+  const isExpiredByTime = Number.isFinite(expiresAtMs) && msLeft <= 0;
+  const timeLabel = formatTimeLeft(msLeft);
+  const urgent = msLeft <= 120_000;
 
-  if (showTerminalState) {
-    const isVerified = draft.status === 'verified';
-    const isExpired = draft.status === 'expired';
-    const isCancelled = draft.status === 'cancelled';
-    const isRejected = draft.status === 'rejected';
+  const showConfirming = !!submitted || draft.status === 'payment_submitted' || draft.status === 'verified';
 
-    if (isExpired || isCancelled || isRejected) {
-      return (
-        <PublicMessageState
-          tone={isRejected ? 'red' : 'amber'}
-          icon={isExpired ? Clock : CircleAlert}
-          fontReady={bricolageReady}
-          title={isExpired ? 'This payment link has expired' : isRejected ? 'Payment proof was rejected' : 'This payment link was cancelled'}
-          body={isExpired
-            ? 'For your security, links only stay active for 24 hours. Ask the seller to send you a new one.'
-            : isRejected
-              ? 'Please contact the seller so they can confirm the payment details or send you a new link.'
-              : 'Ask the seller to send you a new payment link.'}
-        />
-      );
+  if (!showConfirming) {
+    if (draft.status === 'expired' || (draft.status === 'awaiting_payment' && isExpiredByTime)) {
+      return renderMessage({
+        tone: 'red',
+        icon: Clock,
+        title: 'This payment link has expired',
+        body: 'For your security, links only stay active for 24 hours. Ask the seller to send you a new one, and please don’t send a transfer for this link.',
+        aside: `Already paid? Message ${storeName} and share your receipt so they can match it to your order.`,
+      });
     }
+    if (draft.status === 'rejected') {
+      return renderMessage({ tone: 'red', icon: CircleAlert, title: 'Payment proof was rejected', body: 'Please contact the seller so they can confirm the payment details or send you a new link.' });
+    }
+    if (draft.status === 'cancelled') {
+      return renderMessage({ tone: 'amber', icon: CircleAlert, title: 'This payment link was cancelled', body: 'Ask the seller to send you a new payment link.' });
+    }
+  }
 
-    // Orders come from WhatsApp/Instagram chats, so the most useful next step is
-    // sending the receipt back into that chat. Web shares the photo itself when
-    // the browser allows it; otherwise the details are copied for pasting.
+  // Web's left pane: who, how much, the bill. The same on every step.
+  const webSide = (
+    <>
+      <Lockup />
+      <View style={{ marginTop: 32, gap: 4 }}>
+        <StoreLine name={storeName} logo={draft.businessLogo} />
+        <H adjustsFontSizeToFit numberOfLines={1} style={{ color: C.ink, fontSize: 40, lineHeight: 46, letterSpacing: -1 }}>{amountLabel}</H>
+        {showConfirming ? null : <View style={{ alignSelf: 'flex-start', marginTop: 6 }}><TimerPill label={timeLabel} urgent={urgent} /></View>}
+      </View>
+      <View style={{ marginTop: 24 }}>
+        <BillCard compact lines={bill.lines} note={bill.note} totalLabel={amountLabel} storeName={storeName} format={formatMoney} />
+      </View>
+      <View style={{ marginTop: 'auto', paddingTop: 24 }}>
+        <SecuredBy align="flex-start" />
+      </View>
+    </>
+  );
+  const stepLabel = (text: string) => <T style={{ color: C.label, fontSize: 12.5 }}>{text}</T>;
+
+  // ---- After "I've sent it": confirming, then confirmed ----
+  if (showConfirming) {
+    const confirmed = draft.status === 'verified';
+    const paidLabel = submitted?.amountLabel || amountLabel;
+    const firstName = (customerName.trim() || draft.customerName?.trim() || '').split(/\s+/)[0] ?? '';
+    const receiptDetail = submitted
+      ? [submitted.receiptName, new Date(submitted.atMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ')
+      : `Sent to ${storeName}`;
+
+    // Orders come from WhatsApp/Instagram chats, so the most useful next step is sending the receipt back
+    // into that chat. Web shares the photo itself when the browser allows it; otherwise the details are copied.
     const handleShareProof = async () => {
       const pageUrl = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.href : '';
       const message = [
-        `Hi ${draft.businessName}, I've paid for my order.`,
-        `Amount: ${formatCurrency(draft.amount, draft.currency)}`,
+        `Hi ${storeName}, I've paid for my order.`,
+        `Amount: ${paidLabel}`,
         `Reference: ${code}`,
-        proofPublicUrl ? `Receipt: ${proofPublicUrl}` : pageUrl ? `Payment page: ${pageUrl}` : '',
+        submitted?.proofUrl ? `Receipt: ${submitted.proofUrl}` : pageUrl ? `Payment page: ${pageUrl}` : '',
       ].filter(Boolean).join('\n');
 
       if (Platform.OS !== 'web') {
@@ -746,484 +1004,344 @@ export default function PublicSocialCheckoutScreen() {
       setProofShareCopied(true);
       setTimeout(() => setProofShareCopied(false), 2400);
     };
-    const submittedTimeLabel = submittedAtMs ? new Date(submittedAtMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : undefined;
-    const amountLabel = formatCurrency(draft.amount, draft.currency);
 
-    return (
-      <PublicPageBackground fieldHeight={420} fadeStart={0.45}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingHorizontal: 16 }} showsVerticalScrollIndicator={false}>
-          <View style={{ width: '100%', maxWidth: 440, flexGrow: 1 }}>
-            <StatusHero
-              tone="lime"
-              icon={isVerified ? Check : Clock}
-              title={isVerified ? 'Payment confirmed' : 'Confirming your transfer'}
-              body={isVerified
-                ? `${draft.businessName} has confirmed your payment and is preparing your order. We’ve emailed you the details.`
-                : 'Most transfers confirm within a few minutes. You can close this page — we’ll email you as soon as it lands.'}
-              fontReady={bricolageReady}
-            />
-
-            <RequestGlass variant="panel" style={{ marginTop: 30 }}>
-              <View style={{ paddingVertical: 20, paddingHorizontal: 22, gap: 16 }}>
-                <TimelineRow status="done" label="Payment sent · receipt uploaded" meta={submittedTimeLabel} />
-                <TimelineRow
-                  status={isVerified ? 'done' : 'active'}
-                  label={isVerified ? `Verified ${amountLabel} for ${code}` : `Verifying ${amountLabel} for ${code}`}
-                  meta={isVerified ? undefined : 'Now'}
-                />
-                <TimelineRow status={isVerified ? 'done' : 'todo'} label={`Order confirmed by ${draft.businessName}`} />
-              </View>
-            </RequestGlass>
-
-            <View style={{ marginTop: 'auto', paddingTop: 28, paddingBottom: 24, gap: 12 }}>
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  void Linking.openURL(FYLL_SIGN_UP_URL);
-                }}
-                style={(state) => limeButtonStyle(state, true)}
-              >
-                <DText weight="700" style={{ color: '#1E1E1E', fontSize: 17 }}>Sign up to Fyll</DText>
-                <ArrowRight size={18} color="#1E1E1E" strokeWidth={2.4} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={handleShareProof}
-                style={(state) => [
-                  { height: 52, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: proofShareCopied ? 'rgba(213,224,87,0.6)' : isHovered(state) ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.18)', backgroundColor: state.pressed ? 'rgba(255,255,255,0.1)' : isHovered(state) ? 'rgba(255,255,255,0.07)' : 'transparent' },
-                  WEB_TRANSITION,
-                ]}
-              >
-                {proofShareCopied ? <Check size={17} color={fyllColors.accent} strokeWidth={2.6} /> : <Share2 size={17} color="#F4F4EF" strokeWidth={2} />}
-                <DText weight="600" style={{ color: proofShareCopied ? fyllColors.accent : '#F4F4EF', fontSize: 15 }}>
-                  {proofShareCopied ? 'Copied — paste it in your chat' : 'Share proof of payment'}
-                </DText>
-              </Pressable>
+    const ring = wide ? 88 : 120;
+    const confirmBody = (
+      <View style={{ alignItems: 'center', paddingTop: wide ? 4 : 30 }}>
+        <View style={{ width: ring, height: ring, alignItems: 'center', justifyContent: 'center' }}>
+          {confirmed ? (
+            <View style={[{ width: ring - 12, height: ring - 12, borderRadius: (ring - 12) / 2, backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' }, Platform.OS === 'web' ? ({ boxShadow: '0 0 0 12px rgba(213,224,87,0.25)' } as object) : null]}>
+              <Check size={wide ? 36 : 48} color={ON_LIME} strokeWidth={2.8} />
             </View>
-          </View>
-        </ScrollView>
-      </PublicPageBackground>
-    );
-  }
-
-  if (checkoutStage === 'request') {
-    const goToCheckout = () => {
-      if (isExpiredByTime) return;
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setCheckoutStage('checkout');
-    };
-    const faintInk = 'rgba(244,244,239,0.55)';
-    return (
-      <PublicPageBackground fieldHeight={460}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingHorizontal: 16 }} showsVerticalScrollIndicator={false}>
-          <View style={{ width: '100%', maxWidth: 440, flexGrow: 1 }}>
-            <PublicHeader />
-
-            <RequestGlass style={{ marginTop: 150 }}>
-              <View style={{ paddingTop: 26, paddingHorizontal: 24, paddingBottom: 24, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
-                <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-                  <DText numberOfLines={1} style={{ color: 'rgba(244,244,239,0.82)', fontSize: 15 }}>{draft.businessName} requests</DText>
-                  <AmountText fontReady={bricolageReady} adjustsFontSizeToFit numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 50, lineHeight: 52, letterSpacing: -2.4 }}>{formatCurrency(draft.amount, draft.currency)}</AmountText>
-                  <DText style={{ color: 'rgba(244,244,239,0.7)', fontSize: 15, lineHeight: 21, marginTop: 6 }}>{billNote || 'Payment request'}</DText>
-                </View>
-                <MerchantLogo logo={draft.businessLogo} name={draft.businessName} size={74} ring={3} innerBorder={3} />
+          ) : (
+            <>
+              <View style={{ position: 'absolute', top: 0, left: 0 }}>
+                <SpinningRing size={ring} thickness={wide ? 5 : 6} color={C.spin} track={C.ringTrack} />
               </View>
-
-              <View style={{ marginHorizontal: 24, paddingVertical: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.09)', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                <DText numberOfLines={1} style={{ color: faintInk, fontSize: 13, flexShrink: 1 }}>
-                  Order <NativeText style={{ fontFamily: MONO_FONT, fontWeight: '600', color: '#F4F4EF' }}>{code}</NativeText>
-                </DText>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, backgroundColor: isExpiredByTime ? 'rgba(248,113,113,0.12)' : 'rgba(213,224,87,0.12)', borderWidth: 1, borderColor: isExpiredByTime ? 'rgba(248,113,113,0.3)' : 'rgba(213,224,87,0.3)' }}>
-                  <Clock size={12} color={isExpiredByTime ? '#F87171' : fyllColors.accent} strokeWidth={2.4} />
-                  <DText weight="700" style={{ color: isExpiredByTime ? '#F87171' : fyllColors.accent, fontSize: 12, fontVariant: ['tabular-nums'] }}>{expiryLabel}</DText>
-                </View>
+              <View style={{ width: ring - 24, height: ring - 24, borderRadius: (ring - 24) / 2, backgroundColor: C.iconDisc, alignItems: 'center', justifyContent: 'center' }}>
+                <Landmark size={wide ? 30 : 40} color={C.ink} strokeWidth={1.8} />
               </View>
-
-              <View style={{ backgroundColor: 'rgba(18,18,16,0.72)', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingTop: 22, paddingHorizontal: 20, paddingBottom: 24, gap: 14 }}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isExpiredByTime}
-                  onPress={goToCheckout}
-                  style={(state) => limeButtonStyle(state, !isExpiredByTime)}
-                >
-                  <DText weight="700" style={{ color: isExpiredByTime ? fyllColors.faint : '#1E1E1E', fontSize: 17 }}>{isExpiredByTime ? 'Payment link expired' : 'Pay with bank transfer'}</DText>
-                  {!isExpiredByTime ? <ArrowRight size={18} color="#1E1E1E" strokeWidth={2.4} /> : null}
-                </Pressable>
-
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.1)' }} />
-                  <DText style={{ color: 'rgba(244,244,239,0.5)', fontSize: 13 }}>Or</DText>
-                  <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.1)' }} />
-                </View>
-
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isExpiredByTime}
-                  onPress={goToCheckout}
-                  style={(state) => [
-                    { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6, paddingLeft: 4, paddingRight: 8, marginHorizontal: -4, borderRadius: 20, backgroundColor: isHovered(state) && !isExpiredByTime ? 'rgba(255,255,255,0.05)' : 'transparent', opacity: state.pressed ? 0.7 : 1 },
-                    WEB_TRANSITION,
-                  ]}
-                >
-                  <View style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
-                    <Landmark size={20} color="#F4F4EF" strokeWidth={1.8} />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <DText weight="600" style={{ color: '#F4F4EF', fontSize: 16 }}>Sign in with Fyll</DText>
-                    <DText style={{ color: faintInk, fontSize: 12.5 }}>Saved details · track this order</DText>
-                  </View>
-                  <ChevronRight size={18} color="rgba(244,244,239,0.6)" strokeWidth={2} />
-                </Pressable>
-              </View>
-            </RequestGlass>
-
-            <View style={{ marginTop: 'auto', paddingTop: 40, paddingHorizontal: 8, paddingBottom: 24, alignItems: 'center', gap: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <DText style={{ color: 'rgba(244,244,239,0.72)', fontSize: 13 }}>Powered by</DText>
-                <Image source={fyllWordmarkPng} accessibilityLabel="Fyll" resizeMode="contain" style={{ width: 12 * (900 / 493), height: 12, tintColor: fyllColors.accent }} />
-              </View>
-              <DText style={{ color: 'rgba(244,244,239,0.45)', fontSize: 12, textAlign: 'center' }}>
-                Payments you can see through · <NativeText style={{ color: fyllColors.accent }}>Privacy</NativeText>
-              </DText>
-            </View>
-          </View>
-        </ScrollView>
-      </PublicPageBackground>
-    );
-  }
-
-  const canSubmit = isFormValid && !isExpiredByTime && !submitMutation.isPending;
-  const hasProof = !!proofUri;
-
-  return (
-    <PublicPageBackground fieldHeight={360} fadeStart={0.35}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingHorizontal: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View style={{ width: '100%', maxWidth: 440, flexGrow: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingHorizontal: 4 }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              onPress={() => (checkoutStep === 1 ? setCheckoutStage('request') : setCheckoutStep((checkoutStep - 1) as 1 | 2))}
-              style={(state) => [
-                { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: state.pressed || isHovered(state) ? 'rgba(20,20,20,0.62)' : 'rgba(20,20,20,0.4)', borderWidth: 1, borderColor: isHovered(state) ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.14)' },
-                WEB_TRANSITION,
-              ]}
-            >
-              <ChevronLeft size={18} color="#F4F4EF" strokeWidth={2.2} />
-            </Pressable>
-            <DText weight="600" style={{ flex: 1, color: '#F4F4EF', fontSize: 16 }}>Checkout</DText>
-            <Image source={fyllWordmarkPng} accessibilityLabel="Fyll" resizeMode="contain" style={{ width: 21 * (900 / 493), height: 21, tintColor: '#F7F8EA' }} />
-          </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 34, paddingHorizontal: 8 }}>
-            <MerchantLogo logo={draft.businessLogo} name={draft.businessName} size={56} ring={3} innerBorder={2} />
-            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-              <DText numberOfLines={1} style={{ color: 'rgba(244,244,239,0.72)', fontSize: 13 }}>{draft.businessName} · amount due</DText>
-              <AmountText fontReady={bricolageReady} adjustsFontSizeToFit numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 40, lineHeight: 42, letterSpacing: -1.8 }}>{formatCurrency(draft.amount, draft.currency)}</AmountText>
-            </View>
-          </View>
-
-          <View
-            style={[
-              {
-                marginTop: 18,
-                height: 52,
-                borderRadius: 999,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 10,
-                paddingHorizontal: 18,
-                backgroundColor: isExpiredByTime ? 'rgba(248,113,113,0.12)' : 'rgba(213,224,87,0.14)',
-                borderWidth: 1,
-                borderColor: isExpiredByTime ? 'rgba(248,113,113,0.4)' : 'rgba(213,224,87,0.4)',
-              },
-              Platform.OS === 'web' ? ({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as object) : null,
-            ]}
-          >
-            <Clock size={18} color={isExpiredByTime ? '#F87171' : fyllColors.accent} strokeWidth={2.2} />
-            <DText style={{ flex: 1, color: isExpiredByTime ? '#F87171' : '#EEF2C4', fontSize: 14 }}>{isExpiredByTime ? 'Payment link expired' : 'Payment expires in'}</DText>
-            {!isExpiredByTime ? (
-              <AmountText fontReady={bricolageReady} style={{ color: '#FFFFFF', fontSize: 20, letterSpacing: 0.5, fontVariant: ['tabular-nums'] }}>{expiryLabel}</AmountText>
-            ) : null}
-          </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 18, paddingHorizontal: 4 }}>
-            {([
-              { n: 1, label: 'Your details' },
-              { n: 2, label: 'Pay' },
-              { n: 3, label: 'Receipt' },
-            ] as const).map((item, index) => {
-              const done = checkoutStep > item.n;
-              const active = checkoutStep === item.n;
-              return (
-                <React.Fragment key={item.n}>
-                  {index > 0 ? <View style={{ flex: 1, height: 1.5, marginHorizontal: 8, backgroundColor: checkoutStep >= item.n ? 'rgba(213,224,87,0.6)' : 'rgba(255,255,255,0.14)' }} /> : null}
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: done || active ? fyllColors.accent : 'rgba(255,255,255,0.08)', borderWidth: done || active ? 0 : 1, borderColor: 'rgba(255,255,255,0.16)' }}>
-                      {done ? <Check size={14} color="#1E1E1E" strokeWidth={3} /> : <DText weight="700" style={{ color: active ? '#1E1E1E' : 'rgba(244,244,239,0.55)', fontSize: 12.5 }}>{item.n}</DText>}
-                    </View>
-                    <DText weight={active ? '700' : '400'} style={{ color: active ? '#F4F4EF' : 'rgba(244,244,239,0.5)', fontSize: 13 }}>{item.label}</DText>
-                  </View>
-                </React.Fragment>
-              );
-            })}
-          </View>
-
-          <RequestGlass variant="card" style={{ marginTop: 16 }}>
-            <View style={{ padding: 20 }}>
-              <CardLabel style={{ marginBottom: 8 }}>What you’re paying for</CardLabel>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingTop: 4, paddingBottom: 2 }}>
-                <DText style={{ flex: 1, color: '#FFFFFF', fontSize: 14.5, lineHeight: 21 }}>{billNote || 'Payment request'}</DText>
-                <DText weight="600" style={{ color: '#FFFFFF', fontSize: 14.5, fontVariant: ['tabular-nums'] }}>{formatCurrency(draft.amount, draft.currency)}</DText>
-              </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 12, marginTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' }}>
-                <DText weight="700" style={{ color: '#F4F4EF', fontSize: 15 }}>Total</DText>
-                <AmountText fontReady={bricolageReady} style={{ color: fyllColors.accent, fontSize: 22, letterSpacing: -0.6 }}>{formatCurrency(draft.amount, draft.currency)}</AmountText>
-              </View>
-            </View>
-          </RequestGlass>
-
-          {checkoutStep === 1 ? (
-          <RequestGlass variant="card" style={{ marginTop: 14 }}>
-            <View style={{ padding: 20, gap: 12 }}>
-              <CardLabel style={{ marginBottom: 2 }}>Your details</CardLabel>
-              <CheckoutInput label="Full name" value={customerName} onChangeText={setCustomerName} placeholder="Your full name" autoComplete="name" />
-              <CheckoutInput label="Phone number" value={customerPhone} onChangeText={setCustomerPhone} placeholder="080…" keyboardType="phone-pad" autoComplete="tel" />
-              <CheckoutInput
-                label="Email"
-                value={customerEmail}
-                onChangeText={setCustomerEmail}
-                placeholder="you@email.com"
-                keyboardType="email-address"
-                autoComplete="email"
-                hint="We’ll send your confirmation and verification updates here."
-              />
-              <CheckoutInput label="Delivery address" value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="House number, street, area" autoComplete="street-address" multiline />
-              <CheckoutInput label="Country" value={deliveryCountry.name} onChangeText={() => undefined} editable={false} />
-              {deliveryStates.length > 0 ? (
-              <View style={{ gap: 6 }}>
-                <DText style={{ color: 'rgba(244,244,239,0.7)', fontSize: 12.5 }}>State</DText>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Select your state in ${deliveryCountry.name}`}
-                  onPress={() => setShowStatePicker((value) => !value)}
-                  style={(state) => [
-                    { height: 52, borderRadius: 16, borderWidth: 1, borderColor: showStatePicker ? fyllColors.accent : isHovered(state) ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.14)', backgroundColor: isHovered(state) ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.05)', paddingLeft: 16, paddingRight: 16, flexDirection: 'row', alignItems: 'center' },
-                    showStatePicker ? INPUT_FOCUS_RING : null,
-                    WEB_TRANSITION,
-                  ]}
-                >
-                  <DText style={{ flex: 1, color: deliveryState ? '#FFFFFF' : 'rgba(244,244,239,0.4)', fontSize: 15 }}>{deliveryState || `Select state (${deliveryCountry.name})`}</DText>
-                  <ChevronDown size={18} color="rgba(244,244,239,0.6)" strokeWidth={2} />
-                </Pressable>
-                {showStatePicker ? (
-                  <View style={{ borderRadius: 16, padding: 8, backgroundColor: '#1E1E1E', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', maxHeight: 260 }}>
-                    <View style={{ height: 44, borderRadius: 12, paddingHorizontal: 14, marginBottom: 6, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
-                      <TextInput
-                        value={stateSearchQuery}
-                        onChangeText={setStateSearchQuery}
-                        placeholder="Search state"
-                        placeholderTextColor="rgba(244,244,239,0.4)"
-                        autoFocus
-                        style={[{ flex: 1, color: '#F4F4EF', fontSize: 15 }, WEB_NO_OUTLINE]}
-                      />
-                      <SearchClearButton visible={Boolean(stateSearchQuery.trim())} onPress={() => setStateSearchQuery('')} />
-                    </View>
-                    <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                      {filteredStates.map((state) => (
-                        <Pressable
-                          key={state}
-                          onPress={() => { setDeliveryState(state); setStateSearchQuery(''); setShowStatePicker(false); }}
-                          style={(pressState) => ({ paddingHorizontal: 12, paddingVertical: 12, borderRadius: 10, backgroundColor: state === deliveryState ? 'rgba(213,224,87,0.12)' : pressState.pressed || isHovered(pressState) ? 'rgba(255,255,255,0.06)' : 'transparent' })}
-                        >
-                          <DText weight={state === deliveryState ? '600' : '400'} style={{ color: state === deliveryState ? fyllColors.accent : '#F4F4EF', fontSize: 15 }}>{state}</DText>
-                        </Pressable>
-                      ))}
-                      {filteredStates.length === 0 ? <DText style={{ color: 'rgba(244,244,239,0.55)', fontSize: 14, paddingHorizontal: 12, paddingVertical: 14 }}>No state found</DText> : null}
-                    </ScrollView>
-                  </View>
-                ) : null}
-              </View>
-              ) : (
-                <CheckoutInput label="State / region" value={deliveryState} onChangeText={setDeliveryState} placeholder="State or region" />
-              )}
-              <CheckoutInput label="Postcode (optional)" value={deliveryPostcode} onChangeText={setDeliveryPostcode} placeholder="Postcode" />
-            </View>
-          </RequestGlass>
-          ) : null}
-
-          {checkoutStep === 2 ? (
-          <>
-          <RequestGlass variant="card" style={{ marginTop: 14 }}>
-            <View style={{ padding: 20 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-                <Landmark size={15} color="rgba(244,244,239,0.5)" strokeWidth={2} />
-                <CardLabel>Pay via bank transfer</CardLabel>
-              </View>
-              <View style={{ gap: 3, marginBottom: 14 }}>
-                <DText style={{ color: 'rgba(244,244,239,0.5)', fontSize: 12 }}>Bank</DText>
-                <DText weight="600" style={{ color: '#F4F4EF', fontSize: 16 }}>{draft.bankAccount.bankName}</DText>
-              </View>
-              <View style={{ gap: 3, marginBottom: 16 }}>
-                <DText style={{ color: 'rgba(244,244,239,0.5)', fontSize: 12 }}>Account name</DText>
-                <DText weight="600" style={{ color: '#F4F4EF', fontSize: 16, lineHeight: 22 }}>{draft.bankAccount.accountName}</DText>
-              </View>
-              <View style={{ gap: 10 }}>
-                {getBankAccountTransferFields(draft.bankAccount).map((field) => (
-                  <CopyRow key={field.label} label={field.label.toUpperCase()} value={field.value} copied={copiedAccount} onPress={() => handleCopyAccountNumber(field.value)} fontReady={bricolageReady} />
-                ))}
-                <CopyRow label="PAYMENT REFERENCE" value={code} copied={copiedReference} onPress={handleCopyReference} fontReady={bricolageReady} />
-              </View>
-            </View>
-          </RequestGlass>
-
-          <View style={{ marginTop: 14, flexDirection: 'row', gap: 12, padding: 16, borderRadius: 18, backgroundColor: 'rgba(248,113,113,0.12)', borderWidth: 1, borderColor: 'rgba(248,113,113,0.4)' }}>
-            <CircleAlert size={20} color="#F87171" strokeWidth={2.2} style={{ marginTop: 1 }} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <DText weight="700" style={{ color: '#F87171', fontSize: 14.5 }}>Your payment isn’t confirmed yet</DText>
-              <DText style={{ color: '#FCA5A5', fontSize: 13.5, lineHeight: 19 }}>
-                After you transfer, tap “I’ve made the transfer” below and upload your receipt in step 3. Without the receipt, your payment won’t be confirmed and your order won’t be processed.
-              </DText>
-            </View>
-          </View>
-          </>
-          ) : null}
-
-          {checkoutStep === 3 ? (
-          <RequestGlass variant="card" style={{ marginTop: 14 }}>
-            <View style={{ padding: 20 }}>
-              <CardLabel style={{ marginBottom: 12 }}>Payment proof</CardLabel>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={hasProof ? 'Change payment receipt' : 'Upload payment receipt'}
-                onPress={handlePickProof}
-                style={(state) => [
-                  {
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 14,
-                    padding: 16,
-                    borderRadius: 18,
-                    borderWidth: 1.5,
-                    borderStyle: 'dashed',
-                    borderColor: hasProof ? 'rgba(213,224,87,0.7)' : isHovered(state) ? 'rgba(213,224,87,0.5)' : 'rgba(255,255,255,0.2)',
-                    backgroundColor: hasProof
-                      ? isHovered(state) ? 'rgba(213,224,87,0.13)' : 'rgba(213,224,87,0.08)'
-                      : isHovered(state) ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.03)',
-                    opacity: state.pressed ? 0.8 : 1,
-                  },
-                  WEB_TRANSITION,
-                ]}
-              >
-                <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: hasProof ? fyllColors.accent : 'rgba(255,255,255,0.08)' }}>
-                  {hasProof ? <Check size={20} color="#1E1E1E" strokeWidth={2.6} /> : <Upload size={20} color="#F4F4EF" strokeWidth={2} />}
-                </View>
-                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                  <DText weight="700" style={{ color: '#FFFFFF', fontSize: 15.5 }}>{hasProof ? 'Receipt added' : 'Upload a screenshot'}</DText>
-                  <DText numberOfLines={1} style={{ color: 'rgba(244,244,239,0.55)', fontSize: 12.5 }}>
-                    {hasProof ? `${proofName || 'Receipt photo'} · tap to change` : 'Bank receipt, transfer confirmation, etc.'}
-                  </DText>
-                </View>
-              </Pressable>
-            </View>
-          </RequestGlass>
-          ) : null}
-
-          <View style={{ marginTop: 'auto', paddingTop: 22, paddingBottom: 24, gap: 12 }}>
-            {checkoutStep === 1 ? (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!areDetailsValid || isExpiredByTime || saveDetailsMutation.isPending}
-                  onPress={() => saveDetailsMutation.mutate()}
-                  style={(state) => limeButtonStyle(state, (areDetailsValid && !isExpiredByTime) || saveDetailsMutation.isPending, areDetailsValid && !isExpiredByTime && !saveDetailsMutation.isPending)}
-                >
-                  {saveDetailsMutation.isPending ? (
-                    <ActivityIndicator color="#1E1E1E" />
-                  ) : (
-                    <>
-                      <DText weight="700" style={{ color: areDetailsValid && !isExpiredByTime ? '#1E1E1E' : 'rgba(244,244,239,0.45)', fontSize: 17 }}>
-                        {isExpiredByTime ? 'Payment link expired' : 'Continue to payment'}
-                      </DText>
-                      {areDetailsValid && !isExpiredByTime ? <ArrowRight size={18} color="#1E1E1E" strokeWidth={2.4} /> : null}
-                    </>
-                  )}
-                </Pressable>
-                {!areDetailsValid && !isExpiredByTime && missingDetails.length > 0 ? (
-                  <DText style={{ color: 'rgba(244,244,239,0.5)', fontSize: 12.5, textAlign: 'center' }}>Still needed: {missingDetails.join(', ')}</DText>
-                ) : null}
-              </>
-            ) : null}
-            {checkoutStep === 2 ? (
-              <>
-              <Pressable
-                accessibilityRole="button"
-                disabled={isExpiredByTime}
-                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCheckoutStep(3); }}
-                style={(state) => limeButtonStyle(state, !isExpiredByTime)}
-              >
-                <DText weight="700" style={{ color: isExpiredByTime ? 'rgba(244,244,239,0.45)' : '#1E1E1E', fontSize: 17 }}>
-                  {isExpiredByTime ? 'Payment link expired' : 'I’ve made the transfer'}
-                </DText>
-                {!isExpiredByTime ? <ArrowRight size={18} color="#1E1E1E" strokeWidth={2.4} /> : null}
-              </Pressable>
-              <Pressable
-              accessibilityRole="button"
-              onPress={() => setCheckoutStep(1)}
-              style={(state) => [
-                { height: 52, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: isHovered(state) ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.18)', backgroundColor: state.pressed ? 'rgba(255,255,255,0.1)' : isHovered(state) ? 'rgba(255,255,255,0.07)' : 'transparent' },
-                WEB_TRANSITION,
-              ]}
-            >
-              <ChevronLeft size={17} color="#F4F4EF" strokeWidth={2.2} />
-              <DText weight="600" style={{ color: '#F4F4EF', fontSize: 15 }}>Edit my details</DText>
-            </Pressable>
-              </>
-            ) : null}
-            {checkoutStep === 3 ? (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!canSubmit}
-                  onPress={() => submitMutation.mutate()}
-                  style={(state) => limeButtonStyle(state, canSubmit || submitMutation.isPending, canSubmit)}
-                >
-                  {submitMutation.isPending ? (
-                    <ActivityIndicator color="#1E1E1E" />
-                  ) : (
-                    <>
-                      <DText weight="700" style={{ color: canSubmit ? '#1E1E1E' : 'rgba(244,244,239,0.45)', fontSize: 17 }}>
-                        {isExpiredByTime ? 'Payment link expired' : 'Submit receipt'}
-                      </DText>
-                      {canSubmit ? <ArrowRight size={18} color="#1E1E1E" strokeWidth={2.4} /> : null}
-                    </>
-                  )}
-                </Pressable>
-                {!hasProof && !isExpiredByTime ? (
-                  <DText style={{ color: 'rgba(244,244,239,0.5)', fontSize: 12.5, textAlign: 'center' }}>Still needed: payment receipt</DText>
-                ) : null}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setCheckoutStep(2)}
-              style={(state) => [
-                { height: 52, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: isHovered(state) ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.18)', backgroundColor: state.pressed ? 'rgba(255,255,255,0.1)' : isHovered(state) ? 'rgba(255,255,255,0.07)' : 'transparent' },
-                WEB_TRANSITION,
-              ]}
-            >
-              <ChevronLeft size={17} color="#F4F4EF" strokeWidth={2.2} />
-              <DText weight="600" style={{ color: '#F4F4EF', fontSize: 15 }}>Back to payment details</DText>
-            </Pressable>
-              </>
-            ) : null}
-            <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }}>
-              <DText style={{ color: 'rgba(244,244,239,0.45)', fontSize: 12 }}>Secured by</DText>
-              <Image source={fyllWordmarkPng} accessibilityLabel="Fyll" resizeMode="contain" style={{ width: 11 * (900 / 493), height: 11, tintColor: fyllColors.accent }} />
-              <DText style={{ color: 'rgba(244,244,239,0.45)', fontSize: 12 }}>· © Fyll 2026</DText>
-            </View>
-          </View>
+            </>
+          )}
         </View>
+        <H accessibilityRole="header" style={{ color: C.ink, fontSize: wide ? 22 : 28, lineHeight: wide ? 27 : 33, letterSpacing: -0.5, marginTop: wide ? 16 : 26, textAlign: 'center' }}>
+          {confirmed ? 'Payment confirmed' : 'Confirming your payment'}
+        </H>
+        <T style={{ color: C.body, fontSize: wide ? 14 : 15, lineHeight: wide ? 20 : 22, marginTop: 6, textAlign: 'center', maxWidth: 340 }}>
+          {confirmed
+            ? `${storeName} has confirmed your ${paidLabel} and is preparing your order. We've emailed you the details.`
+            : `${storeName} is checking your ${paidLabel}. This usually takes a few minutes.`}
+        </T>
+        <View style={{ width: '100%', marginTop: wide ? 16 : 24, borderRadius: 22, backgroundColor: C.surface, borderWidth: 1, borderColor: C.hairline, paddingHorizontal: 18, paddingVertical: 2 }}>
+          <ConfirmStep state="done" n={1} title="Receipt received" detail={receiptDetail} first />
+          <ConfirmStep
+            state={confirmed ? 'done' : 'working'}
+            n={2}
+            title={confirmed ? 'Payment checked' : 'Checking payment'}
+            detail={`Matching ${paidLabel}${firstName ? ` from ${firstName}` : ''}`}
+          />
+          <ConfirmStep state={confirmed ? 'done' : 'waiting'} n={3} title="Order confirmed" detail={confirmed ? `Reference ${code}` : null} />
+        </View>
+      </View>
+    );
+    const confirmFooter = confirmed ? (
+      <PillButton
+        tone="solid"
+        label="Sign up to Fyll"
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          void Linking.openURL(FYLL_SIGN_UP_URL);
+        }}
+      />
+    ) : (
+      <>
+        <T style={{ color: C.body, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>You can close this. We'll email you once it's confirmed.</T>
+        <PillButton
+          tone="grey"
+          label={proofShareCopied ? 'Copied, paste it in your chat' : 'Share proof of payment'}
+          icon={proofShareCopied ? <Check size={16} color={C.ink} strokeWidth={2.6} /> : <Share2 size={16} color={C.ink} strokeWidth={2.2} />}
+          onPress={handleShareProof}
+        />
+      </>
+    );
+
+    return withTheme(
+      <PayFrame wide={wide}>
+        {wide ? (
+          <TwoPaneSheet side={webSide} footer={confirmFooter}>{confirmBody}</TwoPaneSheet>
+        ) : (
+          <SingleSheet wide={false} footer={confirmFooter}>{confirmBody}</SingleSheet>
+        )}
+      </PayFrame>,
+    );
+  }
+
+  // ---- The bill, your details, then pay ----
+
+  const hasProof = !!proofUri;
+  const canSubmit = hasProof && !submitMutation.isPending;
+  const detailsStep = step === 'bill' && wide ? 'details' : step;
+  const showSavedSummary = hasSavedDetails && !editingDetails;
+
+  const statePicker = showStatePicker ? (
+    <View style={{ borderRadius: 16, padding: 8, backgroundColor: C.surface, borderWidth: 1, borderColor: C.inputBorder, maxHeight: 240 }}>
+      <View style={{ height: 40, borderRadius: 12, paddingHorizontal: 12, marginBottom: 6, flexDirection: 'row', alignItems: 'center', backgroundColor: C.timer }}>
+        <TextInput
+          value={stateSearchQuery}
+          onChangeText={setStateSearchQuery}
+          placeholder="Search state"
+          placeholderTextColor={C.placeholder}
+          autoFocus
+          style={[{ flex: 1, color: C.ink, fontSize: 15, fontFamily: fontsLoaded ? 'DMSans_400Regular' : WEB_SYSTEM_FONT }, WEB_NO_OUTLINE]}
+        />
+        <SearchClearButton visible={Boolean(stateSearchQuery.trim())} onPress={() => setStateSearchQuery('')} color={C.label} backgroundColor={C.chip} />
+      </View>
+      <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+        {filteredStates.map((state) => (
+          <Pressable
+            key={state}
+            onPress={() => { setDeliveryState(state); setStateSearchQuery(''); setShowStatePicker(false); }}
+            style={(pressState) => ({ paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: state === deliveryState ? C.selected : pressState.pressed || isHovered(pressState) ? C.removeBg : 'transparent' })}
+          >
+            <T w={state === deliveryState ? '600' : '400'} style={{ color: C.ink, fontSize: 15 }}>{state}</T>
+          </Pressable>
+        ))}
+        {filteredStates.length === 0 ? <T style={{ color: C.label, fontSize: 14, paddingHorizontal: 12, paddingVertical: 14 }}>No state found</T> : null}
       </ScrollView>
-    </PublicPageBackground>
+    </View>
+  ) : null;
+
+  const stateField = deliveryStates.length > 0 ? (
+    <View style={{ gap: 5 }}>
+      <T w="600" style={{ color: C.fieldLabel, fontSize: 12.5 }}>State</T>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Select your state in ${deliveryCountry.name}`}
+        onPress={() => setShowStatePicker((value) => !value)}
+        style={(state) => [
+          { height: wide ? 42 : 44, borderRadius: wide ? 13 : 14, borderWidth: 1, borderColor: showStatePicker ? C.focus : isHovered(state) ? C.label : C.inputBorder, backgroundColor: C.surface, paddingLeft: 12, paddingRight: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
+          showStatePicker ? FOCUS_RING : null,
+          WEB_TRANSITION,
+        ]}
+      >
+        <T numberOfLines={1} style={{ flex: 1, color: deliveryState ? C.ink : C.label, fontSize: wide ? 15 : 16 }}>{deliveryState || 'Select state'}</T>
+        <ChevronDown size={16} color={C.label} strokeWidth={2.2} />
+      </Pressable>
+    </View>
+  ) : (
+    <PayInput label="State / region" value={deliveryState} onChangeText={setDeliveryState} placeholder="State or region" />
+  );
+
+  const pair = (left: React.ReactNode, right: React.ReactNode) => (
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>{left}</View>
+      <View style={{ flex: 1, minWidth: 0 }}>{right}</View>
+    </View>
+  );
+  const nameInput = <PayInput label="Full name" value={customerName} onChangeText={setCustomerName} placeholder="Your full name" autoComplete="name" />;
+  const phoneInput = <PayInput label="Phone number" value={customerPhone} onChangeText={setCustomerPhone} placeholder="080…" keyboardType="phone-pad" autoComplete="tel" />;
+  const detailsForm = (
+    <View style={{ gap: wide ? 10 : 14 }}>
+      {wide ? pair(nameInput, phoneInput) : <>{nameInput}{phoneInput}</>}
+      <PayInput
+        label="Email"
+        value={customerEmail}
+        onChangeText={setCustomerEmail}
+        placeholder="you@email.com"
+        keyboardType="email-address"
+        autoComplete="email"
+        hint={wide ? undefined : 'For your confirmation and payment updates.'}
+      />
+      <PayInput label="Delivery address" value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="House number, street, area" autoComplete="street-address" />
+      {pair(stateField, <PayInput label="Postcode" value={deliveryPostcode} onChangeText={setDeliveryPostcode} placeholder="Optional" autoComplete="postal-code" />)}
+      {statePicker}
+    </View>
+  );
+
+  // Web keeps label and value on one line (the dialog has a fixed height); phones stack them so nothing is squeezed.
+  const summaryRow = (label: string, value: string, first = false) => (
+    wide ? (
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: first ? 0 : 1, borderTopColor: C.hairline }}>
+        <T style={{ color: C.label, fontSize: 12, flexShrink: 0 }}>{label}</T>
+        <T w="600" style={{ color: C.ink, fontSize: 12, textAlign: 'right', flexShrink: 1 }}>{value}</T>
+      </View>
+    ) : (
+      <View style={{ gap: 3, paddingVertical: 14, paddingHorizontal: 18, borderTopWidth: first ? 0 : 1, borderTopColor: C.softLine }}>
+        <T style={{ color: C.label, fontSize: 12.5 }}>{label}</T>
+        <T w="500" style={{ color: C.ink, fontSize: 15.5, lineHeight: 21 }}>{value}</T>
+      </View>
+    )
+  );
+  const clearDetails = () => {
+    setCustomerName('');
+    setCustomerPhone('');
+    setCustomerEmail('');
+    setDeliveryAddress('');
+    setDeliveryState('');
+    setDeliveryPostcode('');
+    setEditingDetails(true);
+  };
+  const savedSummary = (
+    <View style={{ gap: wide ? 14 : 20 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: wide ? 'flex-start' : 'center', paddingVertical: wide ? 0 : 7, paddingHorizontal: wide ? 0 : 12, borderRadius: 999, backgroundColor: wide ? 'transparent' : C.selected }}>
+        <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' }}>
+          <Check size={11} color={ON_LIME} strokeWidth={3} />
+        </View>
+        <T w={wide ? '400' : '500'} style={{ color: wide ? C.fieldLabel : C.ink, fontSize: 13 }}>{wide ? 'Saved from your last visit to this link' : 'Saved from your last visit'}</T>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Change your details"
+        onPress={() => setEditingDetails(true)}
+        style={(state) => [{ borderRadius: wide ? 20 : 22, overflow: 'hidden', backgroundColor: C.surface, borderWidth: 1, borderColor: isHovered(state) ? C.receiptEdge : C.hairline }, WEB_TRANSITION, WEB_NO_OUTLINE]}
+      >
+        {summaryRow('Name', customerName.trim(), true)}
+        {summaryRow('Phone', customerPhone.trim())}
+        {summaryRow('Email', customerEmail.trim())}
+        {summaryRow('Deliver to', [deliveryAddress.trim(), deliveryState.trim()].filter(Boolean).join(', '))}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: wide ? 10 : 15, borderTopWidth: 1, borderTopColor: wide ? C.hairline : C.softLine }}>
+          <T w="600" style={{ color: C.link, fontSize: wide ? 12 : 14 }}>Change details</T>
+          <ChevronRight size={wide ? 13 : 15} color={C.link} strokeWidth={2.4} />
+        </View>
+      </Pressable>
+      <T style={{ color: C.label, fontSize: wide ? 12.5 : 13.5, lineHeight: 20, textAlign: 'center' }}>
+        {'Not you? '}
+        <T w="600" accessibilityRole="button" onPress={clearDetails} style={{ color: C.ink, textDecorationLine: 'underline' }}>
+          Use different details
+        </T>
+      </T>
+    </View>
+  );
+  const detailsBody = showSavedSummary ? savedSummary : detailsForm;
+  const continueToPay = (
+    <LimeButton
+      label={saveDetailsMutation.isPending ? 'Saving…' : 'Continue to pay'}
+      enabled={areDetailsValid && !saveDetailsMutation.isPending}
+      busy={saveDetailsMutation.isPending}
+      onPress={() => saveDetailsMutation.mutate()}
+    />
+  );
+
+  const bankCard = (
+    <BankCard amountLabel={amountLabel} storeName={storeName} bankAccount={draft.bankAccount} reference={code} copiedKey={copiedKey} onCopy={handleCopy} />
+  );
+  const receiptRow = (
+    <ReceiptRow
+      name={hasProof ? proofName || 'Receipt photo' : null}
+      onPick={handlePickProof}
+      onRemove={() => { setProofUri(null); setProofName(''); }}
+    />
+  );
+  const errorText = payError ? <T w="500" style={{ color: C.error, fontSize: 13, textAlign: 'center' }}>{payError}</T> : null;
+  // The reassurance line sits directly above the button.
+  const payFooter = (
+    <>
+      <T style={{ color: C.label, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
+        {hasProof ? `${storeName} checks your receipt, then confirms your order.` : 'Your order is processed once your receipt is in.'}
+      </T>
+      <LimeButton
+        label={submitMutation.isPending ? 'Sending…' : hasProof ? `I've sent ${amountLabel}` : 'Add your receipt to continue'}
+        enabled={canSubmit}
+        busy={submitMutation.isPending}
+        onPress={() => submitMutation.mutate()}
+      />
+    </>
+  );
+
+  // ---- Web: one fixed-size two-pane dialog ----
+  if (wide) {
+    return withTheme(
+      <PayFrame wide>
+        {detailsStep === 'details' ? (
+          <TwoPaneSheet side={webSide} footer={continueToPay}>
+            <StepHeader title="Your details" right={stepLabel('Step 1 of 3')} />
+            {detailsBody}
+          </TwoPaneSheet>
+        ) : (
+          <TwoPaneSheet side={webSide} footer={payFooter}>
+            <StepHeader
+              title="Pay by bank transfer"
+              right={(
+                <Pressable accessibilityRole="button" accessibilityLabel="Edit your details" onPress={() => setStep('details')} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                  <ChevronLeft size={13} color={C.label} strokeWidth={2.4} />
+                  <T w="600" style={{ color: C.label, fontSize: 12.5 }}>Your details</T>
+                  <T style={{ color: C.label, fontSize: 12.5 }}> · Step 2 of 3</T>
+                </Pressable>
+              )}
+            />
+            <T style={{ color: C.body, fontSize: 14, lineHeight: 20, marginTop: -6 }}>{`Send ${amountLabel} from your bank app, then add your receipt.`}</T>
+            {bankCard}
+            {receiptRow}
+            {errorText}
+          </TwoPaneSheet>
+        )}
+      </PayFrame>,
+    );
+  }
+
+  // ---- Phone ----
+  const backButton = (onPress: () => void, label: string) => (
+    <CircleButton label={label} onPress={onPress}>
+      <ChevronLeft size={18} color={C.ink} strokeWidth={2.4} />
+    </CircleButton>
+  );
+
+  if (detailsStep === 'bill') {
+    return withTheme(
+      <PayFrame wide={false}>
+        <SingleSheet
+          wide={false}
+          footer={(
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Continue to pay"
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setStep('details'); }}
+              style={(state) => [{ height: 56, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: isHovered(state) ? LIME_HOVER : LIME }, pressFeedback(state), WEB_TRANSITION]}
+            >
+              <B style={{ color: ON_LIME, fontSize: 16.5 }}>Continue to pay</B>
+              <ArrowRight size={16} color={ON_LIME} strokeWidth={2.4} />
+            </Pressable>
+          )}
+        >
+          <View style={{ alignItems: 'center', gap: 2, paddingTop: 6 }}>
+            <StoreLine name={storeName} logo={draft.businessLogo} />
+            <H adjustsFontSizeToFit numberOfLines={1} style={{ color: C.ink, fontSize: 44, lineHeight: 50, letterSpacing: -1, textAlign: 'center' }}>{amountLabel}</H>
+            <View style={{ marginTop: 4 }}><TimerPill label={timeLabel} urgent={urgent} /></View>
+          </View>
+          <View style={{ marginTop: 4 }}>
+            <BillCard lines={bill.lines} note={bill.note} totalLabel={amountLabel} storeName={storeName} format={formatMoney} />
+          </View>
+          <T style={{ color: C.label, fontSize: 12.5, textAlign: 'center' }}>{`Order ${code}`}</T>
+        </SingleSheet>
+      </PayFrame>,
+    );
+  }
+
+  if (detailsStep === 'details') {
+    return withTheme(
+      <PayFrame wide={false}>
+        <SingleSheet wide={false} left={backButton(() => setStep('bill'), 'Back to the bill')} footer={continueToPay}>
+          <View style={{ gap: 4, paddingTop: 10, paddingBottom: 8 }}>
+            <T style={{ color: C.label, fontSize: 13 }}>{`Step 1 of 3 · ${amountLabel}`}</T>
+            <H accessibilityRole="header" style={{ color: C.ink, fontSize: 28, lineHeight: 33, letterSpacing: -0.6 }}>Your details</H>
+          </View>
+          {detailsBody}
+        </SingleSheet>
+      </PayFrame>,
+    );
+  }
+
+  return withTheme(
+    <PayFrame wide={false}>
+      <SingleSheet wide={false} left={backButton(() => setStep('details'), 'Back to your details')} footer={payFooter}>
+        <View style={{ alignItems: 'center', gap: 2 }}>
+          <StoreLine name={storeName} logo={draft.businessLogo} />
+          <H adjustsFontSizeToFit numberOfLines={1} style={{ color: C.ink, fontSize: 44, lineHeight: 50, letterSpacing: -1, textAlign: 'center' }}>{amountLabel}</H>
+        </View>
+        {bankCard}
+        {receiptRow}
+        {errorText}
+      </SingleSheet>
+    </PayFrame>,
   );
 }

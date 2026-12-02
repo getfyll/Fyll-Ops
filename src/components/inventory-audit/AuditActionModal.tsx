@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import type { ThemeColors } from '@/lib/theme';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 interface AuditActionModalProps {
   visible: boolean;
@@ -27,6 +28,7 @@ export function AuditActionModal({
   confirmBackgroundColor,
   confirmTextColor,
 }: AuditActionModalProps) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <Pressable
@@ -47,14 +49,14 @@ export function AuditActionModal({
               className="flex-1 rounded-full items-center justify-center"
               style={{ height: 48, backgroundColor: colors.bg.secondary }}
             >
-              <Text style={{ color: colors.text.secondary, fontSize: 14, fontWeight: '700' }}>{cancelLabel}</Text>
+              <Text style={{ color: colors.text.secondary, fontSize: 14, ...buttonLabelStyle }}>{cancelLabel}</Text>
             </Pressable>
             <Pressable
               onPress={onConfirm}
               className="flex-1 rounded-full items-center justify-center"
               style={{ height: 48, backgroundColor: confirmBackgroundColor }}
             >
-              <Text style={{ color: confirmTextColor, fontSize: 14, fontWeight: '700' }}>{confirmLabel}</Text>
+              <Text style={{ color: confirmTextColor, fontSize: 14, ...buttonLabelStyle }}>{confirmLabel}</Text>
             </Pressable>
           </View>
         </Pressable>

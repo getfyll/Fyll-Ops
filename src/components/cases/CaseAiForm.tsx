@@ -5,6 +5,7 @@ import { FyllAiButton } from '@/components/FyllAiButton';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, usePaymentsPalette, type PaymentsPalette } from '@/components/payments/payments-ui';
 import { CASE_PRIORITIES, CASE_SOURCES, CASE_TYPES, type CasePriority, type CaseSource, type CaseType } from '@/lib/state/fyll-store';
 import type { CaseDraftData } from '@/lib/ai-case-parser';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 export interface CaseAiFormProps {
   customerName: string;
@@ -73,6 +74,7 @@ function Field({ label, palette, multiline, minHeight, ...props }: { label: stri
 }
 
 function Chips<T extends string>({ label, values, selected, onSelect, palette }: { label: string; values: readonly T[]; selected: T; onSelect: (value: T) => void; palette: PaymentsPalette }) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ color: palette.textSoft, fontSize: 14 }}>{label}</Text>
@@ -86,7 +88,7 @@ function Chips<T extends string>({ label, values, selected, onSelect, palette }:
                 onPress={() => onSelect(value)}
                 style={{ height: 34, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? FYLL_LIME : 'transparent', borderWidth: active ? 0 : 1, borderColor: palette.outline }}
               >
-                <Text style={{ color: active ? FYLL_LIME_INK : palette.textSoft, fontSize: 12, fontWeight: '600' }}>{value}</Text>
+                <Text style={{ color: active ? FYLL_LIME_INK : palette.textSoft, fontSize: 12, ...buttonLabelStyle }}>{value}</Text>
               </Pressable>
             );
           })}
@@ -124,6 +126,7 @@ function Section({ cards, n, title, right, palette, children }: { cards?: boolea
 
 // The shared body of Fyll AI for cases: used by the web popup and the mobile full-page screen.
 export function CaseAiForm(props: CaseAiFormProps) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const palette = usePaymentsPalette();
   const { draft, imageDataUrls, maxImages } = props;
   const hasInput = props.messageText.trim().length > 0 || imageDataUrls.length > 0;
@@ -148,7 +151,7 @@ export function CaseAiForm(props: CaseAiFormProps) {
             style={{ height: 120, borderRadius: 14, flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.outline, backgroundColor: palette.inset }}
           >
             <ImagePlus size={18} color={palette.textSoft} strokeWidth={1.9} />
-            <Text style={{ color: palette.textSoft, fontSize: 14, fontWeight: '500' }}>Upload screenshots</Text>
+            <Text style={{ color: palette.textSoft, fontSize: 14, ...buttonLabelStyle }}>Upload screenshots</Text>
             <Text style={{ color: palette.faint, fontSize: 12 }}>Add several. Fyll AI reads them together.</Text>
           </Pressable>
         ) : (
@@ -171,7 +174,7 @@ export function CaseAiForm(props: CaseAiFormProps) {
                   style={{ width: 96, height: 96, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.outline, backgroundColor: palette.inset }}
                 >
                   <Plus size={18} color={palette.textSoft} strokeWidth={2} />
-                  <Text style={{ color: palette.textSoft, fontSize: 12, fontWeight: '500' }}>Add</Text>
+                  <Text style={{ color: palette.textSoft, fontSize: 12, ...buttonLabelStyle }}>Add</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -238,13 +241,13 @@ export function CaseAiForm(props: CaseAiFormProps) {
               onPress={props.onReset}
               style={{ flex: 1, height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.outline }}
             >
-              <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>Reset</Text>
+              <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Reset</Text>
             </Pressable>
             <Pressable
               onPress={props.onCreate}
               style={({ pressed }) => ({ flex: 2, height: 48, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: pressed ? FYLL_LIME_HOVER : FYLL_LIME })}
             >
-              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>Create case</Text>
+              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>Create case</Text>
               <ArrowRight size={16} color={FYLL_LIME_INK} strokeWidth={2.4} />
             </Pressable>
           </View>

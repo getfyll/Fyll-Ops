@@ -22,6 +22,7 @@ import { parseCurrencyInput } from '@/lib/money-input';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { useRestockRequestActions } from '@/lib/restock-requests';
 import { RestockModal } from '@/components/RestockModal';
+import { useFonts, BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
 
 const buildProcurementVariantImageMap = (procurements: Procurement[]) => {
   const imageByProductVariant = new Map<string, string>();
@@ -38,6 +39,11 @@ const buildProcurementVariantImageMap = (procurements: Procurement[]) => {
 };
 
 export default function ProductDetailScreen() {
+  const [buttonFontLoaded] = useFonts({ BricolageGrotesque_600SemiBold });
+  const buttonLabelStyle = {
+    fontFamily: buttonFontLoaded ? 'BricolageGrotesque_600SemiBold' : undefined,
+    fontWeight: buttonFontLoaded ? '400' as const : '600' as const,
+  };
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const themeColors = useThemeColors();
@@ -1071,7 +1077,7 @@ export default function ProductDetailScreen() {
             }}
             style={(state) => ({ height: 40, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: isHovered(state) ? palette.softFill : 'transparent' })}
           >
-            <Text style={{ color: item.danger ? palette.danger : palette.text, fontSize: mfs(14), fontWeight: '500' }}>{item.label}</Text>
+            <Text style={{ color: item.danger ? palette.danger : palette.text, fontSize: mfs(14), ...buttonLabelStyle }}>{item.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -1175,7 +1181,7 @@ export default function ProductDetailScreen() {
             onPress={() => setActivityVisible((count) => count + 30)}
             style={(state) => ({ ...ghostButton(state, 36), marginVertical: 10 })}
           >
-            <Text style={{ color: palette.text, fontSize: mfs(13), fontWeight: '600' }}>Show more ({visibleActivity.length - activityVisible} left)</Text>
+            <Text style={{ color: palette.text, fontSize: mfs(13), ...buttonLabelStyle }}>Show more ({visibleActivity.length - activityVisible} left)</Text>
           </Pressable>
         ) : null}
         </ScrollView>
@@ -1391,12 +1397,12 @@ export default function ProductDetailScreen() {
       })}
       {restockView === 'dates' && restocksInRange.length > restockVisible ? (
         <Pressable onPress={() => setRestockVisible((count) => count + 10)} style={(state) => ({ ...ghostButton(state, 36) })}>
-          <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '600' }}>Show more ({restocksInRange.length - restockVisible} left)</Text>
+          <Text style={{ color: palette.text, fontSize: 13.5, ...buttonLabelStyle }}>Show more ({restocksInRange.length - restockVisible} left)</Text>
         </Pressable>
       ) : null}
       <Pressable onPress={() => goRestock()} style={(state) => ({ ...ghostButton(state), marginTop: 4 })}>
         <Package size={15} color={palette.text} strokeWidth={2.2} />
-        <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>Restock variants</Text>
+        <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Restock variants</Text>
       </Pressable>
     </View>
   );
@@ -1418,11 +1424,11 @@ export default function ProductDetailScreen() {
         </View>
         <Pressable onPress={goPrintLabels} style={(state) => ghostButton(state)}>
           <Printer size={15} color={palette.text} strokeWidth={2} />
-          <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>Print labels</Text>
+          <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Print labels</Text>
         </Pressable>
         <Pressable onPress={() => goRestock()} style={(state) => limeButton(state)}>
           <Package size={15} color={FYLL_LIME_INK} strokeWidth={2.2} />
-          <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>Restock</Text>
+          <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>Restock</Text>
         </Pressable>
         <View style={{ position: 'relative', zIndex: 60 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="More actions" onPress={() => setShowMobileHeaderMenu((previous) => !previous)} style={(state) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, backgroundColor: isHovered(state) ? palette.softFill : 'transparent' })}>
@@ -1498,7 +1504,7 @@ export default function ProductDetailScreen() {
               {canManageVariants ? (
                 <Pressable onPress={handleOpenAddVariant} style={(state) => ghostButton(state, 36)}>
                   <Plus size={14} color={palette.text} strokeWidth={2.4} />
-                  <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '600' }}>Add variant</Text>
+                  <Text style={{ color: palette.text, fontSize: 13.5, ...buttonLabelStyle }}>Add variant</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -1611,11 +1617,11 @@ export default function ProductDetailScreen() {
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Pressable onPress={goPrintLabels} style={(state) => ({ ...ghostButton(state, 44), flex: 1 })}>
             <Printer size={15} color={palette.text} strokeWidth={2} />
-            <Text style={{ color: palette.text, fontSize: mfs(14), fontWeight: '600' }}>Labels</Text>
+            <Text style={{ color: palette.text, fontSize: mfs(14), ...buttonLabelStyle }}>Labels</Text>
           </Pressable>
           <Pressable onPress={() => goRestock()} style={(state) => ({ ...limeButton(state, 44), flex: 1 })}>
             <Package size={15} color={FYLL_LIME_INK} strokeWidth={2.2} />
-            <Text style={{ color: FYLL_LIME_INK, fontSize: mfs(14), fontWeight: '600' }}>Restock</Text>
+            <Text style={{ color: FYLL_LIME_INK, fontSize: mfs(14), ...buttonLabelStyle }}>Restock</Text>
           </Pressable>
         </View>
 
@@ -1655,7 +1661,7 @@ export default function ProductDetailScreen() {
           {canManageVariants ? (
             <Pressable onPress={handleOpenAddVariant} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderTopWidth: 1, borderTopColor: palette.hairline }}>
               <Plus size={14} color={palette.textSoft} strokeWidth={2.4} />
-              <Text style={{ color: palette.textSoft, fontSize: mfs(14), fontWeight: '600' }}>Add variant</Text>
+              <Text style={{ color: palette.textSoft, fontSize: mfs(14), ...buttonLabelStyle }}>Add variant</Text>
             </Pressable>
           ) : null}
         </View>
@@ -1781,7 +1787,7 @@ export default function ProductDetailScreen() {
                               style={{ height: 36, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: palette.card, opacity: imagePicker.isLoading ? 0.5 : 1 }}
                             >
                               <Camera size={14} color={palette.text} strokeWidth={2} />
-                              <Text style={{ color: palette.text, fontSize: 12, fontWeight: '600', marginLeft: 7 }}>Change image</Text>
+                              <Text style={{ color: palette.text, fontSize: 12, marginLeft: 7, ...buttonLabelStyle }}>Change image</Text>
                             </Pressable>
                             <Pressable
                               onPress={handleRemoveImage}
@@ -1789,7 +1795,7 @@ export default function ProductDetailScreen() {
                               style={{ height: 36, borderRadius: 999, borderWidth: 1, borderColor: palette.dangerBorder, backgroundColor: palette.dangerBg }}
                             >
                               <Trash2 size={14} color={palette.danger} strokeWidth={2} />
-                              <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '600', marginLeft: 7 }}>Remove</Text>
+                              <Text style={{ color: palette.danger, fontSize: 12, marginLeft: 7, ...buttonLabelStyle }}>Remove</Text>
                             </Pressable>
                           </View>
                         </View>
@@ -1810,7 +1816,7 @@ export default function ProductDetailScreen() {
                           ) : (
                             <>
                               <ImageIcon size={20} color={palette.limeOnSurface} strokeWidth={1.8} />
-                              <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600', marginTop: 8 }}>Add product image</Text>
+                              <Text style={{ color: palette.text, fontSize: 13, marginTop: 8, ...buttonLabelStyle }}>Add product image</Text>
                             </>
                           )}
                         </Pressable>
@@ -2072,14 +2078,14 @@ export default function ProductDetailScreen() {
                       className="items-center justify-center active:opacity-70"
                       style={{ height: 48, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: palette.card, flex: isMobile ? undefined : 0.42 }}
                     >
-                      <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>Cancel</Text>
+                      <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Cancel</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => void handleSaveEdit()}
                       className="items-center justify-center active:opacity-80"
                       style={{ height: 48, borderRadius: 999, backgroundColor: FYLL_LIME, flex: isMobile ? undefined : 1 }}
                     >
-                      <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 14 }}>Save changes</MoneyText>
+                      <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>Save changes</Text>
                     </Pressable>
                   </View>
                 </ScrollView>
@@ -2290,14 +2296,14 @@ export default function ProductDetailScreen() {
                       className="items-center justify-center active:opacity-70"
                       style={{ height: 48, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: palette.card, flex: isMobile ? undefined : 0.42 }}
                     >
-                      <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>Cancel</Text>
+                      <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Cancel</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => void handleAddVariant()}
                       className="items-center justify-center active:opacity-80"
                       style={{ height: 48, borderRadius: 999, backgroundColor: FYLL_LIME, flex: isMobile ? undefined : 1 }}
                     >
-                      <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 14 }}>Add variant</MoneyText>
+                      <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>Add variant</Text>
                     </Pressable>
                   </View>
                 </ScrollView>
@@ -2404,7 +2410,7 @@ export default function ProductDetailScreen() {
                             style={{ height: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: palette.card, opacity: imagePicker.isLoading ? 0.5 : 1 }}
                           >
                             <Camera size={14} color={palette.text} strokeWidth={2} />
-                            <Text style={{ color: palette.text, fontSize: 12, fontWeight: '600', marginLeft: 7 }}>Change image</Text>
+                            <Text style={{ color: palette.text, fontSize: 12, marginLeft: 7, ...buttonLabelStyle }}>Change image</Text>
                           </Pressable>
                           <Pressable
                             onPress={() => setEditVariantImageUrl(undefined)}
@@ -2412,7 +2418,7 @@ export default function ProductDetailScreen() {
                             style={{ height: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: palette.dangerBorder, backgroundColor: palette.dangerBg }}
                           >
                             <Trash2 size={14} color={palette.danger} strokeWidth={2} />
-                            <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '600', marginLeft: 7 }}>Remove</Text>
+                            <Text style={{ color: palette.danger, fontSize: 12, marginLeft: 7, ...buttonLabelStyle }}>Remove</Text>
                           </Pressable>
                         </View>
                       </View>
@@ -2441,7 +2447,7 @@ export default function ProductDetailScreen() {
                             <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.nudgeBg, marginBottom: 8 }}>
                               <ImageIcon size={18} color={palette.limeOnSurface} strokeWidth={1.8} />
                             </View>
-                            <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>Add variant image</Text>
+                            <Text style={{ color: palette.text, fontSize: 13, ...buttonLabelStyle }}>Add variant image</Text>
                             <Text style={{ color: palette.faint, fontSize: 10, marginTop: 3 }}>JPG or PNG</Text>
                           </>
                         )}
@@ -2556,14 +2562,14 @@ export default function ProductDetailScreen() {
                       className="items-center justify-center active:opacity-70"
                       style={{ height: 48, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: palette.card, flex: isMobile ? undefined : 0.42 }}
                     >
-                      <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>Cancel</Text>
+                      <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Cancel</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => void handleSaveVariant()}
                       className="items-center justify-center active:opacity-80"
                       style={{ height: 48, borderRadius: 999, backgroundColor: FYLL_LIME, flex: isMobile ? undefined : 1 }}
                     >
-                      <MoneyText style={{ color: FYLL_LIME_INK, fontSize: 14 }}>Save changes</MoneyText>
+                      <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>Save changes</Text>
                     </Pressable>
                   </View>
                 </ScrollView>
@@ -2620,7 +2626,7 @@ export default function ProductDetailScreen() {
                   }}
                   disabled={isDeletingProduct}
                 >
-                  <Text style={{ color: colors.text.tertiary }} className="font-medium">Cancel</Text>
+                  <Text style={{ color: colors.text.tertiary, ...buttonLabelStyle }}>Cancel</Text>
                 </Pressable>
                 <Pressable
                   onPress={confirmDeleteProduct}
@@ -2633,7 +2639,7 @@ export default function ProductDetailScreen() {
                   }}
                   disabled={isDeletingProduct}
                 >
-                  <Text className="text-white font-semibold">
+                  <Text style={{ color: '#FFFFFF', ...buttonLabelStyle }}>
                     {isDeletingProduct ? 'Moving...' : 'Move'}
                   </Text>
                 </Pressable>
@@ -2682,7 +2688,7 @@ export default function ProductDetailScreen() {
                   className="p-4 rounded-full items-center active:opacity-70"
                   style={{ backgroundColor: '#1A1A1A' }}
                 >
-                  <Text className="text-gray-400 font-semibold">Cancel</Text>
+                  <Text style={{ color: '#9CA3AF', ...buttonLabelStyle }}>Cancel</Text>
                 </Pressable>
               </View>
               <View className="h-8" />

@@ -26,6 +26,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { FilterPill, InventoryCheckbox, MenuPill, ProductListRow, ProductTableRow, TABLE_COLUMNS, formatCompactNaira, getStockStatus, type StockStatus } from '@/components/inventory/inventory-ui';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
+import { useFonts, BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
 
 // Hairline separator colors
 const SEPARATOR_LIGHT = '#EEEEEE';
@@ -61,6 +62,11 @@ const buildProcurementVariantImageMap = (procurements: Procurement[]) => {
 };
 
 export default function InventoryScreen() {
+  const [buttonFontLoaded] = useFonts({ BricolageGrotesque_600SemiBold });
+  const buttonLabelStyle = {
+    fontFamily: buttonFontLoaded ? 'BricolageGrotesque_600SemiBold' : undefined,
+    fontWeight: buttonFontLoaded ? '400' as const : '600' as const,
+  };
   const router = useRouter();
   const colors = useThemeColors();
   const tabBarHeight = useTabBarHeight();
@@ -706,7 +712,7 @@ export default function InventoryScreen() {
           onPress={loadMoreInventoryItems}
           style={(state) => ({ height: 34, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, justifyContent: 'center', backgroundColor: isHovered(state) ? palette.softFill : 'transparent' })}
         >
-          <Text style={{ color: palette.textSoft, fontSize: 13, fontWeight: '600' }}>Load more</Text>
+          <Text style={{ color: palette.textSoft, fontSize: 13, ...buttonLabelStyle }}>Load more</Text>
         </Pressable>
       ) : null}
     </View>
@@ -799,7 +805,7 @@ export default function InventoryScreen() {
               })}
             >
               <ClipboardCheck size={15} color={palette.text} strokeWidth={2} />
-              {isWebDesktop ? <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>Stock audit</Text> : null}
+              {isWebDesktop ? <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Stock audit</Text> : null}
             </Pressable>
           ) : null}
           <Pressable
@@ -817,7 +823,7 @@ export default function InventoryScreen() {
             }}
           >
             <Plus size={15} color={FYLL_LIME_INK} strokeWidth={2.6} />
-            <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>
+            <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>
               {inventoryTab === 'services' ? 'Add service' : isWebDesktop ? 'Add product' : 'Add'}
             </Text>
           </Pressable>
@@ -850,7 +856,7 @@ export default function InventoryScreen() {
                     style={{ backgroundColor: colors.accent.primary }}
                   >
                     <Plus size={16} color={isDark ? '#000000' : '#FFFFFF'} strokeWidth={2.5} />
-                    <Text style={{ color: isDark ? '#000000' : '#FFFFFF' }} className="font-semibold ml-1.5">Create First Service</Text>
+                    <Text style={{ color: isDark ? '#000000' : '#FFFFFF', marginLeft: 6, ...buttonLabelStyle }}>Create First Service</Text>
                   </Pressable>
                 </View>
               ) : (
@@ -1219,7 +1225,7 @@ export default function InventoryScreen() {
                   }}
                   disabled={isBulkDeleting}
                 >
-                  <Text style={{ color: colors.text.tertiary }} className="font-medium">Cancel</Text>
+                  <Text style={{ color: colors.text.tertiary, ...buttonLabelStyle }}>Cancel</Text>
                 </Pressable>
                 <Pressable
                   onPress={confirmBulkDeleteProducts}
@@ -1232,7 +1238,7 @@ export default function InventoryScreen() {
                   }}
                   disabled={isBulkDeleting}
                 >
-                  <Text className="text-white font-semibold">
+                  <Text style={{ color: '#FFFFFF', ...buttonLabelStyle }}>
                     {isBulkDeleting ? 'Moving...' : 'Move'}
                   </Text>
                 </Pressable>
@@ -1544,7 +1550,7 @@ export default function InventoryScreen() {
                       backgroundColor: FYLL_LIME,
                     }}
                   >
-                    <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '700' }}>Apply</Text>
+                    <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>Apply</Text>
                   </Pressable>
                 </View>
 
@@ -1602,7 +1608,7 @@ export default function InventoryScreen() {
                     })}
                   >
                     <Icon size={14} color={ink} strokeWidth={2.2} />
-                    <Text style={{ color: ink, fontSize: 13.5, fontWeight: '600' }}>{action.label}</Text>
+                    <Text style={{ color: ink, fontSize: 13.5, ...buttonLabelStyle }}>{action.label}</Text>
                   </Pressable>
                 );
               })}

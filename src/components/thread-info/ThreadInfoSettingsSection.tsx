@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Bell, BellOff, Bookmark, ChevronRight, Lock, Pin, Unlock } from 'lucide-react-native';
 import { useResolvedThemeMode, useThemeColors } from '@/lib/theme';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 interface ThreadInfoSettingsSectionProps {
   pinnedCount: number;
@@ -32,6 +33,7 @@ export function ThreadInfoSettingsSection({
   onToggleClosed,
   compact = false,
 }: ThreadInfoSettingsSectionProps) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const colors = useThemeColors();
   const isDark = useResolvedThemeMode() === 'dark';
   const showCloseThreadAction = isAdmin && hasThreadId;
@@ -82,7 +84,7 @@ export function ThreadInfoSettingsSection({
         >
           <Pin size={iconSize} color="#FFFFFF" strokeWidth={2} />
         </View>
-        <Text style={{ color: colors.text.primary, fontSize: labelFontSize, flex: 1 }}>Pinned messages</Text>
+        <Text style={{ color: colors.text.primary, fontSize: labelFontSize, flex: 1, ...buttonLabelStyle }}>Pinned messages</Text>
         <Text style={{ color: colors.text.muted, fontSize: metaFontSize }}>{pinnedCount > 0 ? pinnedCount : ''}</Text>
         <ChevronRight size={chevronSize} color={colors.text.muted} strokeWidth={2} />
       </Pressable>
@@ -111,7 +113,7 @@ export function ThreadInfoSettingsSection({
         >
           <Bookmark size={iconSize} color="#FFFFFF" strokeWidth={2} />
         </View>
-        <Text style={{ color: colors.text.primary, fontSize: labelFontSize, flex: 1 }}>Saved messages</Text>
+        <Text style={{ color: colors.text.primary, fontSize: labelFontSize, flex: 1, ...buttonLabelStyle }}>Saved messages</Text>
         <Text style={{ color: colors.text.muted, fontSize: metaFontSize }}>{savedCount > 0 ? savedCount : ''}</Text>
         <ChevronRight size={chevronSize} color={colors.text.muted} strokeWidth={2} />
       </Pressable>
@@ -144,7 +146,7 @@ export function ThreadInfoSettingsSection({
             <Bell size={iconSize} color="#FFFFFF" strokeWidth={2} />
           )}
         </View>
-        <Text style={{ color: colors.text.primary, fontSize: labelFontSize, flex: 1 }}>Mute notifications</Text>
+        <Text style={{ color: colors.text.primary, fontSize: labelFontSize, flex: 1, ...buttonLabelStyle }}>Mute notifications</Text>
         <View
           style={{
             width: toggleWidth,
@@ -207,8 +209,8 @@ export function ThreadInfoSettingsSection({
             style={{
               color: isClosed ? colors.status.green : colors.accent.danger,
               fontSize: labelFontSize,
-              fontWeight: '600',
               flex: 1,
+              ...buttonLabelStyle,
             }}
           >
             {isClosed ? 'Reopen Thread' : 'Close Thread'}

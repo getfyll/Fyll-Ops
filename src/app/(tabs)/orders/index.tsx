@@ -788,7 +788,7 @@ export default function OrdersScreen() {
             </Pressable>
             <Pressable onPress={handleNewOrder} style={({ pressed }) => ({ height: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: FYLL_LIME, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.78 : 1 })}>
               <Plus size={16} color={FYLL_LIME_INK} strokeWidth={2.6} />
-              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>{isMobile ? 'New' : 'New order'}</Text>
+              <Text style={{ color: FYLL_LIME_INK, fontFamily: bricolageLoaded ? 'BricolageGrotesque_600SemiBold' : undefined, fontSize: 14, fontWeight: bricolageLoaded ? '400' : '600' }}>{isMobile ? 'New' : 'New order'}</Text>
             </Pressable>
           </View>
         </View>

@@ -37,6 +37,7 @@ import { SearchClearButton } from '@/components/SearchClearButton';
 import { EmptyState } from '@/components/EmptyState';
 import { FYLL_LIME, FYLL_LIME_INK, MoneyText } from '@/components/payments/payments-ui';
 import { FilterButton } from '@/components/filter-ui';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 const getCaseDayKey = (caseItem: Case) => {
   const date = new Date(caseItem.createdAt);
@@ -73,6 +74,7 @@ const withMutedAlpha = (hex: string, alpha = 0.12) => {
 
 
 export default function CasesScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const [bricolageLoaded] = useFonts({ BricolageGrotesque_700Bold });
   const colors = useThemeColors();
   const router = useRouter();
@@ -304,7 +306,7 @@ export default function CasesScreen() {
                       style={{ backgroundColor: FYLL_LIME, height: 40, paddingHorizontal: 15 }}
                     >
                       <Plus size={16} color={FYLL_LIME_INK} strokeWidth={2.6} />
-                      <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600', marginLeft: 6 }}>New case</Text>
+                      <Text style={{ color: FYLL_LIME_INK, fontSize: 14, marginLeft: 6, ...buttonLabelStyle }}>New case</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -498,7 +500,7 @@ export default function CasesScreen() {
                     style={{ backgroundColor: FYLL_LIME, height: 40, paddingHorizontal: 14 }}
                   >
                     <Plus size={16} color={FYLL_LIME_INK} strokeWidth={2.5} />
-                    <Text style={{ color: FYLL_LIME_INK, fontSize: 13, fontWeight: '600', marginLeft: 6 }}>New case</Text>
+                    <Text style={{ color: FYLL_LIME_INK, fontSize: 13, marginLeft: 6, ...buttonLabelStyle }}>New case</Text>
                   </Pressable>
                 </View>
               </View>
@@ -728,7 +730,7 @@ export default function CasesScreen() {
                     className="rounded-full items-center justify-center active:opacity-80"
                     style={{ height: 50, backgroundColor: FYLL_LIME }}
                   >
-                    <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '700' }}>
+                    <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>
                       Apply
                     </Text>
                   </Pressable>

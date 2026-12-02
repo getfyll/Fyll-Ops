@@ -30,6 +30,7 @@ import {
 import { createOrderStatusColorMap, getOrderStatusChipColors } from '@/lib/order-status-colors';
 import { CollaborationThreadPanel } from '@/components/CollaborationThreadPanel';
 import { getTabBarStyle } from '@/lib/tab-bar-style';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 import { OrderDetailPanel } from '@/components/OrderDetailPanel';
 import { SearchClearButton } from '@/components/SearchClearButton';
 import {
@@ -206,6 +207,7 @@ const getStatusChipColors = (status: string, isDark: boolean) => {
 };
 
 export default function ThreadsScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -1303,7 +1305,7 @@ export default function ThreadsScreen() {
           </Text>
         </View>
         <View style={{ height: 28, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: hasExistingThread ? palette.softFill : FYLL_LIME }}>
-          <Text style={{ color: hasExistingThread ? palette.muted : FYLL_LIME_INK, fontSize: 12, fontWeight: '700' }}>
+          <Text style={{ color: hasExistingThread ? palette.muted : FYLL_LIME_INK, fontSize: 12, ...buttonLabelStyle }}>
             {hasExistingThread ? 'Open' : 'Start'}
           </Text>
         </View>
@@ -1397,7 +1399,7 @@ export default function ThreadsScreen() {
               accessibilityState={{ selected: active }}
               style={{ flex: 1, height: 40, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? FYLL_LIME : 'transparent', opacity: tab.enabled ? 1 : 0.45 }}
             >
-              <Text style={{ color: active ? FYLL_LIME_INK : palette.muted, fontSize: 13.5, fontWeight: '700' }}>{tab.label}</Text>
+              <Text style={{ color: active ? FYLL_LIME_INK : palette.muted, fontSize: 13.5, ...buttonLabelStyle }}>{tab.label}</Text>
             </Pressable>
           );
         })}
@@ -1435,7 +1437,7 @@ export default function ThreadsScreen() {
                 opacity: !isAdmin || createTeamThreadMutation.isPending || newTeamThreadName.trim().length < 2 ? 0.5 : 1,
               })}
             >
-              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '700' }}>Create</Text>
+              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>Create</Text>
             </Pressable>
           </View>
         </View>
@@ -1542,7 +1544,7 @@ export default function ThreadsScreen() {
               }}
             >
               <Plus size={16} color={FYLL_LIME_INK} strokeWidth={2.4} />
-              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600', marginLeft: 6 }}>
+              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, marginLeft: 6, ...buttonLabelStyle }}>
                 {isMobile ? 'New' : 'New thread'}
               </Text>
             </Pressable>
@@ -2316,7 +2318,7 @@ export default function ThreadsScreen() {
                       borderColor: colors.border.light,
                     }}
                   >
-                    <Text style={{ color: colors.text.primary }} className="font-semibold">
+                    <Text style={{ color: colors.text.primary, ...buttonLabelStyle }}>
                       Clear
                     </Text>
                   </Pressable>
@@ -2330,7 +2332,7 @@ export default function ThreadsScreen() {
                       backgroundColor: colors.accent.primary,
                     }}
                   >
-                    <Text style={{ color: isDark ? '#000000' : '#FFFFFF' }} className="font-semibold">
+                    <Text style={{ color: isDark ? '#000000' : '#FFFFFF', ...buttonLabelStyle }}>
                       Apply
                     </Text>
                   </Pressable>
@@ -2392,7 +2394,7 @@ export default function ThreadsScreen() {
                 }}
               >
                 <CheckCheck size={22} color={colors.text.tertiary} strokeWidth={1.9} />
-                <Text style={{ color: colors.text.primary, fontSize: 15, fontWeight: '600', marginLeft: 12 }}>
+                <Text style={{ color: colors.text.primary, fontSize: 15, marginLeft: 12, ...buttonLabelStyle }}>
                   Mark as unread
                 </Text>
               </Pressable>
@@ -2412,7 +2414,7 @@ export default function ThreadsScreen() {
                 }}
               >
                 <Pin size={22} color={colors.text.tertiary} strokeWidth={1.9} />
-                <Text style={{ color: colors.text.primary, fontSize: 15, fontWeight: '600', marginLeft: 12 }}>
+                <Text style={{ color: colors.text.primary, fontSize: 15, marginLeft: 12, ...buttonLabelStyle }}>
                   {threadActionsTarget && pinnedThreadIds.includes(threadActionsTarget.threadId) ? 'Unpin thread' : 'Pin thread'}
                 </Text>
               </Pressable>
@@ -2430,7 +2432,7 @@ export default function ThreadsScreen() {
                 }}
               >
                 <Copy size={22} color={colors.text.tertiary} strokeWidth={1.9} />
-                <Text style={{ color: colors.text.primary, fontSize: 15, fontWeight: '600', marginLeft: 12 }}>
+                <Text style={{ color: colors.text.primary, fontSize: 15, marginLeft: 12, ...buttonLabelStyle }}>
                   Copy order ID
                 </Text>
               </Pressable>
@@ -2456,7 +2458,7 @@ export default function ThreadsScreen() {
                 }}
               >
                 <Archive size={22} color="#DC2626" strokeWidth={1.9} />
-                <Text style={{ color: '#DC2626', fontSize: 15, fontWeight: '700', marginLeft: 12 }}>
+                <Text style={{ color: '#DC2626', fontSize: 15, marginLeft: 12, ...buttonLabelStyle }}>
                   {threadActionsTarget && isThreadClosed(threadActionsTarget) ? 'Reopen thread' : 'Close thread'}
                 </Text>
               </Pressable>
@@ -2554,7 +2556,7 @@ export default function ThreadsScreen() {
                     opacity: !isAdmin || teamThreadDraftName.trim().length < 2 ? 0.5 : 1,
                   }}
                 >
-                  <Text style={{ color: isDark ? '#000000' : '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: isDark ? '#000000' : '#FFFFFF', fontSize: 12, ...buttonLabelStyle }}>
                     Save
                   </Text>
                 </Pressable>
@@ -2580,7 +2582,7 @@ export default function ThreadsScreen() {
                 }}
               >
                 <Copy size={18} color={colors.text.tertiary} strokeWidth={2} />
-                <Text style={{ color: colors.text.primary, fontSize: 13, fontWeight: '600', marginLeft: 10 }}>
+                <Text style={{ color: colors.text.primary, fontSize: 13, marginLeft: 10, ...buttonLabelStyle }}>
                   Copy thread ID
                 </Text>
               </Pressable>
@@ -2606,7 +2608,7 @@ export default function ThreadsScreen() {
                 }}
               >
                 <Archive size={18} color="#DC2626" strokeWidth={2} />
-                <Text style={{ color: '#DC2626', fontSize: 13, fontWeight: '700', marginLeft: 10 }}>
+                <Text style={{ color: '#DC2626', fontSize: 13, marginLeft: 10, ...buttonLabelStyle }}>
                   Delete thread
                 </Text>
               </Pressable>
@@ -2659,7 +2661,7 @@ export default function ThreadsScreen() {
                 style={{ height: 44, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center' }}
               >
                 <CheckCheck size={17} color={colors.text.tertiary} strokeWidth={2.1} />
-                <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600', marginLeft: 10 }}>
+                <Text style={{ color: colors.text.primary, fontSize: 14, marginLeft: 10, ...buttonLabelStyle }}>
                   Mark as unread
                 </Text>
               </Pressable>
@@ -2669,7 +2671,7 @@ export default function ThreadsScreen() {
                 style={{ height: 44, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center' }}
               >
                 <Pin size={17} color={colors.text.tertiary} strokeWidth={2.1} />
-                <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600', marginLeft: 10 }}>
+                <Text style={{ color: colors.text.primary, fontSize: 14, marginLeft: 10, ...buttonLabelStyle }}>
                   {pinnedThreadIds.includes(webThreadMenu.item.threadId) ? 'Unpin thread' : 'Pin thread'}
                 </Text>
               </Pressable>
@@ -2681,7 +2683,7 @@ export default function ThreadsScreen() {
                 style={{ height: 44, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center' }}
               >
                 <Copy size={17} color={colors.text.tertiary} strokeWidth={2.1} />
-                <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600', marginLeft: 10 }}>
+                <Text style={{ color: colors.text.primary, fontSize: 14, marginLeft: 10, ...buttonLabelStyle }}>
                   Copy order ID
                 </Text>
               </Pressable>
@@ -2698,7 +2700,7 @@ export default function ThreadsScreen() {
                 style={{ height: 46, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center' }}
               >
                 <Archive size={17} color="#DC2626" strokeWidth={2.1} />
-                <Text style={{ color: '#DC2626', fontSize: 14, fontWeight: '600', marginLeft: 10 }}>
+                <Text style={{ color: '#DC2626', fontSize: 14, marginLeft: 10, ...buttonLabelStyle }}>
                   {isThreadClosed(webThreadMenu.item) ? 'Reopen thread' : 'Close thread'}
                 </Text>
               </Pressable>

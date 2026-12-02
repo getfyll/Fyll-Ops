@@ -2,6 +2,7 @@ import React from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { FileText, Link2, QrCode } from 'lucide-react-native';
 import { FYLL_LIME, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 // The "create" menu on Payments: a quote (price it first, get approval) or a bill (ask for payment
 // now). It floats over the page with a scrim, above the + button on phones and under the New
@@ -21,6 +22,7 @@ export function PaymentsCreateMenu({
   onPaymentQr?: () => void;
   placement: { top?: number; bottom?: number; right: number };
 }) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const palette = usePaymentsPalette();
   if (!open) return null;
 
@@ -75,7 +77,7 @@ export function PaymentsCreateMenu({
                 <Icon size={19} color={row.lime ? (palette.isDark ? FYLL_LIME : palette.limeOnSurface) : palette.textSoft} strokeWidth={2} />
               </View>
               <View style={{ gap: 2, flex: 1 }}>
-                <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }}>{row.title}</Text>
+                <Text style={{ color: palette.text, fontSize: 15, ...buttonLabelStyle }}>{row.title}</Text>
                 <Text style={{ color: palette.faint, fontSize: 12.5 }}>{row.caption}</Text>
               </View>
             </Pressable>

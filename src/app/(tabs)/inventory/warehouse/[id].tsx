@@ -12,6 +12,7 @@ import { useTabBarHeight } from '@/lib/useTabBarHeight';
 import { ResolvedAttachmentImage } from '@/components/ResolvedAttachmentImage';
 import { capitalizeDisplayLabel } from '@/lib/display-format';
 import { BackButton, FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered, type PaymentsPalette, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 const addMonths = (isoDate: string, months: number) => {
   const next = new Date(isoDate);
@@ -56,6 +57,7 @@ function FieldLabel({ children, palette }: { children: React.ReactNode; palette:
 }
 
 export default function WarehouseItemDetailScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { isDesktop, isMobile } = useBreakpoint();
@@ -158,7 +160,7 @@ export default function WarehouseItemDetailScreen() {
           <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: palette.softFill, alignItems: 'center', justifyContent: 'center' }}><Package size={26} color={palette.faint} strokeWidth={1.7} /></View>
           <Text style={{ color: palette.text, fontSize: 19, fontWeight: '600', marginTop: 16 }}>Warehouse item not found</Text>
           <Text style={{ color: palette.faint, fontSize: 13, marginTop: 5, textAlign: 'center' }}>It may have been removed or is no longer available.</Text>
-          <Pressable onPress={() => router.replace('/inventory/warehouse')} style={(state) => ({ marginTop: 20, height: 42, paddingHorizontal: 18, borderRadius: 999, backgroundColor: state.pressed ? FYLL_LIME_HOVER : FYLL_LIME, alignItems: 'center', justifyContent: 'center' })}><Text style={{ color: FYLL_LIME_INK, fontSize: 13, fontWeight: '600' }}>Back to Warehouse</Text></Pressable>
+          <Pressable onPress={() => router.replace('/inventory/warehouse')} style={(state) => ({ marginTop: 20, height: 42, paddingHorizontal: 18, borderRadius: 999, backgroundColor: state.pressed ? FYLL_LIME_HOVER : FYLL_LIME, alignItems: 'center', justifyContent: 'center' })}><Text style={{ color: FYLL_LIME_INK, fontSize: 13, ...buttonLabelStyle }}>Back to Warehouse</Text></Pressable>
         </View>
       </SafeAreaView>
     );
@@ -190,8 +192,8 @@ export default function WarehouseItemDetailScreen() {
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: isWebDesktop ? 0 : 52 }}>
-            <Pressable onPress={handleOpenEdit} style={(state) => ({ height: 42, flex: isWebDesktop ? undefined : 1, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: state.pressed || isHovered(state) ? palette.softFill : 'transparent', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 })}><Pencil size={14} color={palette.text} strokeWidth={2.1} /><Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>Edit item</Text></Pressable>
-            <Pressable onPress={handleOpenCount} style={(state) => ({ height: 42, flex: isWebDesktop ? undefined : 1.2, paddingHorizontal: 17, borderRadius: 999, backgroundColor: state.pressed || isHovered(state) ? FYLL_LIME_HOVER : FYLL_LIME, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 })}><ClipboardCheck size={15} color={FYLL_LIME_INK} strokeWidth={2.2} /><Text style={{ color: FYLL_LIME_INK, fontSize: 13, fontWeight: '600' }}>Record count</Text></Pressable>
+            <Pressable onPress={handleOpenEdit} style={(state) => ({ height: 42, flex: isWebDesktop ? undefined : 1, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: state.pressed || isHovered(state) ? palette.softFill : 'transparent', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 })}><Pencil size={14} color={palette.text} strokeWidth={2.1} /><Text style={{ color: palette.text, fontSize: 13, ...buttonLabelStyle }}>Edit item</Text></Pressable>
+            <Pressable onPress={handleOpenCount} style={(state) => ({ height: 42, flex: isWebDesktop ? undefined : 1.2, paddingHorizontal: 17, borderRadius: 999, backgroundColor: state.pressed || isHovered(state) ? FYLL_LIME_HOVER : FYLL_LIME, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 })}><ClipboardCheck size={15} color={FYLL_LIME_INK} strokeWidth={2.2} /><Text style={{ color: FYLL_LIME_INK, fontSize: 13, ...buttonLabelStyle }}>Record count</Text></Pressable>
           </View>
         </View>
 
@@ -225,7 +227,7 @@ export default function WarehouseItemDetailScreen() {
               </View>
             </View>
             {item.notes ? <View style={{ backgroundColor: palette.card, borderRadius: 18, borderWidth: 1, borderColor: palette.border, padding: 18 }}><SectionTitle icon={Ruler} palette={palette}>Notes</SectionTitle><Text style={{ color: palette.textSoft, fontSize: 13.5, lineHeight: 21, marginTop: 13 }}>{item.notes}</Text></View> : null}
-            <Pressable onPress={() => setShowDeleteModal(true)} style={(state) => ({ height: 46, borderRadius: 14, borderWidth: 1, borderColor: palette.dangerBorder, backgroundColor: state.pressed ? palette.dangerBg : 'transparent', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 })}><Trash2 size={15} color={palette.danger} strokeWidth={2} /><Text style={{ color: palette.danger, fontSize: 13, fontWeight: '600' }}>Delete warehouse item</Text></Pressable>
+            <Pressable onPress={() => setShowDeleteModal(true)} style={(state) => ({ height: 46, borderRadius: 14, borderWidth: 1, borderColor: palette.dangerBorder, backgroundColor: state.pressed ? palette.dangerBg : 'transparent', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 })}><Trash2 size={15} color={palette.danger} strokeWidth={2} /><Text style={{ color: palette.danger, fontSize: 13, ...buttonLabelStyle }}>Delete warehouse item</Text></Pressable>
           </View>
 
           <View style={{ flex: isWebDesktop ? 1.28 : undefined, width: '100%', backgroundColor: palette.card, borderRadius: 18, borderWidth: 1, borderColor: palette.border, overflow: 'hidden' }}>
@@ -235,7 +237,7 @@ export default function WarehouseItemDetailScreen() {
                 <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: palette.softFill, alignItems: 'center', justifyContent: 'center' }}><ClipboardCheck size={20} color={palette.faint} strokeWidth={1.8} /></View>
                 <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600', marginTop: 13 }}>No count records yet</Text>
                 <Text style={{ color: palette.faint, fontSize: 12, marginTop: 4, textAlign: 'center' }}>Record the first physical count to start this item’s history.</Text>
-                <Pressable onPress={handleOpenCount} style={(state) => ({ marginTop: 16, height: 38, paddingHorizontal: 15, borderRadius: 999, backgroundColor: state.pressed ? FYLL_LIME_HOVER : FYLL_LIME, alignItems: 'center', justifyContent: 'center' })}><Text style={{ color: FYLL_LIME_INK, fontSize: 12, fontWeight: '600' }}>Record first count</Text></Pressable>
+                <Pressable onPress={handleOpenCount} style={(state) => ({ marginTop: 16, height: 38, paddingHorizontal: 15, borderRadius: 999, backgroundColor: state.pressed ? FYLL_LIME_HOVER : FYLL_LIME, alignItems: 'center', justifyContent: 'center' })}><Text style={{ color: FYLL_LIME_INK, fontSize: 12, ...buttonLabelStyle }}>Record first count</Text></Pressable>
               </View>
             ) : latestCounts.map((entry, index) => {
               const previous = latestCounts[index + 1];
@@ -265,7 +267,7 @@ export default function WarehouseItemDetailScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}><View style={{ flex: 1 }}><Text style={{ color: palette.text, fontSize: 19, fontWeight: '600', letterSpacing: -0.2 }}>Record physical count</Text><Text style={{ color: palette.faint, fontSize: 12.5, marginTop: 5 }}>Update the on-hand quantity for {capitalizeDisplayLabel(item.name)}.</Text></View><Pressable onPress={() => setShowCountModal(false)} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: palette.softFill, alignItems: 'center', justifyContent: 'center' }}><X size={16} color={palette.faint} strokeWidth={2.2} /></Pressable></View>
               <View style={{ marginTop: 20 }}><FieldLabel palette={palette}>Quantity ({item.unit})</FieldLabel><TextInput value={countQuantity} onChangeText={setCountQuantity} keyboardType="decimal-pad" selectTextOnFocus style={inputStyle} selectionColor={palette.text} /></View>
               <View style={{ marginTop: 14 }}><FieldLabel palette={palette}>Count note <Text style={{ color: palette.faint }}>(optional)</Text></FieldLabel><TextInput value={countNotes} onChangeText={setCountNotes} placeholder="Add context for this count" placeholderTextColor={palette.faint} multiline style={[inputStyle, { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' }]} selectionColor={palette.text} /></View>
-              <View style={{ flexDirection: 'row', gap: 9, marginTop: 20 }}><Pressable onPress={() => setShowCountModal(false)} style={(state) => ({ flex: 1, height: 44, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: state.pressed ? palette.softFill : 'transparent', alignItems: 'center', justifyContent: 'center' })}><Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>Cancel</Text></Pressable><Pressable onPress={handleSubmitCount} style={(state) => ({ flex: 1.35, height: 44, borderRadius: 999, backgroundColor: state.pressed ? FYLL_LIME_HOVER : FYLL_LIME, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 })}><Save size={15} color={FYLL_LIME_INK} strokeWidth={2.2} /><Text style={{ color: FYLL_LIME_INK, fontSize: 13, fontWeight: '600' }}>Save count</Text></Pressable></View>
+              <View style={{ flexDirection: 'row', gap: 9, marginTop: 20 }}><Pressable onPress={() => setShowCountModal(false)} style={(state) => ({ flex: 1, height: 44, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: state.pressed ? palette.softFill : 'transparent', alignItems: 'center', justifyContent: 'center' })}><Text style={{ color: palette.text, fontSize: 13, ...buttonLabelStyle }}>Cancel</Text></Pressable><Pressable onPress={handleSubmitCount} style={(state) => ({ flex: 1.35, height: 44, borderRadius: 999, backgroundColor: state.pressed ? FYLL_LIME_HOVER : FYLL_LIME, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 })}><Save size={15} color={FYLL_LIME_INK} strokeWidth={2.2} /><Text style={{ color: FYLL_LIME_INK, fontSize: 13, ...buttonLabelStyle }}>Save count</Text></Pressable></View>
             </Pressable>
           </Pressable>
         </KeyboardAvoidingView>
@@ -282,7 +284,7 @@ export default function WarehouseItemDetailScreen() {
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><View style={{ flex: 1 }}><FieldLabel palette={palette}>On hand</FieldLabel><TextInput value={stock} onChangeText={setStock} keyboardType="decimal-pad" style={inputStyle} selectionColor={palette.text} /></View><View style={{ flex: 1 }}><FieldLabel palette={palette}>Reorder point</FieldLabel><TextInput value={reorderLevel} onChangeText={setReorderLevel} keyboardType="decimal-pad" placeholder="Not set" placeholderTextColor={palette.faint} style={inputStyle} selectionColor={palette.text} /></View></View>
                 <View style={{ marginTop: 14 }}><FieldLabel palette={palette}>Count cycle</FieldLabel><View style={{ flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: palette.inset, borderWidth: 1, borderColor: palette.border }}>{(['Monthly', 'Bi-Monthly'] as WarehouseCountFrequency[]).map((frequency) => { const active = countFrequency === frequency; return <Pressable key={frequency} onPress={() => setCountFrequency(frequency)} style={{ flex: 1, height: 38, borderRadius: 10, backgroundColor: active ? palette.inverseBg : 'transparent', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: active ? palette.inverseText : palette.muted, fontSize: 12, fontWeight: '600' }}>{frequency}</Text></Pressable>; })}</View></View>
                 <View style={{ marginTop: 14 }}><FieldLabel palette={palette}>Notes</FieldLabel><TextInput value={notes} onChangeText={setNotes} placeholder="Storage location, handling notes, or supplier details" placeholderTextColor={palette.faint} multiline style={[inputStyle, { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' }]} selectionColor={palette.text} /></View>
-                <Pressable onPress={handleSaveEdit} style={(state) => ({ marginTop: 20, height: 46, borderRadius: 999, backgroundColor: state.pressed ? FYLL_LIME_HOVER : FYLL_LIME, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 })}><Save size={15} color={FYLL_LIME_INK} strokeWidth={2.2} /><Text style={{ color: FYLL_LIME_INK, fontSize: 13, fontWeight: '600' }}>Save changes</Text></Pressable>
+                <Pressable onPress={handleSaveEdit} style={(state) => ({ marginTop: 20, height: 46, borderRadius: 999, backgroundColor: state.pressed ? FYLL_LIME_HOVER : FYLL_LIME, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 })}><Save size={15} color={FYLL_LIME_INK} strokeWidth={2.2} /><Text style={{ color: FYLL_LIME_INK, fontSize: 13, ...buttonLabelStyle }}>Save changes</Text></Pressable>
               </ScrollView>
             </Pressable>
           </Pressable>
@@ -295,7 +297,7 @@ export default function WarehouseItemDetailScreen() {
             <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: palette.dangerBg, alignItems: 'center', justifyContent: 'center' }}><Trash2 size={19} color={palette.danger} strokeWidth={2} /></View>
             <Text style={{ color: palette.text, fontSize: 19, fontWeight: '600', marginTop: 15 }}>Delete warehouse item?</Text>
             <Text style={{ color: palette.muted, fontSize: 13, lineHeight: 19, marginTop: 6 }}>This permanently removes {capitalizeDisplayLabel(item.name)} and its complete count history.</Text>
-            <View style={{ flexDirection: 'row', gap: 9, marginTop: 20 }}><Pressable onPress={() => setShowDeleteModal(false)} style={(state) => ({ flex: 1, height: 44, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: state.pressed ? palette.softFill : 'transparent', alignItems: 'center', justifyContent: 'center' })}><Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>Cancel</Text></Pressable><Pressable onPress={handleDelete} style={(state) => ({ flex: 1, height: 44, borderRadius: 999, backgroundColor: state.pressed ? palette.dangerBorder : palette.dangerBg, borderWidth: 1, borderColor: palette.dangerBorder, alignItems: 'center', justifyContent: 'center' })}><Text style={{ color: palette.danger, fontSize: 13, fontWeight: '600' }}>Delete item</Text></Pressable></View>
+            <View style={{ flexDirection: 'row', gap: 9, marginTop: 20 }}><Pressable onPress={() => setShowDeleteModal(false)} style={(state) => ({ flex: 1, height: 44, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: state.pressed ? palette.softFill : 'transparent', alignItems: 'center', justifyContent: 'center' })}><Text style={{ color: palette.text, fontSize: 13, ...buttonLabelStyle }}>Cancel</Text></Pressable><Pressable onPress={handleDelete} style={(state) => ({ flex: 1, height: 44, borderRadius: 999, backgroundColor: state.pressed ? palette.dangerBorder : palette.dangerBg, borderWidth: 1, borderColor: palette.dangerBorder, alignItems: 'center', justifyContent: 'center' })}><Text style={{ color: palette.danger, fontSize: 13, ...buttonLabelStyle }}>Delete item</Text></Pressable></View>
           </Pressable>
         </Pressable>
       </Modal>

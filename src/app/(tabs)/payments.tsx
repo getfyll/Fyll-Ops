@@ -1,7 +1,7 @@
 import { formatPersonName } from '@/lib/display-format';
 import { POLL_MS } from '@/lib/polling';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, Platform, RefreshControl, ActivityIndicator, Alert, Modal, useWindowDimensions, type PressableStateCallbackType } from 'react-native';
+import { View, Text, ScrollView, Pressable, TextInput, Platform, RefreshControl, ActivityIndicator, Alert, Modal, useWindowDimensions, type PressableStateCallbackType, type StyleProp, type TextStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -24,6 +24,7 @@ import { SearchClearButton } from '@/components/SearchClearButton';
 import { EmptyState } from '@/components/EmptyState';
 import { fetchSocialCheckoutDrafts, getSocialCheckoutQueryKey } from '@/lib/social-checkout-query';
 import { syncFyllOrderStatusToWooCommerce } from '@/lib/woocommerce';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 // Payments list: summary, an attention nudge, then payments grouped by day
 // (table on desktop). Ops stays black/white; Fyll lime only marks actions.
@@ -51,6 +52,11 @@ const getVerifiedOrderStatus = (statuses: { name: string; trackingStage?: string
   || statuses.find((status) => status.trackingStage === 'processing')?.name?.trim()
   || 'Processing'
 );
+
+function PaymentButtonText({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
+  const buttonLabelStyle = useBricolageButtonLabel();
+  return <Text style={[{ fontSize: 14 }, style, buttonLabelStyle]}>{children}</Text>;
+}
 
 type SharedPaymentStatus = 'pending' | 'proof_submitted' | 'confirmed' | 'verified' | 'rejected' | 'failed' | 'refunded';
 type StorefrontPaymentStatus = 'pending' | 'proof_submitted' | 'confirmed' | 'verified' | 'rejected' | 'failed' | 'refunded';
@@ -361,7 +367,7 @@ function ConfirmPill({ action, compact = false }: { action: NonNullable<PaymentR
       ) : (
         <>
           <Check size={13} color={FYLL_LIME_INK} strokeWidth={2.6} />
-          <Text style={{ color: FYLL_LIME_INK, fontSize: fs(12.5), fontWeight: '600' }}>Confirm</Text>
+          <PaymentButtonText style={{ color: FYLL_LIME_INK, fontSize: fs(12.5) }}>Confirm</PaymentButtonText>
         </>
       )}
     </Pressable>
@@ -611,17 +617,17 @@ function PaymentActionSheet({ record, anchor, palette, onClose }: { record: Paym
               <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: FYLL_LIME, alignItems: 'center', justifyContent: 'center' }}>
                 <Check size={12} color={FYLL_LIME_INK} strokeWidth={2.6} />
               </View>
-              <Text style={{ color: palette.text, fontSize: 12, fontWeight: '600' }}>Confirm payment</Text>
+              <PaymentButtonText style={{ color: palette.text, fontSize: 12 }}>Confirm payment</PaymentButtonText>
             </Pressable>
           ) : null}
           <Pressable onPress={() => run(record.onPress)} style={optionStyle}>
             <ChevronRight size={12} color={palette.muted} strokeWidth={2} style={{ marginHorizontal: 4 }} />
-            <Text style={{ color: palette.text, fontSize: 12, fontWeight: '500' }}>Open payment</Text>
+            <PaymentButtonText style={{ color: palette.text, fontSize: 12 }}>Open payment</PaymentButtonText>
           </Pressable>
           {record.editAction ? (
             <Pressable onPress={() => run(record.editAction?.onEdit)} style={optionStyle}>
               <Pencil size={12} color={palette.muted} strokeWidth={2.2} style={{ marginHorizontal: 4 }} />
-              <Text style={{ color: palette.text, fontSize: 12, fontWeight: '500' }}>Edit</Text>
+              <PaymentButtonText style={{ color: palette.text, fontSize: 12 }}>Edit</PaymentButtonText>
             </Pressable>
           ) : null}
           {record.markReceivedAction ? (
@@ -629,19 +635,19 @@ function PaymentActionSheet({ record, anchor, palette, onClose }: { record: Paym
               <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: FYLL_LIME, alignItems: 'center', justifyContent: 'center' }}>
                 <Check size={12} color={FYLL_LIME_INK} strokeWidth={2.6} />
               </View>
-              <Text style={{ color: palette.text, fontSize: 12, fontWeight: '600' }}>Mark as received</Text>
+              <PaymentButtonText style={{ color: palette.text, fontSize: 12 }}>Mark as received</PaymentButtonText>
             </Pressable>
           ) : null}
           {record.deactivateAction ? (
             <Pressable onPress={() => run(record.deactivateAction?.onDeactivate)} style={optionStyle}>
               <Link2Off size={12} color={palette.warn} strokeWidth={2.2} style={{ marginHorizontal: 4 }} />
-              <Text style={{ color: palette.warn, fontSize: 12, fontWeight: '500' }}>Deactivate link</Text>
+              <PaymentButtonText style={{ color: palette.warn, fontSize: 12 }}>Deactivate link</PaymentButtonText>
             </Pressable>
           ) : null}
           {record.deleteAction ? (
             <Pressable onPress={() => run(record.deleteAction?.onDelete)} style={optionStyle}>
               <Trash2 size={12} color={palette.danger} strokeWidth={2.2} style={{ marginHorizontal: 4 }} />
-              <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '500' }}>Delete</Text>
+              <PaymentButtonText style={{ color: palette.danger, fontSize: 12 }}>Delete</PaymentButtonText>
             </Pressable>
           ) : null}
         </Pressable>
@@ -1389,7 +1395,7 @@ export default function PaymentsScreen() {
                 })}
               >
                 <Landmark size={16} color={palette.text} strokeWidth={2} />
-                <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '500' }}>Bank accounts</Text>
+                <PaymentButtonText style={{ color: palette.text, fontSize: fs(14) }}>Bank accounts</PaymentButtonText>
               </Pressable>
             ) : null}
             <Pressable
@@ -1409,7 +1415,7 @@ export default function PaymentsScreen() {
               })}
             >
               <Plus size={15} color={FYLL_LIME_INK} strokeWidth={2.6} />
-              <Text style={{ color: FYLL_LIME_INK, fontSize: fs(14), fontWeight: '600' }}>{isMobile ? 'New' : 'New payment'}</Text>
+              <PaymentButtonText style={{ color: FYLL_LIME_INK, fontSize: fs(14) }}>{isMobile ? 'New' : 'New payment'}</PaymentButtonText>
             </Pressable>
           </View>
         </View>
@@ -1550,7 +1556,7 @@ export default function PaymentsScreen() {
                     <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '600' }}>{attention.title}</Text>
                     <Text style={{ color: palette.nudgeSub, fontSize: fs(12.5), flexShrink: 1 }} numberOfLines={1}>{attention.caption}</Text>
                   </View>
-                  {isDesktop ? <Text style={{ color: palette.isDark ? FYLL_LIME : '#5B6A0E', fontSize: fs(13), fontWeight: '600' }}>View</Text> : null}
+                  {isDesktop ? <PaymentButtonText style={{ color: palette.isDark ? FYLL_LIME : '#5B6A0E', fontSize: fs(13) }}>View</PaymentButtonText> : null}
                   <ChevronRight size={16} color={palette.isDark ? FYLL_LIME : '#5B6A0E'} strokeWidth={2.2} />
                 </Pressable>
               ) : null}

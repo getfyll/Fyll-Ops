@@ -10,6 +10,7 @@ import { DetailSection, DetailImagePreview, DetailActionButton } from './SplitVi
 import * as Haptics from 'expo-haptics';
 import { normalizeProductType } from '@/lib/product-utils';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
+import { useFonts, BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
 
 interface ProductDetailPanelProps {
   productId: string;
@@ -17,6 +18,12 @@ interface ProductDetailPanelProps {
 }
 
 export function ProductDetailPanel({ productId, onClose }: ProductDetailPanelProps) {
+  const [buttonFontLoaded] = useFonts({ BricolageGrotesque_600SemiBold });
+  const buttonFontFamily = buttonFontLoaded ? 'BricolageGrotesque_600SemiBold' : undefined;
+  const buttonLabelStyle = {
+    fontFamily: buttonFontFamily,
+    fontWeight: buttonFontFamily ? '400' as const : '600' as const,
+  };
   const colors = useThemeColors();
   const router = useRouter();
   const isDark = colors.bg.primary === '#111111';
@@ -412,7 +419,7 @@ export function ProductDetailPanel({ productId, onClose }: ProductDetailPanelPro
                       }}
                     >
                       <PackagePlus size={14} color="#10B981" strokeWidth={2} />
-                      <Text style={{ color: '#10B981', fontSize: 12, fontWeight: '600', marginLeft: 4 }}>Restock</Text>
+                      <Text style={{ color: '#10B981', fontSize: 12, marginLeft: 4, ...buttonLabelStyle }}>Restock</Text>
                     </Pressable>
                     <Pressable
                       onPress={() =>
@@ -640,7 +647,7 @@ export function ProductDetailPanel({ productId, onClose }: ProductDetailPanelPro
               style={{
                 color: product.isDiscontinued ? '#10B981' : '#9CA3AF',
                 fontSize: 15,
-                fontWeight: '600',
+                ...buttonLabelStyle,
               }}
             >
               {isStatusSaving
@@ -656,6 +663,7 @@ export function ProductDetailPanel({ productId, onClose }: ProductDetailPanelPro
           label="Edit Product"
           icon={<Edit2 size={18} color={isDark ? '#000000' : '#FFFFFF'} strokeWidth={2} />}
           onPress={handleEdit}
+          labelFontFamily={buttonFontFamily}
         />
         </View>
         <Pressable
@@ -670,7 +678,7 @@ export function ProductDetailPanel({ productId, onClose }: ProductDetailPanelPro
             ) : (
               <Archive size={18} color={colors.text.primary} strokeWidth={2} />
             )}
-            <Text style={{ color: colors.text.primary, fontSize: 15, fontWeight: '600', marginLeft: 8 }}>
+            <Text style={{ color: colors.text.primary, fontSize: 15, marginLeft: 8, ...buttonLabelStyle }}>
               {isArchiving ? 'Saving...' : product.isArchived ? 'Unarchive Product' : 'Archive Product'}
             </Text>
           </View>
@@ -734,7 +742,7 @@ export function ProductDetailPanel({ productId, onClose }: ProductDetailPanelPro
                 }}
                 disabled={isDeleting}
               >
-                <Text style={{ color: colors.text.tertiary }} className="font-medium">Cancel</Text>
+                <Text style={{ color: colors.text.tertiary, ...buttonLabelStyle }}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={confirmDelete}
@@ -747,7 +755,7 @@ export function ProductDetailPanel({ productId, onClose }: ProductDetailPanelPro
                 }}
                 disabled={isDeleting}
               >
-                <Text className="text-white font-semibold">
+                <Text style={{ color: '#FFFFFF', ...buttonLabelStyle }}>
                   {isDeleting ? 'Moving...' : 'Move'}
                 </Text>
               </Pressable>

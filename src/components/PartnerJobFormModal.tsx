@@ -14,6 +14,7 @@ import useFyllStore, { type PartnerJob } from '@/lib/state/fyll-store';
 import { getPartnerJobTaxonomy } from '@/lib/supabase/partner-job-types';
 import { notifyPartnerJobDispatched } from '@/lib/notify-partner';
 import { SearchClearButton } from '@/components/SearchClearButton';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 const generateId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -48,6 +49,7 @@ export function PartnerJobFormModal({
   title,
   subtitle,
 }: PartnerJobFormModalProps) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const colors = useThemeColors();
   const { isMobile } = useBreakpoint();
   const tabBarHeight = useTabBarHeight();
@@ -550,7 +552,7 @@ export function PartnerJobFormModal({
                         onPress={() => { setJobType(''); setShowJobTypeDropdown(false); }}
                         style={{ paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border.light }}
                       >
-                        <Text style={{ color: colors.text.tertiary, fontSize: 12, fontWeight: '600' }}>Clear</Text>
+                        <Text style={{ color: colors.text.tertiary, fontSize: 12, ...buttonLabelStyle }}>Clear</Text>
                       </Pressable>
                     ) : null}
                   </View>
@@ -593,7 +595,7 @@ export function PartnerJobFormModal({
                         onPress={() => { setJobService(''); setShowJobServiceDropdown(false); }}
                         style={{ paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border.light }}
                       >
-                        <Text style={{ color: colors.text.tertiary, fontSize: 12, fontWeight: '600' }}>Clear</Text>
+                        <Text style={{ color: colors.text.tertiary, fontSize: 12, ...buttonLabelStyle }}>Clear</Text>
                       </Pressable>
                     ) : null}
                   </View>
@@ -654,7 +656,7 @@ export function PartnerJobFormModal({
                 marginTop: 4,
               }}
             >
-              <Text style={{ color: (jobPartnerId && jobCustomerName.trim()) ? colors.bg.primary : colors.text.tertiary, fontSize: 13.5, fontWeight: '600' }}>
+              <Text style={{ color: (jobPartnerId && jobCustomerName.trim()) ? colors.bg.primary : colors.text.tertiary, fontSize: 13.5, ...buttonLabelStyle }}>
                 {isSavingJob ? 'Saving…' : editingJob ? 'Save changes' : autoDispatch ? 'Send to partner' : 'Create job'}
               </Text>
             </Pressable>
@@ -705,7 +707,7 @@ export function PartnerJobFormModal({
                     onPress={() => setShowJobDatePicker(false)}
                     style={{ marginTop: 12, height: 44, width: '100%', borderRadius: 999, backgroundColor: colors.text.primary, alignItems: 'center', justifyContent: 'center' }}
                   >
-                    <Text style={{ color: colors.bg.primary, fontSize: 13.5, fontWeight: '600' }}>Done</Text>
+                    <Text style={{ color: colors.bg.primary, fontSize: 13.5, ...buttonLabelStyle }}>Done</Text>
                   </Pressable>
                 )}
               </View>

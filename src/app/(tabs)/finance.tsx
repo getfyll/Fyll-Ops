@@ -15959,7 +15959,7 @@ const buildExpenseDescription = (
             <View style={{ flex: 1, flexDirection: 'column' }}>
               {/* Finance page header inside the left column (desktop only) */}
               {isWebDesktop ? (
-                <View style={{ paddingHorizontal: webDesktopGutterPad, borderBottomWidth: 1, borderBottomColor: colors.divider }}>
+                <View style={{ paddingHorizontal: webDesktopGutterPad }}>
                   <View
                     className="px-5 pt-5 pb-4"
                     style={{ maxWidth: 1440, width: '100%', minHeight: desktopFinanceHeaderMinHeight, justifyContent: 'center' }}

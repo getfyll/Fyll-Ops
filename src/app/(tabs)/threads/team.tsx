@@ -10,8 +10,10 @@ import { useBreakpoint } from '@/lib/useBreakpoint';
 import { CollaborationThreadPanel } from '@/components/CollaborationThreadPanel';
 import { getTeamThreadChannelById, TEAM_THREAD_CHANNELS } from '@/lib/team-threads';
 import { getTabBarStyle } from '@/lib/tab-bar-style';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 export default function TeamThreadScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
   const navigation = useNavigation();
   const colors = useThemeColors();
@@ -186,7 +188,7 @@ export default function TeamThreadScreen() {
               }}
             >
               <Info size={18} color={colors.text.primary} strokeWidth={2} />
-              <Text style={{ color: colors.text.primary, fontSize: 15, fontWeight: '500' }}>
+              <Text style={{ color: colors.text.primary, fontSize: 15, ...buttonLabelStyle }}>
                 Thread Info
               </Text>
             </Pressable>
@@ -203,7 +205,7 @@ export default function TeamThreadScreen() {
               }}
             >
               <Pencil size={18} color={colors.text.primary} strokeWidth={2} />
-              <Text style={{ color: colors.text.primary, fontSize: 15, fontWeight: '500' }}>
+              <Text style={{ color: colors.text.primary, fontSize: 15, ...buttonLabelStyle }}>
                 Edit Thread
               </Text>
             </Pressable>
@@ -218,7 +220,7 @@ export default function TeamThreadScreen() {
               }}
             >
               <Trash2 size={18} color="#EF4444" strokeWidth={2} />
-              <Text style={{ color: '#EF4444', fontSize: 15, fontWeight: '500' }}>
+              <Text style={{ color: '#EF4444', fontSize: 15, ...buttonLabelStyle }}>
                 Delete Thread
               </Text>
             </Pressable>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, TextInput, View, type TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { ArrowLeft, Calculator, Package, Plus, Receipt, Search, Sparkles, Target, Trash2, X } from 'lucide-react-native';
@@ -10,6 +10,9 @@ import useAuthStore from '@/lib/state/auth-store';
 import useFyllStore, { formatCurrency, type FixedCostFrequency, type FixedCostSetting, type Product } from '@/lib/state/fyll-store';
 import { normalizeProductType } from '@/lib/product-utils';
 import { SearchClearButton } from '@/components/SearchClearButton';
+import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { DESKTOP_PAGE_HEADER_GUTTER, DESKTOP_PAGE_HEADER_MIN_HEIGHT, usePageHeadingStyle } from '@/lib/page-heading';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 type ProductChoice = {
   id: string;
@@ -68,8 +71,10 @@ const isCalculatorProduct = (product: Product): boolean => {
 export default function PricingCalculatorScreen() {
   const router = useRouter();
   const colors = useThemeColors();
-  const { isDesktop } = useBreakpoint();
-  const isDark = colors.bg.primary !== '#FFFFFF';
+  const { isDesktop, isMobile } = useBreakpoint();
+  const palette = usePaymentsPalette();
+  const pageHeadingStyle = usePageHeadingStyle(isMobile);
+  const buttonLabelStyle = useBricolageButtonLabel();
   const businessId = useAuthStore((state) => state.businessId ?? state.currentUser?.businessId ?? null);
 
   const products = useFyllStore((state) => state.products);
@@ -182,12 +187,10 @@ export default function PricingCalculatorScreen() {
   const currentMargin = currentPrice > 0 ? (currentProfit / currentPrice) * 100 : 0;
   const priceGap = recommendedPrice - currentPrice;
 
-  const cardBg = isDark ? '#171719' : '#FFFFFF';
-  const insetBg = isDark ? '#101012' : '#F5F5F6';
-  const borderColor = isDark ? '#2B2B30' : '#E5E5E5';
-  const muted = colors.text.tertiary;
-  const primaryButtonBg = colors.text.primary;
-  const primaryButtonText = colors.bg.primary;
+  const cardBg = palette.card;
+  const insetBg = palette.inset;
+  const borderColor = palette.border;
+  const muted = palette.faint;
 
   const saveFixedCost = () => {
     const name = fixedCostName.trim();
@@ -206,14 +209,14 @@ export default function PricingCalculatorScreen() {
   };
 
   const inputStyle = {
-    height: 48,
-    borderRadius: 12,
+    height: 46,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor,
-    backgroundColor: insetBg,
+    borderColor: palette.outline,
+    backgroundColor: palette.inputBg,
     color: colors.text.primary,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '500' as const,
   };
 
@@ -239,50 +242,106 @@ export default function PricingCalculatorScreen() {
   const screen = (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg.primary }} edges={['top']}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ padding: isDesktop ? 24 : 18, paddingBottom: 48, maxWidth: 1320, width: '100%', alignSelf: 'flex-start' }}
-      >
-        <View className="flex-row items-center justify-between mb-5">
-          <View className="flex-row items-center flex-1">
+      <View style={{ paddingHorizontal: isDesktop ? DESKTOP_PAGE_HEADER_GUTTER : 0 }}>
+        <View
+          style={{
+            width: '100%',
+            maxWidth: 1440,
+            minHeight: isDesktop ? DESKTOP_PAGE_HEADER_MIN_HEIGHT : undefined,
+            paddingHorizontal: isDesktop ? 20 : 16,
+            paddingTop: isDesktop ? 16 : 14,
+            paddingBottom: isDesktop ? 16 : 10,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0, gap: 12 }}>
             <Pressable
               onPress={() => router.push('/(tabs)/finance?section=overview' as never)}
-              className="w-11 h-11 rounded-full items-center justify-center mr-3"
-              style={{ backgroundColor: insetBg, borderWidth: 1, borderColor }}
+              accessibilityRole="button"
+              accessibilityLabel="Back to Finance"
+              style={(state) => ({
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                borderWidth: 1,
+                borderColor: palette.border,
+                backgroundColor: state.pressed || isHovered(state) ? palette.softFill : 'transparent',
+              })}
             >
-              <ArrowLeft size={20} color={colors.text.primary} strokeWidth={2.25} />
+              <ArrowLeft size={20} color={palette.text} strokeWidth={2.2} />
             </Pressable>
-            <View className="flex-1">
-              <Text style={{ color: colors.text.primary }} className="text-2xl font-semibold">Pricing Calculator</Text>
-              <Text style={{ color: muted }} className="text-sm mt-1">Work out what one product should sell for after cost, packaging, fixed costs and profit.</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: palette.text, ...pageHeadingStyle }} numberOfLines={1}>Pricing Calculator</Text>
+              {isDesktop ? (
+                <Text style={{ color: palette.faint, fontSize: 14, marginTop: 4 }} numberOfLines={1}>
+                  Build a selling price from landed cost, overhead and target margin.
+                </Text>
+              ) : null}
             </View>
           </View>
           <Pressable
             onPress={startNewCalculation}
-            className="h-11 rounded-full px-4 flex-row items-center justify-center"
-            style={{ backgroundColor: primaryButtonBg }}
+            accessibilityRole="button"
+            style={(state) => ({
+              height: 40,
+              borderRadius: 999,
+              paddingHorizontal: isMobile ? 14 : 18,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              backgroundColor: isHovered(state) ? FYLL_LIME_HOVER : FYLL_LIME,
+              opacity: state.pressed ? 0.86 : 1,
+            })}
           >
-            <Plus size={16} color={primaryButtonText} strokeWidth={2.4} />
-            <Text style={{ color: primaryButtonText }} className="text-sm font-semibold ml-1.5">New</Text>
+            <Plus size={16} color={FYLL_LIME_INK} strokeWidth={2.6} />
+            <Text style={[buttonLabelStyle, { color: FYLL_LIME_INK, fontSize: 14 }]}>{isMobile ? 'New' : 'New calculation'}</Text>
           </Pressable>
         </View>
+      </View>
+      <ScrollView
+        style={{ flex: 1 }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          paddingHorizontal: isDesktop ? 28 : 16,
+          paddingTop: isDesktop ? 20 : 10,
+          paddingBottom: 48,
+          maxWidth: 1456,
+          width: '100%',
+          alignSelf: 'flex-start',
+        }}
+      >
+        {!isDesktop ? (
+          <Text style={{ color: palette.faint, fontSize: 12, lineHeight: 18, marginBottom: 14 }}>
+            Build a selling price from landed cost, overhead and target margin.
+          </Text>
+        ) : null}
 
-        <View style={{ flexDirection: isDesktop ? 'row' : 'column', gap: 16 }}>
-          <View style={{ flex: 1.05, gap: 16 }}>
-            <View className="rounded-3xl p-4" style={{ backgroundColor: cardBg, borderWidth: 1, borderColor }}>
+        <View style={{ flexDirection: isDesktop ? 'row' : 'column', gap: isDesktop ? 20 : 14, alignItems: 'flex-start' }}>
+          <View style={{ flex: 1.1, width: isDesktop ? undefined : '100%', gap: isDesktop ? 20 : 14 }}>
+            <View style={{ backgroundColor: cardBg, borderWidth: 1, borderColor, borderRadius: 20, padding: isDesktop ? 20 : 16 }}>
               <View className="flex-row items-center justify-between">
                 <View className="flex-row items-center flex-1">
-                  <Package size={18} color={colors.text.primary} strokeWidth={2.25} />
-                  <Text style={{ color: colors.text.primary }} className="text-base font-semibold ml-2">Product</Text>
+                  <Package size={17} color={palette.limeOnSurface} strokeWidth={2.25} />
+                  <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600', marginLeft: 8 }}>Product</Text>
                 </View>
-                <Pressable onPress={startNewCalculation} className="rounded-full px-3 py-2" style={{ backgroundColor: insetBg }}>
-                  <Text style={{ color: colors.text.secondary }} className="text-xs font-semibold">Choose</Text>
+                <Pressable
+                  onPress={startNewCalculation}
+                  style={(state) => ({ height: 34, borderRadius: 999, paddingHorizontal: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.outline, backgroundColor: state.pressed || isHovered(state) ? palette.softFill : 'transparent' })}
+                >
+                  <Text style={[buttonLabelStyle, { color: colors.text.secondary, fontSize: 12 }]}>Choose</Text>
                 </Pressable>
               </View>
               {selectedChoice ? (
-                <View className="rounded-2xl p-4 mt-3" style={{ backgroundColor: insetBg }}>
-                  <Text style={{ color: colors.text.primary }} className="text-lg font-semibold">{selectedChoiceDisplayName}</Text>
-                  <Text style={{ color: muted }} className="text-sm mt-1">SKU {selectedChoice.sku}</Text>
+                <View style={{ borderRadius: 16, padding: 16, marginTop: 14, backgroundColor: insetBg }}>
+                  <Text style={{ color: colors.text.primary, fontSize: 16, fontWeight: '600' }}>{selectedChoiceDisplayName}</Text>
+                  <Text style={{ color: muted, fontSize: 12, marginTop: 4 }}>SKU {selectedChoice.sku}</Text>
                   <View className="flex-row flex-wrap mt-3" style={{ gap: 8 }}>
                     <Pill label={`Stock ${selectedChoice.currentStock}`} />
                     <Pill label={`Current ${formatCurrency(selectedChoice.currentSellingPrice)}`} />
@@ -290,18 +349,21 @@ export default function PricingCalculatorScreen() {
                   </View>
                 </View>
               ) : (
-                <Pressable onPress={startNewCalculation} className="rounded-2xl p-5 mt-3 items-center" style={{ backgroundColor: insetBg, borderWidth: 1, borderColor }}>
-                  <Package size={24} color={muted} strokeWidth={2} />
-                  <Text style={{ color: colors.text.primary }} className="text-base font-semibold mt-2">Choose a product</Text>
-                  <Text style={{ color: muted }} className="text-sm mt-1 text-center">Start a new calculation by selecting one product or variant.</Text>
+                <Pressable
+                  onPress={startNewCalculation}
+                  style={(state) => ({ borderRadius: 16, padding: 20, marginTop: 14, alignItems: 'center', backgroundColor: state.pressed || isHovered(state) ? palette.softFill : insetBg, borderWidth: 1, borderColor })}
+                >
+                  <Package size={22} color={palette.limeOnSurface} strokeWidth={2} />
+                  <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600', marginTop: 9 }}>Choose a product</Text>
+                  <Text style={{ color: muted, fontSize: 12, lineHeight: 18, marginTop: 4, textAlign: 'center' }}>Select a product or variant to begin pricing.</Text>
                 </Pressable>
               )}
             </View>
 
-            <View className="rounded-3xl p-4" style={{ backgroundColor: cardBg, borderWidth: 1, borderColor }}>
+            <View style={{ backgroundColor: cardBg, borderWidth: 1, borderColor, borderRadius: 20, padding: isDesktop ? 20 : 16 }}>
               <View className="flex-row items-center mb-3">
-                <Calculator size={18} color={colors.text.primary} strokeWidth={2.25} />
-                <Text style={{ color: colors.text.primary }} className="text-base font-semibold ml-2">Calculation inputs</Text>
+                <Calculator size={17} color={palette.limeOnSurface} strokeWidth={2.25} />
+                <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600', marginLeft: 8 }}>Calculation inputs</Text>
               </View>
               <View style={{ flexDirection: isDesktop ? 'row' : 'column', gap: 12 }}>
                 <Field label="What one unit costs you" help="Use the PO landed cost. Example: if Duc Sip cost 8000, enter 8000." value={procurementCostInput} onChangeText={setProcurementCostInput} inputStyle={inputStyle} />
@@ -320,10 +382,10 @@ export default function PricingCalculatorScreen() {
               </View>
             </View>
 
-            <View className="rounded-3xl p-4" style={{ backgroundColor: cardBg, borderWidth: 1, borderColor }}>
+            <View style={{ backgroundColor: cardBg, borderWidth: 1, borderColor, borderRadius: 20, padding: isDesktop ? 20 : 16 }}>
               <View className="flex-row items-center mb-3">
-                <Receipt size={18} color={colors.text.primary} strokeWidth={2.25} />
-                <Text style={{ color: colors.text.primary }} className="text-base font-semibold ml-2">Fixed costs</Text>
+                <Receipt size={17} color={palette.limeOnSurface} strokeWidth={2.25} />
+                <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600', marginLeft: 8 }}>Fixed costs</Text>
               </View>
               <View style={{ flexDirection: isDesktop ? 'row' : 'column', gap: 10 }}>
                 <TextInput placeholder="Rent, salary, utilities..." placeholderTextColor={colors.text.muted} value={fixedCostName} onChangeText={setFixedCostName} style={[inputStyle, { flex: 1.3 }]} />
@@ -336,14 +398,14 @@ export default function PricingCalculatorScreen() {
                     key={frequency}
                     onPress={() => setFixedCostFrequency(frequency)}
                     className="rounded-full px-4 items-center justify-center"
-                    style={{ height: 38, backgroundColor: fixedCostFrequency === frequency ? colors.text.primary : insetBg }}
+                    style={{ height: 38, backgroundColor: fixedCostFrequency === frequency ? FYLL_LIME : insetBg, borderWidth: fixedCostFrequency === frequency ? 0 : 1, borderColor: palette.border }}
                   >
-                    <Text style={{ color: fixedCostFrequency === frequency ? colors.bg.primary : colors.text.secondary }} className="text-xs font-semibold">{frequency}</Text>
+                    <Text style={[buttonLabelStyle, { color: fixedCostFrequency === frequency ? FYLL_LIME_INK : colors.text.secondary, fontSize: 12 }]}>{frequency}</Text>
                   </Pressable>
                 ))}
-                <Pressable onPress={saveFixedCost} className="rounded-full px-4 flex-row items-center justify-center" style={{ height: 38, backgroundColor: colors.text.primary }}>
-                  <Plus size={14} color={colors.bg.primary} strokeWidth={2.5} />
-                  <Text style={{ color: colors.bg.primary }} className="text-xs font-semibold ml-1.5">Add cost</Text>
+                <Pressable onPress={saveFixedCost} className="rounded-full px-4 flex-row items-center justify-center" style={{ height: 38, backgroundColor: FYLL_LIME }}>
+                  <Plus size={14} color={FYLL_LIME_INK} strokeWidth={2.5} />
+                  <Text style={[buttonLabelStyle, { color: FYLL_LIME_INK, fontSize: 12, marginLeft: 6 }]}>Add cost</Text>
                 </Pressable>
               </View>
               <View className="mt-3">
@@ -356,7 +418,7 @@ export default function PricingCalculatorScreen() {
                       <Text style={{ color: muted }} className="text-xs mt-0.5">{cost.category} · {cost.frequency}</Text>
                     </View>
                     <Text style={{ color: colors.text.primary }} className="text-sm font-semibold mr-3">{formatCurrency(monthlyFixedCost(cost))}/mo</Text>
-                    <Pressable onPress={() => deleteFixedCost(cost.id, businessId ?? undefined)} className="w-9 h-9 rounded-full items-center justify-center" style={{ backgroundColor: insetBg }}>
+                    <Pressable onPress={() => deleteFixedCost(cost.id, businessId ?? undefined)} className="w-9 h-9 rounded-full items-center justify-center">
                       <Trash2 size={15} color="#DC2626" strokeWidth={2.25} />
                     </Pressable>
                   </View>
@@ -365,13 +427,13 @@ export default function PricingCalculatorScreen() {
             </View>
           </View>
 
-          <View style={{ flex: 0.8, gap: 16 }}>
-            <View className="rounded-3xl p-4" style={{ backgroundColor: cardBg, borderWidth: 1, borderColor }}>
+          <View style={{ flex: 0.8, width: isDesktop ? undefined : '100%', gap: isDesktop ? 20 : 14 }}>
+            <View style={{ backgroundColor: cardBg, borderWidth: 1, borderTopWidth: 3, borderColor, borderTopColor: FYLL_LIME, borderRadius: 20, padding: isDesktop ? 20 : 16, overflow: 'hidden' }}>
               <View className="flex-row items-center mb-4">
-                <Target size={18} color={colors.text.primary} strokeWidth={2.25} />
-                <Text style={{ color: colors.text.primary }} className="text-base font-semibold ml-2">Sell one unit for</Text>
+                <Target size={17} color={palette.limeOnSurface} strokeWidth={2.25} />
+                <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600', marginLeft: 8 }}>Recommended selling price</Text>
               </View>
-              <Text style={{ color: colors.text.primary }} className="text-4xl font-semibold">{formatCurrency(recommendedPrice)}</Text>
+              <MoneyText style={{ color: colors.text.primary, fontSize: isMobile ? 34 : 40, letterSpacing: -1 }}>{formatCurrency(recommendedPrice)}</MoneyText>
               <Text style={{ color: muted }} className="text-sm mt-2">
                 {selectedChoiceDisplayName ?? 'Choose a product to calculate its price.'}
               </Text>
@@ -386,20 +448,21 @@ export default function PricingCalculatorScreen() {
               ) : null}
             </View>
 
-            <View className="rounded-3xl p-4" style={{ backgroundColor: cardBg, borderWidth: 1, borderColor }}>
+            <View style={{ backgroundColor: cardBg, borderWidth: 1, borderColor, borderRadius: 20, padding: isDesktop ? 20 : 16 }}>
               <View className="flex-row items-center mb-3">
-                <Sparkles size={18} color={colors.text.primary} strokeWidth={2.25} />
-                <Text style={{ color: colors.text.primary }} className="text-base font-semibold ml-2">Pricing notes</Text>
+                <Sparkles size={17} color={palette.limeOnSurface} strokeWidth={2.25} />
+                <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600', marginLeft: 8 }}>Pricing notes</Text>
               </View>
               {assistantNotes.map((note) => (
-                <View key={note} className="rounded-2xl p-3 mb-2" style={{ backgroundColor: insetBg }}>
-                  <Text style={{ color: colors.text.secondary }} className="text-sm">{note}</Text>
+                <View key={note} style={{ flexDirection: 'row', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: borderColor }}>
+                  <View style={{ width: 6, height: 6, borderRadius: 3, marginTop: 6, backgroundColor: FYLL_LIME }} />
+                  <Text style={{ flex: 1, color: colors.text.secondary, fontSize: 12, lineHeight: 18 }}>{note}</Text>
                 </View>
               ))}
             </View>
 
-            <View className="rounded-3xl p-4" style={{ backgroundColor: cardBg, borderWidth: 1, borderColor }}>
-              <Text style={{ color: colors.text.primary }} className="text-base font-semibold mb-3">What is included per unit</Text>
+            <View style={{ backgroundColor: cardBg, borderWidth: 1, borderColor, borderRadius: 20, padding: isDesktop ? 20 : 16 }}>
+              <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600', marginBottom: 10 }}>Cost per unit</Text>
               {[
                 ['Procurement cost', procurementCost],
                 ['Business cost per unit', allocatedFixedCostPerUnit],
@@ -416,8 +479,8 @@ export default function PricingCalculatorScreen() {
               ))}
             </View>
 
-            <View className="rounded-3xl p-4" style={{ backgroundColor: cardBg, borderWidth: 1, borderColor }}>
-              <Text style={{ color: colors.text.primary }} className="text-base font-semibold mb-3">Current price check</Text>
+            <View style={{ backgroundColor: cardBg, borderWidth: 1, borderColor, borderRadius: 20, padding: isDesktop ? 20 : 16 }}>
+              <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600', marginBottom: 10 }}>Current price check</Text>
               {currentPrice > 0 ? (
                 <>
                   <Row label="Current selling price" value={formatCurrency(currentPrice)} />
@@ -435,20 +498,34 @@ export default function PricingCalculatorScreen() {
       <Modal visible={showProductModal} transparent animationType="fade" onRequestClose={() => setShowProductModal(false)}>
         <Pressable
           onPress={() => setShowProductModal(false)}
-          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.42)', padding: 18 }}
+          style={{ flex: 1, alignItems: 'center', justifyContent: isDesktop ? 'center' : 'flex-end', backgroundColor: 'rgba(0,0,0,0.58)', padding: isDesktop ? 18 : 0 }}
         >
           <Pressable
             onPress={(event) => event.stopPropagation()}
-            className="rounded-3xl p-4"
-            style={{ width: '100%', maxWidth: 560, maxHeight: '82%', backgroundColor: cardBg, borderWidth: 1, borderColor }}
+            style={{
+              width: '100%',
+              maxWidth: isDesktop ? 600 : undefined,
+              maxHeight: isDesktop ? '82%' : '88%',
+              backgroundColor: cardBg,
+              borderWidth: 1,
+              borderColor,
+              borderRadius: isDesktop ? 22 : 0,
+              borderTopLeftRadius: 22,
+              borderTopRightRadius: 22,
+              padding: isDesktop ? 20 : 16,
+            }}
           >
-            <View className="flex-row items-center justify-between mb-3">
-              <Text style={{ color: colors.text.primary }} className="text-lg font-semibold">Choose product variant</Text>
+            {!isDesktop ? <View style={{ width: 38, height: 4, borderRadius: 2, alignSelf: 'center', backgroundColor: palette.outline, marginBottom: 14 }} /> : null}
+            <View className="flex-row items-center justify-between mb-4">
+              <View style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
+                <Text style={{ color: colors.text.primary, fontSize: 18, fontWeight: '700' }}>Choose product</Text>
+                <Text style={{ color: muted, fontSize: 12, marginTop: 3 }}>Select the product or variant you want to price.</Text>
+              </View>
               <Pressable onPress={() => setShowProductModal(false)} className="w-9 h-9 rounded-full items-center justify-center" style={{ backgroundColor: insetBg }}>
                 <X size={17} color={colors.text.secondary} strokeWidth={2.25} />
               </Pressable>
             </View>
-            <View className="flex-row items-center rounded-2xl px-3 mb-3" style={{ height: 48, backgroundColor: insetBg, borderWidth: 1, borderColor }}>
+            <View className="flex-row items-center px-3 mb-3" style={{ height: 44, borderRadius: 14, backgroundColor: palette.inputBg, borderWidth: 1, borderColor: palette.outline }}>
               <Search size={17} color={muted} strokeWidth={2} />
               <TextInput
                 value={productSearch}
@@ -459,21 +536,32 @@ export default function PricingCalculatorScreen() {
               />
               <SearchClearButton visible={Boolean(productSearch.trim())} onPress={() => setProductSearch('')} />
             </View>
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} style={{ borderWidth: filteredChoices.length > 0 ? 1 : 0, borderColor, borderRadius: 16 }}>
               {filteredChoices.length === 0 ? (
                 <Text style={{ color: muted }} className="text-sm text-center py-6">No products found.</Text>
-              ) : filteredChoices.map((choice) => (
+              ) : filteredChoices.map((choice, index) => (
                 <Pressable
                   key={choice.id}
                   onPress={() => selectProduct(choice)}
-                  className="rounded-2xl p-3 mb-2"
-                  style={{ backgroundColor: choice.id === selectedChoiceId ? insetBg : 'transparent', borderWidth: 1, borderColor }}
+                  style={(state) => ({
+                    minHeight: 68,
+                    paddingHorizontal: 14,
+                    paddingVertical: 11,
+                    justifyContent: 'center',
+                    backgroundColor: choice.id === selectedChoiceId ? palette.nudgeBg : state.pressed || isHovered(state) ? palette.softFill : 'transparent',
+                    borderTopWidth: index === 0 ? 0 : 1,
+                    borderTopColor: borderColor,
+                  })}
                 >
-                  <Text style={{ color: colors.text.primary }} className="text-sm font-semibold">{getChoiceDisplayName(choice)}</Text>
-                  <Text style={{ color: muted }} className="text-xs mt-1">SKU {choice.sku}</Text>
-                  <Text style={{ color: colors.text.secondary }} className="text-xs mt-2">
-                    Current {formatCurrency(choice.currentSellingPrice)} · PO cost {choice.latestProcurementCost > 0 ? formatCurrency(choice.latestProcurementCost) : 'not found'}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: palette.avatarBg, alignItems: 'center', justifyContent: 'center' }}>
+                      <Package size={16} color={palette.limeOnSurface} strokeWidth={2.2} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{getChoiceDisplayName(choice)}</Text>
+                      <Text style={{ color: muted, fontSize: 11, marginTop: 3 }} numberOfLines={1}>SKU {choice.sku} · Current {formatCurrency(choice.currentSellingPrice)} · PO {choice.latestProcurementCost > 0 ? formatCurrency(choice.latestProcurementCost) : 'not found'}</Text>
+                    </View>
+                  </View>
                 </Pressable>
               ))}
             </ScrollView>
@@ -506,18 +594,21 @@ function Field({
   suffix?: string;
   value: string;
   onChangeText: (value: string) => void;
-  inputStyle: Record<string, unknown>;
+  inputStyle: TextStyle;
 }) {
   const colors = useThemeColors();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ flex: 1 }}>
-      <Text style={{ color: colors.text.tertiary }} className="text-xs font-semibold mb-2">{label}</Text>
+      <Text style={{ color: colors.text.tertiary, fontSize: 12, fontWeight: '600', marginBottom: 7 }}>{label}</Text>
       <View>
         <TextInput
           value={value}
           onChangeText={(text) => onChangeText(text.replace(/[^\d.]/g, ''))}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           keyboardType="numeric"
-          style={[inputStyle, suffix ? { paddingRight: 34 } : undefined]}
+          style={[inputStyle, focused ? { borderColor: FYLL_LIME, borderWidth: 1.5 } : undefined, suffix ? { paddingRight: 34 } : undefined]}
         />
         {suffix ? (
           <Text
@@ -527,7 +618,7 @@ function Field({
               fontWeight: '600',
               position: 'absolute',
               right: 14,
-              top: 14,
+              top: 13,
             }}
           >
             {suffix}
@@ -535,18 +626,18 @@ function Field({
         ) : null}
       </View>
       {help ? (
-        <Text style={{ color: colors.text.muted }} className="text-xs mt-1.5">{help}</Text>
+        <Text style={{ color: colors.text.muted, fontSize: 10, lineHeight: 15, marginTop: 6 }}>{help}</Text>
       ) : null}
     </View>
   );
 }
 
 function Metric({ label, value, tone }: { label: string; value: string; tone: string }) {
-  const colors = useThemeColors();
+  const palette = usePaymentsPalette();
   return (
-    <View className="rounded-2xl p-3" style={{ width: '48%', backgroundColor: colors.bg.secondary }}>
-      <Text style={{ color: colors.text.tertiary }} className="text-xs font-medium">{label}</Text>
-      <Text style={{ color: tone }} className="text-lg font-semibold mt-1">{value}</Text>
+    <View style={{ width: '48%', minHeight: 74, borderRadius: 14, padding: 12, backgroundColor: palette.inset, justifyContent: 'center' }}>
+      <Text style={{ color: palette.faint, fontSize: 10, fontWeight: '500' }}>{label}</Text>
+      <Text style={{ color: tone, fontSize: 16, fontWeight: '600', marginTop: 5 }}>{value}</Text>
     </View>
   );
 }
@@ -562,10 +653,10 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: stri
 }
 
 function Pill({ label }: { label: string }) {
-  const colors = useThemeColors();
+  const palette = usePaymentsPalette();
   return (
-    <View className="rounded-full px-3 py-1.5" style={{ backgroundColor: colors.bg.card, borderWidth: 1, borderColor: colors.border.light }}>
-      <Text style={{ color: colors.text.secondary }} className="text-xs font-medium">{label}</Text>
+    <View className="rounded-full px-3 py-1.5" style={{ backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border }}>
+      <Text style={{ color: palette.muted, fontSize: 10, fontWeight: '500' }}>{label}</Text>
     </View>
   );
 }

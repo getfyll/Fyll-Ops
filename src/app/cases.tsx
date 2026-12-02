@@ -30,8 +30,10 @@ import { FyllAiButton } from '@/components/FyllAiButton';
 import { CaseAiSheet } from '@/components/cases/CaseAiSheet';
 import { parseCaseDraft, type CaseDraftData } from '@/lib/ai-case-parser';
 import { SearchClearButton } from '@/components/SearchClearButton';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 export default function CasesScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const colors = useThemeColors();
   const router = useRouter();
   const { from } = useLocalSearchParams<{ from?: string | string[] }>();
@@ -342,7 +344,7 @@ export default function CasesScreen() {
               style={{ backgroundColor: colors.accent.primary, height: 44 }}
             >
               <Plus size={16} color={isDark ? '#000000' : '#FFFFFF'} strokeWidth={2} />
-              <Text style={{ color: isDark ? '#000000' : '#FFFFFF' }} className="text-sm font-semibold ml-2">
+              <Text style={{ color: isDark ? '#000000' : '#FFFFFF', ...buttonLabelStyle }} className="text-sm ml-2">
                 New Case
               </Text>
             </Pressable>
@@ -412,7 +414,7 @@ export default function CasesScreen() {
                   className="mt-4 px-4 py-2 rounded-full active:opacity-80"
                   style={{ backgroundColor: colors.accent.primary }}
                 >
-                  <Text style={{ color: isDark ? '#000000' : '#FFFFFF' }} className="text-sm font-semibold">
+                  <Text style={{ color: isDark ? '#000000' : '#FFFFFF', ...buttonLabelStyle }} className="text-sm">
                     Create New Case
                   </Text>
                 </Pressable>
@@ -474,7 +476,7 @@ export default function CasesScreen() {
             style={{ backgroundColor: colors.accent.primary, height: 44 }}
           >
             <Plus size={16} color={isDark ? '#000000' : '#FFFFFF'} strokeWidth={2} />
-            <Text style={{ color: isDark ? '#000000' : '#FFFFFF' }} className="text-sm font-semibold ml-2">
+            <Text style={{ color: isDark ? '#000000' : '#FFFFFF', ...buttonLabelStyle }} className="text-sm ml-2">
               New Case
             </Text>
           </Pressable>
@@ -639,7 +641,7 @@ export default function CasesScreen() {
                   className="rounded-full items-center justify-center active:opacity-80"
                   style={{ height: 50, backgroundColor: colors.accent.primary }}
                 >
-                  <Text style={{ color: isDark ? '#000000' : '#FFFFFF' }} className="font-semibold">
+                  <Text style={{ color: isDark ? '#000000' : '#FFFFFF', ...buttonLabelStyle }}>
                     Apply
                   </Text>
                 </Pressable>

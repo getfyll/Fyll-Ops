@@ -17,11 +17,13 @@ import { SearchClearButton } from '@/components/SearchClearButton';
 import { EmptyState } from '@/components/EmptyState';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { FilterPill, MenuPill } from '@/components/inventory/inventory-ui';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 type CustomerFilterTab = 'all' | 'new' | 'repeat';
 const CUSTOMERS_PAGE_SIZE = 24;
 
 export default function CustomersScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
   const { editCustomerId, from: localFrom } = useLocalSearchParams<{ editCustomerId?: string; from?: string }>();
   const { from: globalFrom } = useGlobalSearchParams<{ from?: string }>();
@@ -493,7 +495,7 @@ export default function CustomersScreen() {
                   style={(state) => ({ paddingHorizontal: 16, height: 40, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: isHovered(state) ? FYLL_LIME_HOVER : FYLL_LIME, opacity: state.pressed ? 0.85 : 1 })}
                 >
                   <Plus size={15} color={FYLL_LIME_INK} strokeWidth={2.6} />
-                  <Text style={{ color: FYLL_LIME_INK, fontWeight: '600', fontSize: 14 }}>{isWebDesktop ? 'Add customer' : 'Add'}</Text>
+                  <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>{isWebDesktop ? 'Add customer' : 'Add'}</Text>
                 </Pressable>
             </View>
           </View>
@@ -1011,7 +1013,7 @@ export default function CustomersScreen() {
                     className="flex-1 rounded-full items-center"
                     style={{ backgroundColor: colors.bg.secondary, height: 50, justifyContent: 'center' }}
                   >
-                    <Text style={{ color: colors.text.tertiary }} className="font-medium">Cancel</Text>
+                    <Text style={{ color: colors.text.tertiary, ...buttonLabelStyle }}>Cancel</Text>
                   </Pressable>
                   <Pressable
                     onPress={handleSave}
@@ -1022,10 +1024,7 @@ export default function CustomersScreen() {
                     {!editingCustomer ? (
                       <Plus size={16} color={FYLL_LIME_INK} strokeWidth={2.5} />
                     ) : null}
-                    <Text
-                      style={{ color: FYLL_LIME_INK }}
-                      className={editingCustomer ? 'font-semibold' : 'font-semibold ml-1.5'}
-                    >
+                    <Text style={{ color: FYLL_LIME_INK, marginLeft: editingCustomer ? 0 : 6, ...buttonLabelStyle }}>
                       {editingCustomer ? 'Save' : 'Add Customer'}
                     </Text>
                   </Pressable>

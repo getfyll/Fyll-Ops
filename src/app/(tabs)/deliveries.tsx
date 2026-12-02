@@ -17,6 +17,7 @@ import { normalizeDeliveryStateValue } from '@/lib/format-address';
 import { SearchClearButton } from '@/components/SearchClearButton';
 import { EmptyState } from '@/components/EmptyState';
 import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 type DeliveryState = 'picked-up' | 'in-transit' | 'delivered';
 type DeliveryDateFilter = 'all' | 'week' | 'month' | 'year';
@@ -169,6 +170,7 @@ const toIsoFromInputDate = (value: string) => {
 
 export default function DeliveriesScreen() {
   const [bricolageLoaded] = useFonts({ BricolageGrotesque_700Bold });
+  const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
   const colors = useThemeColors();
   const { isDesktop, isMobile } = useBreakpoint();
@@ -452,7 +454,7 @@ export default function DeliveriesScreen() {
 
   const contentPaddingBottom = (isDesktop ? 32 : 24) + tabBarHeight;
   const horizontalPadding = isMobile ? 16 : isDesktop ? 28 : 20;
-  const contentMaxWidth = isWebDesktop ? 1400 : isDesktop ? 980 : undefined;
+  const contentMaxWidth = isWebDesktop ? 1456 : isDesktop ? 980 : undefined;
   const actionDisabled = !selectedOrderId || !selectedCarrierName.trim() || !toIsoFromInputDate(dispatchDateInput) || isSavingDelivery;
   const separatorColor = colors.border.light;
   const isDark = colors.bg.primary === '#111111';
@@ -480,7 +482,7 @@ export default function DeliveriesScreen() {
               className={isWebDesktop ? 'flex-row justify-between' : undefined}
               style={isWebDesktop ? {
                 width: '100%',
-                maxWidth: 1400,
+                maxWidth: 1456,
                 alignSelf: 'flex-start',
                 minHeight: desktopHeaderMinHeight,
                 alignItems: 'flex-start',
@@ -511,7 +513,7 @@ export default function DeliveriesScreen() {
                 }}
               >
                 <Plus size={16} color={FYLL_LIME_INK} strokeWidth={2.6} />
-                <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '600' }}>
+                <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>
                   {isMobile ? 'New' : 'New delivery'}
                 </Text>
               </Pressable>
@@ -650,10 +652,7 @@ export default function DeliveriesScreen() {
                             borderColor: separatorColor,
                           }}
                         >
-                          <Text
-                            className="text-sm font-semibold"
-                            style={{ color: isActive ? FYLL_LIME_INK : colors.text.primary }}
-                          >
+                          <Text style={{ color: isActive ? FYLL_LIME_INK : colors.text.primary, fontSize: 14, ...buttonLabelStyle }}>
                             {option.label}
                           </Text>
                         </Pressable>
@@ -681,7 +680,7 @@ export default function DeliveriesScreen() {
                 >
                   <Filter size={18} color={activeFilterCount > 0 ? FYLL_LIME_INK : colors.text.tertiary} strokeWidth={2} />
                   {activeFilterCount > 0 && (
-                    <Text style={{ color: FYLL_LIME_INK }} className="font-semibold text-sm ml-1.5">
+                    <Text style={{ color: FYLL_LIME_INK, fontSize: 14, marginLeft: 6, ...buttonLabelStyle }}>
                       {activeFilterCount}
                     </Text>
                   )}
@@ -822,7 +821,7 @@ export default function DeliveriesScreen() {
                                 backgroundColor: colors.bg.card,
                               }}
                             >
-                              <Text style={{ color: colors.text.primary, fontSize: 12, fontWeight: '600' }}>
+                              <Text style={{ color: colors.text.primary, fontSize: 12, ...buttonLabelStyle }}>
                                 Print label
                               </Text>
                             </Pressable>
@@ -886,7 +885,7 @@ export default function DeliveriesScreen() {
                                 borderColor: colors.border.medium,
                               }}
                             >
-                              <Text style={{ color: colors.text.primary, fontSize: 11, fontWeight: '600' }}>
+                              <Text style={{ color: colors.text.primary, fontSize: 11, ...buttonLabelStyle }}>
                                 Print shipping label
                               </Text>
                             </Pressable>
@@ -970,7 +969,7 @@ export default function DeliveriesScreen() {
                       className="flex-row items-center py-3 active:opacity-70"
                     >
                       <View className="flex-1">
-                        <Text style={{ color: colors.text.primary }} className="font-medium text-sm">
+                        <Text style={{ color: colors.text.primary, fontSize: 14, ...buttonLabelStyle }}>
                           {option.key === 'all' ? 'All Deliveries' : option.label}
                         </Text>
                       </View>
@@ -998,7 +997,7 @@ export default function DeliveriesScreen() {
                       className="flex-row items-center py-3 active:opacity-70"
                     >
                       <View className="flex-1">
-                        <Text style={{ color: colors.text.primary }} className="font-medium text-sm">{courier === 'all' ? 'All Couriers' : courier}</Text>
+                        <Text style={{ color: colors.text.primary, fontSize: 14, ...buttonLabelStyle }}>{courier === 'all' ? 'All Couriers' : courier}</Text>
                       </View>
                       {isActive ? (
                         <View className="w-5 h-5 rounded-full items-center justify-center" style={{ backgroundColor: FYLL_LIME }}>
@@ -1026,7 +1025,7 @@ export default function DeliveriesScreen() {
                       className="flex-row items-center py-3 active:opacity-70"
                     >
                       <View className="flex-1">
-                        <Text style={{ color: colors.text.primary }} className="font-medium text-sm">{option.label}</Text>
+                        <Text style={{ color: colors.text.primary, fontSize: 14, ...buttonLabelStyle }}>{option.label}</Text>
                       </View>
                       {isActive ? (
                         <View className="w-5 h-5 rounded-full items-center justify-center" style={{ backgroundColor: colors.accent.primary }}>
@@ -1054,7 +1053,7 @@ export default function DeliveriesScreen() {
                       className="flex-row items-center py-3 active:opacity-70"
                     >
                       <View className="flex-1">
-                        <Text style={{ color: colors.text.primary }} className="font-medium text-sm">{option.label}</Text>
+                        <Text style={{ color: colors.text.primary, fontSize: 14, ...buttonLabelStyle }}>{option.label}</Text>
                       </View>
                       {isActive ? (
                         <View className="w-5 h-5 rounded-full items-center justify-center" style={{ backgroundColor: colors.accent.primary }}>
@@ -1077,7 +1076,7 @@ export default function DeliveriesScreen() {
                   className="rounded-full items-center justify-center active:opacity-80"
                   style={{ height: 50, backgroundColor: colors.accent.primary }}
                 >
-                  <Text style={{ color: isDark ? '#000000' : '#FFFFFF' }} className="font-semibold">Apply</Text>
+                  <Text style={{ color: isDark ? '#000000' : '#FFFFFF', ...buttonLabelStyle }}>Apply</Text>
                 </Pressable>
               </View>
 
@@ -1316,7 +1315,7 @@ export default function DeliveriesScreen() {
 
                 <View className="flex-row items-center justify-end" style={{ gap: 12 }}>
                   <Pressable onPress={handleCloseCreateModal} className="active:opacity-70" style={{ height: 48, justifyContent: 'center', paddingHorizontal: 10 }}>
-                    <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '500' }}>Cancel</Text>
+                    <Text style={{ color: colors.text.primary, fontSize: 14, ...buttonLabelStyle }}>Cancel</Text>
                   </Pressable>
                   <Pressable
                     onPress={handleCreateDelivery}
@@ -1334,8 +1333,8 @@ export default function DeliveriesScreen() {
                       style={{
                         color: actionDisabled ? colors.text.muted : FYLL_LIME_INK,
                         fontSize: 14,
-                        fontWeight: '600',
                         marginLeft: 10,
+                        ...buttonLabelStyle,
                       }}
                     >
                       {isSavingDelivery ? 'Creating...' : 'Create'}

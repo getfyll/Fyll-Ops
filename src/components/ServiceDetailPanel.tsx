@@ -10,6 +10,7 @@ import { useBreakpoint } from '@/lib/useBreakpoint';
 import { MoneyText, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { DetailSection, DetailImagePreview, DetailActionButton } from './SplitViewLayout';
 import { ResolvedAttachmentImage } from './ResolvedAttachmentImage';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 interface ServiceDetailPanelProps {
   serviceId: string;
@@ -33,6 +34,7 @@ const isServiceProduct = (product: Product) => {
 };
 
 export function ServiceDetailPanel({ serviceId, from, onEdit }: ServiceDetailPanelProps) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const colors = useThemeColors();
   const palette = usePaymentsPalette();
   const router = useRouter();
@@ -298,7 +300,7 @@ export function ServiceDetailPanel({ serviceId, from, onEdit }: ServiceDetailPan
                 accessibilityState={{ checked: Boolean(service.isDiscontinued), disabled: isStatusSaving }}
                 style={{ minHeight: 50, paddingHorizontal: 14, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: palette.dangerBg, borderWidth: 1, borderColor: palette.dangerBorder, opacity: isStatusSaving ? 0.55 : 1 }}
               >
-                <Text style={{ color: palette.danger, fontSize: 13.5, fontWeight: '600' }}>{isStatusSaving ? 'Saving…' : 'Deactivate service'}</Text>
+                <Text style={{ color: palette.danger, fontSize: 13.5, ...buttonLabelStyle }}>{isStatusSaving ? 'Saving…' : 'Deactivate service'}</Text>
                 <View style={{ width: 44, height: 26, borderRadius: 999, backgroundColor: service.isDiscontinued ? palette.danger : palette.dangerBorder, padding: 3 }}>
                   <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF', transform: [{ translateX: service.isDiscontinued ? 18 : 0 }] }} />
                 </View>
@@ -306,7 +308,7 @@ export function ServiceDetailPanel({ serviceId, from, onEdit }: ServiceDetailPan
             ) : null}
             {!onEdit ? (
               <Pressable onPress={handleEdit} style={{ height: 42, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.inverseBg }}>
-                <Text style={{ color: palette.inverseText, fontSize: 13.5, fontWeight: '600' }}>Edit service</Text>
+                <Text style={{ color: palette.inverseText, fontSize: 13.5, ...buttonLabelStyle }}>Edit service</Text>
               </Pressable>
             ) : null}
           </View>
@@ -546,7 +548,7 @@ export function ServiceDetailPanel({ serviceId, from, onEdit }: ServiceDetailPan
               opacity: isStatusSaving ? 0.6 : 1,
             }}
           >
-            <Text style={{ color: palette.danger, fontSize: 14, fontWeight: '600' }}>{isStatusSaving ? 'Saving…' : 'Deactivate service'}</Text>
+            <Text style={{ color: palette.danger, fontSize: 14, ...buttonLabelStyle }}>{isStatusSaving ? 'Saving…' : 'Deactivate service'}</Text>
             <View style={{ width: 44, height: 26, borderRadius: 999, backgroundColor: service.isDiscontinued ? palette.danger : palette.dangerBorder, padding: 3 }}>
               <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF', transform: [{ translateX: service.isDiscontinued ? 18 : 0 }] }} />
             </View>
@@ -557,6 +559,7 @@ export function ServiceDetailPanel({ serviceId, from, onEdit }: ServiceDetailPan
           label="Edit Service"
           icon={<Edit2 size={18} color={isDark ? '#000000' : '#FFFFFF'} strokeWidth={2} />}
           onPress={handleEdit}
+          labelFontFamily={buttonLabelStyle.fontFamily}
         />
         </View> : null}
       </View>

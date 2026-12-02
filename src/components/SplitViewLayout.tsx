@@ -409,6 +409,7 @@ interface DetailActionButtonProps {
   icon?: ReactNode;
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'danger';
+  labelFontFamily?: string;
 }
 
 export function DetailActionButton({
@@ -416,6 +417,7 @@ export function DetailActionButton({
   icon,
   onPress,
   variant = 'primary',
+  labelFontFamily,
 }: DetailActionButtonProps) {
   const colors = useThemeColors();
   const isDark = colors.bg.primary === '#111111';
@@ -451,7 +453,7 @@ export function DetailActionButton({
       }}
     >
       {icon}
-      <Text style={{ color: textColor, fontSize: 15, fontWeight: '600' }}>
+      <Text style={{ color: textColor, fontSize: 15, fontFamily: labelFontFamily, fontWeight: labelFontFamily ? '400' : '600' }}>
         {label}
       </Text>
     </Pressable>

@@ -19,6 +19,7 @@ import { SearchClearButton } from '@/components/SearchClearButton';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { FilterPill, MenuPill } from '@/components/inventory/inventory-ui';
 import { EmptyState } from '@/components/EmptyState';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 type WarehouseFormState = {
   name: string;
@@ -65,6 +66,7 @@ const getWarehouseStockState = (item: WarehouseItem) => {
 };
 
 export default function WarehouseScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
   const colors = useThemeColors();
   const { isDesktop, isMobile } = useBreakpoint();
@@ -430,7 +432,7 @@ export default function WarehouseScreen() {
               })}
             >
               <ClipboardCheck size={15} color={palette.text} strokeWidth={2} />
-              {isWebDesktop ? <Text style={{ color: palette.text, fontWeight: '600', fontSize: 14 }}>Stock audit</Text> : null}
+              {isWebDesktop ? <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Stock audit</Text> : null}
             </Pressable>
             <Pressable
               onPress={openCreateModal}
@@ -447,7 +449,7 @@ export default function WarehouseScreen() {
               })}
             >
               <Plus size={15} color={FYLL_LIME_INK} strokeWidth={2.6} />
-              <Text style={{ color: FYLL_LIME_INK, fontWeight: '600', fontSize: 14 }}>{isWebDesktop ? 'Add item' : 'Add'}</Text>
+              <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>{isWebDesktop ? 'Add item' : 'Add'}</Text>
             </Pressable>
           </View>
         </View>
@@ -581,7 +583,7 @@ export default function WarehouseScreen() {
                 style={(state) => ({ height: 48, paddingHorizontal: 14, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: activeFilterCount > 0 ? palette.inverseBg : palette.outline, opacity: state.pressed ? 0.7 : 1 })}
               >
                 <ArrowDownAZ size={14} color={palette.textSoft} strokeWidth={2.2} />
-                <Text style={{ color: palette.textSoft, fontSize: 13, fontWeight: '600' }}>Sort</Text>
+                <Text style={{ color: palette.textSoft, fontSize: 13, ...buttonLabelStyle }}>Sort</Text>
               </Pressable>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginRight: -16 }} contentContainerStyle={{ gap: 8, paddingRight: 16, alignItems: 'center' }}>
@@ -747,7 +749,7 @@ export default function WarehouseScreen() {
                               }}
                               style={{ height: 36, borderRadius: 8, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, marginBottom: 6 }}
                             >
-                              <Text style={{ color: palette.text, fontWeight: '500', fontSize: 12 }}>Record count</Text>
+                              <Text style={{ color: palette.text, fontSize: 12, ...buttonLabelStyle }}>Record count</Text>
                             </Pressable>
 
                             <Pressable
@@ -757,7 +759,7 @@ export default function WarehouseScreen() {
                               }}
                               style={{ height: 36, borderRadius: 8, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, marginBottom: 6 }}
                             >
-                              <Text style={{ color: palette.text, fontWeight: '500', fontSize: 12 }}>Edit item</Text>
+                              <Text style={{ color: palette.text, fontSize: 12, ...buttonLabelStyle }}>Edit item</Text>
                             </Pressable>
 
                             <Pressable
@@ -767,7 +769,7 @@ export default function WarehouseScreen() {
                               }}
                               style={{ height: 36, borderRadius: 8, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10 }}
                             >
-                              <Text style={{ color: palette.danger, fontWeight: '500', fontSize: 12 }}>Delete item</Text>
+                              <Text style={{ color: palette.danger, fontSize: 12, ...buttonLabelStyle }}>Delete item</Text>
                             </Pressable>
                           </View>
                         ) : null}
@@ -868,7 +870,7 @@ export default function WarehouseScreen() {
                             }}
                             style={{ height: 34, borderRadius: 8, justifyContent: 'center', paddingHorizontal: 10, marginBottom: 6 }}
                           >
-                            <Text style={{ color: palette.text, fontWeight: '500', fontSize: 12 }}>Record count</Text>
+                            <Text style={{ color: palette.text, fontSize: 12, ...buttonLabelStyle }}>Record count</Text>
                           </Pressable>
 
                           <Pressable
@@ -878,7 +880,7 @@ export default function WarehouseScreen() {
                             }}
                             style={{ height: 34, borderRadius: 8, justifyContent: 'center', paddingHorizontal: 10, marginBottom: 6 }}
                           >
-                            <Text style={{ color: palette.text, fontWeight: '500', fontSize: 12 }}>Edit item</Text>
+                            <Text style={{ color: palette.text, fontSize: 12, ...buttonLabelStyle }}>Edit item</Text>
                           </Pressable>
 
                           <Pressable
@@ -888,7 +890,7 @@ export default function WarehouseScreen() {
                             }}
                             style={{ height: 34, borderRadius: 8, justifyContent: 'center', paddingHorizontal: 10 }}
                           >
-                            <Text style={{ color: palette.danger, fontWeight: '500', fontSize: 12 }}>Delete item</Text>
+                            <Text style={{ color: palette.danger, fontSize: 12, ...buttonLabelStyle }}>Delete item</Text>
                           </Pressable>
                         </View>
                       ) : null}
@@ -1064,7 +1066,7 @@ export default function WarehouseScreen() {
                   className="mt-3 mb-4 rounded-xl items-center justify-center"
                   style={{ height: 42, backgroundColor: palette.softFill, borderWidth: 1, borderColor: palette.outline }}
                 >
-                  <Text style={{ color: palette.text }} className="text-sm font-semibold">Clear filters</Text>
+                  <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Clear filters</Text>
                 </Pressable>
               </View>
             </ScrollView>
@@ -1127,7 +1129,7 @@ export default function WarehouseScreen() {
                       }}
                     >
                       <Camera size={14} color={colors.text.primary} strokeWidth={2} />
-                      <Text style={{ color: colors.text.primary, marginLeft: 8, fontSize: 12, fontWeight: '500' }}>
+                      <Text style={{ color: colors.text.primary, marginLeft: 8, fontSize: 12, ...buttonLabelStyle }}>
                         Change
                       </Text>
                     </Pressable>
@@ -1144,7 +1146,7 @@ export default function WarehouseScreen() {
                       }}
                     >
                       <Trash2 size={14} color="#EF4444" strokeWidth={2} />
-                      <Text style={{ color: '#EF4444', marginLeft: 8, fontSize: 12, fontWeight: '500' }}>
+                      <Text style={{ color: '#EF4444', marginLeft: 8, fontSize: 12, ...buttonLabelStyle }}>
                         Remove
                       </Text>
                     </Pressable>
@@ -1170,7 +1172,7 @@ export default function WarehouseScreen() {
                   <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg.card }}>
                     <ImageIcon size={20} color={colors.text.muted} strokeWidth={1.8} />
                   </View>
-                  <Text style={{ color: colors.text.primary, fontSize: 13, fontWeight: '500', marginTop: 8 }}>
+                  <Text style={{ color: colors.text.primary, fontSize: 13, marginTop: 8, ...buttonLabelStyle }}>
                     {imagePicker.isLoading ? 'Opening...' : 'Upload Item Image'}
                   </Text>
                   <Text style={{ color: colors.text.muted, fontSize: 12, marginTop: 2 }}>
@@ -1390,7 +1392,7 @@ export default function WarehouseScreen() {
               }}
             >
               <Check size={16} color={isDark ? '#000000' : '#FFFFFF'} strokeWidth={2.4} />
-              <Text style={{ color: isDark ? '#000000' : '#FFFFFF', marginLeft: 8, fontWeight: '700' }}>
+              <Text style={{ color: isDark ? '#000000' : '#FFFFFF', marginLeft: 8, ...buttonLabelStyle }}>
                 {editingItemId ? 'Save Changes' : 'Create Item'}
               </Text>
             </Pressable>
@@ -1445,7 +1447,7 @@ export default function WarehouseScreen() {
                   borderColor: colors.border.light,
                 }}
               >
-                <Text style={{ color: colors.text.primary, fontWeight: '700' }}>Cancel</Text>
+                <Text style={{ color: colors.text.primary, ...buttonLabelStyle }}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={submitCount}
@@ -1458,7 +1460,7 @@ export default function WarehouseScreen() {
                   backgroundColor: colors.accent.primary,
                 }}
               >
-                <Text style={{ color: isDark ? '#000000' : '#FFFFFF', fontWeight: '700' }}>Save Count</Text>
+                <Text style={{ color: isDark ? '#000000' : '#FFFFFF', ...buttonLabelStyle }}>Save Count</Text>
               </Pressable>
             </View>
           </View>
@@ -1486,7 +1488,7 @@ export default function WarehouseScreen() {
                   borderColor: colors.border.light,
                 }}
               >
-                <Text style={{ color: colors.text.primary, fontWeight: '700' }}>Cancel</Text>
+                <Text style={{ color: colors.text.primary, ...buttonLabelStyle }}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={confirmDelete}
@@ -1499,7 +1501,7 @@ export default function WarehouseScreen() {
                   backgroundColor: '#EF4444',
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Delete</Text>
+                <Text style={{ color: '#FFFFFF', ...buttonLabelStyle }}>Delete</Text>
               </Pressable>
             </View>
           </View>

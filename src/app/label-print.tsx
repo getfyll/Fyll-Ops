@@ -14,6 +14,7 @@ import { generateQrMatrix, generateQrSvg } from '@/lib/qrcode';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { getNameInitials } from '@/lib/day-group';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 function escapeHtml(value: string): string {
   return value
@@ -57,6 +58,7 @@ function OptionSwitch({ label, value, onChange, last, palette, compact = false }
 }
 
 export default function LabelPrintScreen() {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const palette = usePaymentsPalette();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -110,7 +112,7 @@ export default function LabelPrintScreen() {
       <SafeAreaView className="flex-1 items-center justify-center" style={{ backgroundColor: palette.page }}>
         <Text style={{ color: palette.muted, fontSize: 17 }}>Product not found</Text>
         <Pressable onPress={() => router.back()} className="mt-4 active:opacity-50">
-          <Text style={{ color: palette.text, fontWeight: '600' }}>Go Back</Text>
+          <Text style={{ color: palette.text, ...buttonLabelStyle }}>Go Back</Text>
         </Pressable>
       </SafeAreaView>
     );
@@ -330,7 +332,7 @@ export default function LabelPrintScreen() {
       style={(state) => ({ height: isWebDesktop ? 42 : 52, paddingHorizontal: 18, flex: isWebDesktop ? undefined : 1, borderRadius: 999, borderWidth: 1, borderColor: palette.outline, backgroundColor: isHovered(state) || state.pressed ? palette.softFill : 'transparent', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: variantsWithCopies.length === 0 ? 0.45 : 1 })}
     >
       {isQueueing ? <ActivityIndicator color={palette.text} size="small" /> : <ListPlus size={16} color={palette.text} strokeWidth={2} />}
-      <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>Add to print queue</Text>
+      <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Add to print queue</Text>
     </Pressable>
   );
   const printButton = (
@@ -341,7 +343,7 @@ export default function LabelPrintScreen() {
       style={(state) => ({ height: isWebDesktop ? 42 : 52, paddingHorizontal: 22, flex: isWebDesktop ? undefined : 1, borderRadius: 999, backgroundColor: isHovered(state) || state.pressed ? FYLL_LIME_HOVER : FYLL_LIME, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: canPrint ? 1 : 0.45 })}
     >
       {isPrinting ? <ActivityIndicator color={FYLL_LIME_INK} size="small" /> : <Printer size={16} color={FYLL_LIME_INK} strokeWidth={2.2} />}
-      <Text style={{ color: FYLL_LIME_INK, fontSize: 14, fontWeight: '700' }}>{`Print ${totalLabels} label${totalLabels === 1 ? '' : 's'}`}</Text>
+      <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>{`Print ${totalLabels} label${totalLabels === 1 ? '' : 's'}`}</Text>
     </Pressable>
   );
 
@@ -350,7 +352,7 @@ export default function LabelPrintScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         {capLabel('Variants')}
         <Pressable onPress={() => setCopies({})} accessibilityRole="button">
-          <Text style={{ color: palette.limeOnSurface, fontSize: 13, fontWeight: '600' }}>Reset to 1 each</Text>
+          <Text style={{ color: palette.limeOnSurface, fontSize: 13, ...buttonLabelStyle }}>Reset to 1 each</Text>
         </Pressable>
       </View>
       <View style={{ ...cardStyle, paddingHorizontal: 16 }}>
@@ -381,7 +383,7 @@ export default function LabelPrintScreen() {
         accessibilityRole="button"
         style={(state) => ({ height: 46, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.outline, alignItems: 'center', justifyContent: 'center', backgroundColor: state.pressed || isHovered(state) ? palette.softFill : 'transparent' })}
       >
-        <Text style={{ color: palette.textSoft, fontSize: 13.5, fontWeight: '600' }}>Match quantities to stock ({stockTotal})</Text>
+        <Text style={{ color: palette.textSoft, fontSize: 13.5, ...buttonLabelStyle }}>Match quantities to stock ({stockTotal})</Text>
       </Pressable>
     </View>
   );
@@ -464,7 +466,7 @@ export default function LabelPrintScreen() {
               }}
               style={{ flex: 1, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? FYLL_LIME : 'transparent' }}
             >
-              <Text style={{ color: active ? FYLL_LIME_INK : palette.muted, fontSize: 13.5, fontWeight: '600' }}>{preset.label}</Text>
+              <Text style={{ color: active ? FYLL_LIME_INK : palette.muted, fontSize: 13.5, ...buttonLabelStyle }}>{preset.label}</Text>
             </Pressable>
           );
         })}

@@ -36,6 +36,7 @@ import { SearchClearButton } from '@/components/SearchClearButton';
 import { ResolvedAttachmentImage } from '@/components/ResolvedAttachmentImage';
 import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
 import { formatThreadPreview } from '@/lib/thread-preview';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 import {
   type CollaborationAttachment,
   collaborationData,
@@ -524,6 +525,7 @@ export function CollaborationThreadPanel({
   forceShowSearch,
   onSearchDismiss,
 }: CollaborationThreadPanelProps) {
+  const buttonLabelStyle = useBricolageButtonLabel();
   const colors = useThemeColors();
   const isDark = useResolvedThemeMode() === 'dark';
   const insets = useSafeAreaInsets();
@@ -3082,7 +3084,7 @@ export function CollaborationThreadPanel({
               onPress={handleSearchClose}
               style={{ marginLeft: 8, paddingVertical: 4, paddingHorizontal: 6 }}
             >
-              <Text style={{ color: colors.accent.primary, fontSize: 13, fontWeight: '600' }}>Cancel</Text>
+              <Text style={{ color: colors.accent.primary, fontSize: 13, ...buttonLabelStyle }}>Cancel</Text>
             </Pressable>
           </View>
         )}
@@ -3260,7 +3262,7 @@ export function CollaborationThreadPanel({
               Replying to {replyTarget.authorName}
             </Text>
             <Pressable onPress={() => setReplyTarget(null)}>
-              <Text style={{ color: colors.text.muted, fontSize: 12, fontWeight: '700' }}>Cancel</Text>
+              <Text style={{ color: colors.text.muted, fontSize: 12, ...buttonLabelStyle }}>Cancel</Text>
             </Pressable>
           </View>
         )}
@@ -3643,7 +3645,7 @@ export function CollaborationThreadPanel({
           ));
           const divider = <View style={{ height: 0.5, backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)', marginHorizontal: 0 }} />;
           const itemStyle = { flexDirection: 'row' as const, alignItems: 'center' as const, paddingHorizontal: 16, paddingVertical: 11, gap: 11 };
-          const textStyle = { color: colors.text.primary, fontSize: 14, fontWeight: '500' as const };
+          const textStyle = { color: colors.text.primary, fontSize: 14, ...buttonLabelStyle };
           return (
             <Pressable
               onPress={() => setMessageActionTarget(null)}
@@ -4107,14 +4109,14 @@ export function CollaborationThreadPanel({
                     style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, paddingVertical: 13, gap: 12, borderBottomWidth: 0.5, borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)' }}
                   >
                     <Pencil size={17} color={colors.text.primary} strokeWidth={2} />
-                    <Text style={{ color: colors.text.primary, fontSize: 15, fontWeight: '500' }}>Edit Thread</Text>
+                    <Text style={{ color: colors.text.primary, fontSize: 15, ...buttonLabelStyle }}>Edit Thread</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => setShowInfoMenu(false)}
                     style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, paddingVertical: 13, gap: 12 }}
                   >
                     <Trash2 size={17} color="#EF4444" strokeWidth={2} />
-                    <Text style={{ color: '#EF4444', fontSize: 15, fontWeight: '500' }}>Delete Thread</Text>
+                    <Text style={{ color: '#EF4444', fontSize: 15, ...buttonLabelStyle }}>Delete Thread</Text>
                   </Pressable>
                 </View>
               )}
@@ -4226,14 +4228,14 @@ export function CollaborationThreadPanel({
                   style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 10, borderBottomWidth: 0.5, borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)' }}
                 >
                   <Pencil size={16} color={colors.text.primary} strokeWidth={2} />
-                  <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '500' }}>Edit Thread</Text>
+                  <Text style={{ color: colors.text.primary, fontSize: 14, ...buttonLabelStyle }}>Edit Thread</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => setShowInfoMenu(false)}
                   style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 10 }}
                 >
                   <Trash2 size={16} color="#EF4444" strokeWidth={2} />
-                  <Text style={{ color: '#EF4444', fontSize: 14, fontWeight: '500' }}>Delete Thread</Text>
+                  <Text style={{ color: '#EF4444', fontSize: 14, ...buttonLabelStyle }}>Delete Thread</Text>
                 </Pressable>
               </View>
             )}
