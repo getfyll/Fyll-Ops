@@ -15,7 +15,11 @@ export default {
     },
     ios: {
       supportsTablet: true,
-      bundleIdentifier: "com.fyll.app"
+      bundleIdentifier: "com.fyll.app",
+      buildNumber: "1",
+      infoPlist: {
+        ITSAppUsesNonExemptEncryption: false
+      }
     },
     android: {
       edgeToEdgeEnabled: true,
@@ -37,6 +41,23 @@ export default {
       "expo-build-properties",
       "expo-font",
       "expo-mail-composer",
+      [
+        "expo-camera",
+        {
+          cameraPermission: "Fyll uses your camera to scan products and take photos of items, receipts and deliveries.",
+          microphonePermission: false,
+          recordAudioAndroid: false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          photosPermission: "Fyll uses your photo library so you can add product images, receipts and attachments.",
+          cameraPermission: "Fyll uses your camera to take photos of products, receipts and deliveries.",
+          microphonePermission: false
+        }
+      ],
+      "expo-notifications",
       "expo-secure-store",
       "expo-sqlite",
       "expo-video",

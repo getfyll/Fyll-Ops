@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,11 +15,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, ChevronDown, Lock, LogOut, Mail, Pencil, ShieldCheck, User as UserIcon, X } from 'lucide-react-native';
+import { Check, ChevronDown, Lock, LogOut, Trash2, Mail, Pencil, ShieldCheck, User as UserIcon, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
 import * as Haptics from 'expo-haptics';
 import useAuthStore from '@/lib/state/auth-store';
+import { supabase } from '@/lib/supabase';
 import { getSettingsWebPanelStyles, isFromSettingsRoute } from '@/lib/settings-web-panel';
 import { useSettingsBack } from '@/lib/useSettingsBack';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
@@ -200,6 +202,9 @@ export default function AccountSettingsScreen({ embeddedInSettings = false }: Ac
   const [error, setError] = useState<string>('');
   const [notice, setNotice] = useState<string>('');
   const [showSignOut, setShowSignOut] = useState<boolean>(false);
+  const [showDelete, setShowDelete] = useState<boolean>(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState<string>('');
+  const [deleteError, setDeleteError] = useState<string>('');
 
   const profileDirty = useMemo(
     () => name.trim() !== (currentUser?.name ?? '') || email.trim() !== (currentUser?.email ?? ''),
@@ -283,6 +288,22 @@ export default function AccountSettingsScreen({ embeddedInSettings = false }: Ac
     } finally {
       setIsLoading(false);
       setShowSignOut(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    setIsLoading(true);
+    setDeleteError('');
+    try {
+      const { error: fnError } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+      if (fnError) throw fnError;
+      await logout();
+      setShowDelete(false);
+      router.replace('/login');
+    } catch {
+      setDeleteError('We couldn’t delete your account. Please try again or contact support.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -382,6 +403,14 @@ export default function AccountSettingsScreen({ embeddedInSettings = false }: Ac
                     <Text style={{ color: palette.faint, fontSize: 10, lineHeight: 15, letterSpacing: 0, marginTop: 2 }}>End this session on this device</Text>
                   </View>
                 </Pressable>
+                <View style={{ height: 1, marginLeft: 72, backgroundColor: palette.edge }} />
+                <Pressable onPress={() => { setDeleteConfirmText(''); setDeleteError(''); setShowDelete(true); }} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 78, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14, opacity: pressed ? 0.68 : 1, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}) })}>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.dangerWash }}><Trash2 size={18} color={palette.danger} strokeWidth={2} /></View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ color: palette.danger, fontWeight: '600', fontSize: 14, lineHeight: 18, letterSpacing: 0 }}>Delete account</Text>
+                    <Text style={{ color: palette.faint, fontSize: 10, lineHeight: 15, letterSpacing: 0, marginTop: 2 }}>Permanently remove your Fyll login</Text>
+                  </View>
+                </Pressable>
               </View>
 
               <PrimaryEmailCard fieldBorderColor={palette.edgeStrong} appearance={isDark ? 'account-dark' : 'account-light'} />
@@ -411,6 +440,35 @@ export default function AccountSettingsScreen({ embeddedInSettings = false }: Ac
                 </View>
               </Pressable>
             </Pressable>
+          </Modal>
+
+          <Modal visible={showDelete} transparent animationType="fade" onRequestClose={() => setShowDelete(false)}>
+            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+              <Pressable onPress={() => { Keyboard.dismiss(); setShowDelete(false); }} style={{ flex: 1, padding: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.overlay }}>
+                <Pressable onPress={(event) => { event.stopPropagation(); Keyboard.dismiss(); }} style={{ width: '100%', maxWidth: 390, borderRadius: 26, padding: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.edge, gap: 16 }}>
+                  <View style={{ gap: 6 }}>
+                    <Text style={{ color: palette.ink, fontFamily: 'PublicSans_800ExtraBold', fontSize: 24, letterSpacing: -0.5 }}>Delete your account?</Text>
+                    <Text style={{ color: palette.muted, fontSize: 14, lineHeight: 20 }}>This permanently deletes your Fyll login and profile. You’ll lose access to {businessLabel}. Business records like orders and products stay with your team. This can’t be undone.</Text>
+                  </View>
+                  <TextInput
+                    value={deleteConfirmText}
+                    onChangeText={setDeleteConfirmText}
+                    placeholder="Type DELETE to confirm"
+                    placeholderTextColor={palette.faint}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    style={{ height: 48, borderRadius: 14, borderWidth: 1, borderColor: palette.edgeStrong, paddingHorizontal: 14, color: palette.ink, fontSize: 15 }}
+                  />
+                  {deleteError ? <Text style={{ color: palette.danger, fontSize: 13, lineHeight: 18 }}>{deleteError}</Text> : null}
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <Pressable onPress={() => setShowDelete(false)} style={({ pressed }) => ({ flex: 1, height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.edgeStrong, opacity: pressed ? 0.7 : 1 })}><Text style={{ color: palette.ink, fontFamily: 'PublicSans_700Bold', fontWeight: '400', fontSize: 14 }}>Cancel</Text></Pressable>
+                    <Pressable onPress={handleDeleteAccount} disabled={isLoading || deleteConfirmText.trim().toUpperCase() !== 'DELETE'} style={({ pressed }) => ({ flex: 1, height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.danger, opacity: isLoading || deleteConfirmText.trim().toUpperCase() !== 'DELETE' ? 0.45 : pressed ? 0.75 : 1 })}>
+                      {isLoading ? <ActivityIndicator color={palette.surface} /> : <Text style={{ color: palette.surface, fontFamily: 'PublicSans_700Bold', fontWeight: '400', fontSize: 14 }}>Delete</Text>}
+                    </Pressable>
+                  </View>
+                </Pressable>
+              </Pressable>
+            </KeyboardAvoidingView>
           </Modal>
         </SafeAreaView>
       </View>

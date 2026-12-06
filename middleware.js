@@ -2,7 +2,7 @@
 // free tools at "/tools/". Every other path on those hosts (tracking, payments, checkout links, dashboard
 // redirects) and every other host (dashboard.fyll.app, track.fyll.app, ...) is untouched and served by the app.
 // The pages live in public/landing/ (free tools in public/landing/tools/), copied to dist/landing/ by expo export.
-export const config = { matcher: ['/', '/tools', '/tools/:path*', '/robots.txt', '/sitemap.xml'] };
+export const config = { matcher: ['/', '/privacy', '/support', '/tools', '/tools/:path*', '/robots.txt', '/sitemap.xml'] };
 
 const LANDING_HOSTS = new Set(['fyll.app', 'www.fyll.app']);
 
@@ -25,6 +25,7 @@ export default function middleware(request) {
   }
 
   if (path === '/') return rewrite(request, '/landing/index.html');
+  if (path === '/privacy' || path === '/support') return rewrite(request, `/landing${path}.html`);
   if (path === '/robots.txt') return rewrite(request, '/landing/robots.txt');
   if (path === '/sitemap.xml') return rewrite(request, '/landing/sitemap.xml');
 
