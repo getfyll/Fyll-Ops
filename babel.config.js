@@ -17,7 +17,8 @@ module.exports = function (api) {
       },
     ],
     "@babel/plugin-proposal-export-namespace-from",
-    !isWeb && "react-native-reanimated/plugin",
+    // Reanimated 4 needs the worklets plugin on every platform, web included (must stay last).
+    "react-native-worklets/plugin",
   ].filter(Boolean);
 
   return {

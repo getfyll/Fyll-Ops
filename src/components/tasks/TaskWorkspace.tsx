@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { ArrowLeft, ArrowUpDown, Calendar, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Clock3, Flag, Funnel, Layers, MessageSquare, MoreHorizontal, MoreVertical, Pencil, Plus, Repeat, Search, Send, Share2, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { collaborationData, type CollaborationComment, type CollaborationThreadSummary } from '@/lib/supabase/collaboration';
 import { useResolvedThemeMode, useThemeColors } from '@/lib/theme';
 import { useBreakpoint } from '@/lib/useBreakpoint';
@@ -733,7 +733,7 @@ function TaskToastConfettiPiece({
   progress,
   piece,
 }: {
-  progress: Animated.SharedValue<number>;
+  progress: SharedValue<number>;
   piece: TaskToastConfettiPieceDefinition;
 }) {
   const animatedStyle = useAnimatedStyle(() => ({

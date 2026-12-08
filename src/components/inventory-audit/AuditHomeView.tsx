@@ -67,8 +67,8 @@ export function AuditHomeView({
   onDiscardAudit,
   onOpenHistory,
 }: AuditHomeViewProps) {
-  const { width } = useWindowDimensions();
-  const isLargeLayout = Platform.OS === 'web' || width >= 768;
+  const { width, height } = useWindowDimensions();
+  const isLargeLayout = width >= 768 && width > height; // upright tablets get the phone layout
   const isDesktopWeb = Platform.OS === 'web' && width >= 1024;
   const contentMaxWidth = isDesktopWeb ? 1400 : isLargeLayout ? 920 : undefined;
   const contentAlign = isDesktopWeb ? 'flex-start' : 'center';

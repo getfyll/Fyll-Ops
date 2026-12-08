@@ -7,7 +7,7 @@ import { isDeliveryConfirmationHostname, isPaymentHostname, isReturnsHostname } 
 
 export default function BusinessPublicRoute() {
   const hostname = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? window.location.hostname
+    ? (window.location?.hostname ?? '')
     : '';
 
   // payment.fyll.app/<business> is the business's Fyll Pay page (what its Payment QR opens).

@@ -61,8 +61,8 @@ declare global {
 
 const isPartnerPortalContext = () => {
   if (typeof window === 'undefined') return false;
-  const pathname = window.location.pathname;
-  return isPartnerPortalHostname(window.location.hostname)
+  const pathname = window.location?.pathname ?? '';
+  return isPartnerPortalHostname((window.location?.hostname ?? ''))
     || pathname.startsWith('/partner')
     || pathname.startsWith('/partner-login')
     || pathname.startsWith('/partner-invite');
@@ -78,7 +78,7 @@ const getAppId = () => {
   }
 
   if (typeof window !== 'undefined') {
-    const hostname = window.location.hostname.toLowerCase();
+    const hostname = (window.location?.hostname ?? '').toLowerCase();
     if (hostname === 'dashboard.fyll.app') {
       return Constants.expoConfig?.extra?.dashboardOnesignalAppId
         ?? process.env.EXPO_PUBLIC_ONESIGNAL_DASHBOARD_APP_ID
@@ -111,7 +111,7 @@ const getSafariWebId = () => {
   }
 
   if (typeof window !== 'undefined') {
-    const hostname = window.location.hostname.toLowerCase();
+    const hostname = (window.location?.hostname ?? '').toLowerCase();
     if (hostname === 'dashboard.fyll.app') {
       return Constants.expoConfig?.extra?.dashboardOnesignalSafariWebId
         ?? process.env.EXPO_PUBLIC_ONESIGNAL_DASHBOARD_SAFARI_WEB_ID
@@ -138,7 +138,7 @@ const getSafariWebId = () => {
 
 const getServiceWorkerUrl = () => {
   if (typeof window === 'undefined') return '/service-worker.js';
-  return new URL('/service-worker.js', window.location.origin).toString();
+  return new URL('/service-worker.js', window.location?.origin).toString();
 };
 
 const ONESIGNAL_SERVICE_WORKER_PATH = 'onesignal/OneSignalSDKWorker.js';
@@ -156,7 +156,7 @@ const ONESIGNAL_AUTHORIZED_HOSTNAMES = new Set(['dashboard.fyll.app', 'fyll.app'
 
 const isOneSignalAuthorizedOrigin = () => {
   if (typeof window === 'undefined') return false;
-  return ONESIGNAL_AUTHORIZED_HOSTNAMES.has(window.location.hostname.toLowerCase());
+  return ONESIGNAL_AUTHORIZED_HOSTNAMES.has((window.location?.hostname ?? '').toLowerCase());
 };
 
 const logCurrentSubscriptionState = (oneSignal: any, reason: string) => {
@@ -397,7 +397,7 @@ export function useOneSignal() {
     if (typeof window === 'undefined') return;
 
     if (!isOneSignalAuthorizedOrigin()) {
-      console.log(`[OneSignal] Skipping init on unauthorized origin: ${window.location.origin}`);
+      console.log(`[OneSignal] Skipping init on unauthorized origin: ${window.location?.origin}`);
       return;
     }
 

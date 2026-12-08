@@ -103,9 +103,9 @@ export function AuditCountView({
   const [blindCountEnabled, setBlindCountEnabled] = React.useState(true);
   const [collapsedSections, setCollapsedSections] = React.useState<Set<string>>(new Set());
   const autoCollapsedSections = React.useRef<Set<string>>(new Set());
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const isWeb = Platform.OS === 'web';
-  const isLargeLayout = Platform.OS === 'web' || width >= 768;
+  const isLargeLayout = width >= 768 && width > height; // upright tablets get the phone layout
   const isDesktopWeb = Platform.OS === 'web' && width >= 1024;
   const contentMaxWidth = isLargeLayout ? 980 : undefined;
   const horizontalPadding = isLargeLayout ? 16 : 20;

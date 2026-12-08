@@ -2,6 +2,7 @@ export default {
   expo: {
     name: "Fyll",
     slug: "fyll",
+    owner: "fyllapps-team",
     scheme: "fyll",
     version: "2.0.0",
     orientation: "portrait",
@@ -9,28 +10,35 @@ export default {
     newArchEnabled: true,
     icon: "./assets/icon.png",
     splash: {
-      image: "./assets/image-1767894092.png",
+      image: "./assets/splash.png",
       resizeMode: "contain",
       backgroundColor: "#000000"
     },
     ios: {
       supportsTablet: true,
-      bundleIdentifier: "com.fyll.app",
+      bundleIdentifier: "app.fyll.ops",
       buildNumber: "1",
       infoPlist: {
-        ITSAppUsesNonExemptEncryption: false
+        ITSAppUsesNonExemptEncryption: false,
+        UISupportedInterfaceOrientations: ["UIInterfaceOrientationPortrait"],
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortraitUpsideDown",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ]
       }
     },
     android: {
       edgeToEdgeEnabled: true,
-      package: "com.fyll.app",
+      package: "app.fyll.ops",
       adaptiveIcon: {
         foregroundImage: "./assets/icon.png",
-        backgroundColor: "#ffffff"
+        backgroundColor: "#0B0B0B"
       }
     },
     web: {
-      favicon: "./assets/image-1767894092.png",
+      favicon: "./public/favicon-32.png",
       bundler: "metro",
       output: "static"
     },
@@ -68,6 +76,9 @@ export default {
     },
     // Add this section to inject environment variables
     extra: {
+      eas: {
+        projectId: "ab590aa9-e234-4cbc-9c27-2a8ea9fdce6f"
+      },
       supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
       supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
       firebaseApiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,

@@ -19,7 +19,7 @@ const AUTH_TEAM_HERO_LOCAL_URI = '/images/fyll-auth-team.png';
 const AUTH_HERO_FALLBACK_URI = 'https://images.unsplash.com/photo-1623177579166-7029cf1d4d7e?auto=format&fit=crop&w=2000&q=80';
 
 export default function LoginScreen() {
-  if (Platform.OS === 'web' && typeof window !== 'undefined' && isPartnerPortalHostname(window.location.hostname)) {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && isPartnerPortalHostname((window.location?.hostname ?? ''))) {
     return <PartnerLoginScreen />;
   }
 

@@ -986,8 +986,60 @@ section[id] { scroll-margin-top: 110px; }
 
 /* ---------- RESPONSIVE ---------- */
 
-
-
+/* ---------- PRICING (light, centred, same cards as the rest of the page) ---------- */
+.price-head { text-align: center; display: grid; justify-items: center; }
+.price-head h2 { max-width: 13em; margin-top: 18px; font-size: clamp(36px, 4.6vw, 64px); }
+.price-head .lede { margin-top: 18px; max-width: 34em; }
+.price-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 32px; }
+.price-toggle { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--mist); }
+.price-toggle button { all: unset; cursor: pointer; padding: 8px 16px; border-radius: 999px; font-family: var(--btn-font); font-size: 14px; font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background .25s, color .25s; }
+.price-toggle button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.price-toggle button:focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
+.price-toggle .save { font-size: 12px; color: var(--olive); margin-left: 4px; }
+.price-toggle button[aria-pressed="true"] .save { color: var(--lime); }
+.price-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 40px; align-items: stretch; }
+.plan { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 24px; border-radius: 24px; background: #fff; border: 1px solid var(--line); }
+.plan h3 { font-size: 20px; letter-spacing: -0.015em; }
+.plan-for { margin-top: 6px; color: var(--ink-2); font-size: 14px; line-height: 1.45; min-height: 2.9em; }
+.plan-price { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 18px auto; column-gap: 8px; row-gap: 4px; align-items: baseline; margin-top: 18px; }
+.plan-price s { grid-column: 1 / -1; grid-row: 1; color: var(--ink-3); font-size: 13px; }
+.plan-price strong { grid-column: 1; grid-row: 2; }
+.plan-price small { grid-column: 2; grid-row: 2; }
+.plan-price strong { font-size: 36px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.plan-price small { color: var(--ink-3); font-size: 13px; }
+.plan-offer { margin-top: 8px; color: var(--ink-3); font-size: 12.5px; line-height: 1.4; min-height: 18px; }
+.plan-starter .plan-offer { color: var(--olive); font-weight: 600; }
+.plan .btn { width: 100%; height: 44px; justify-content: center; margin-top: 18px; font-size: 14px; }
+.plan-list { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 9px; color: var(--ink-2); font-size: 13.5px; line-height: 1.4; }
+.plan-list li { display: flex; gap: 9px; }
+.plan-list li::before { content: "\2713"; flex: none; width: 16px; color: var(--olive); font-weight: 700; }
+/* Premium: the one dark card, like the Checkout card above */
+.plan-premium { background: #141414; color: #fff; border-color: #141414; }
+.plan-premium .plan-for, .plan-premium .plan-list { color: rgba(255,255,255,.72); }
+.plan-premium .plan-price small, .plan-premium .plan-offer { color: rgba(255,255,255,.55); }
+.plan-premium .plan-list li::before { color: var(--lime); }
+.plan-premium .btn { background: var(--lime); color: var(--ink); }
+.plan-tag { position: absolute; top: 22px; right: 22px; padding: 4px 10px; border-radius: 999px; background: var(--lime); color: var(--ink); font-size: 11.5px; font-weight: 700; }
+.price-foot { margin-top: 24px; text-align: center; color: var(--ink-3); font-size: 13px; line-height: 1.6; max-width: 46em; margin-inline: auto; }
+@media (max-width: 1180px) {
+  .price-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 760px) {
+  /* phones: a swipe row of plans, one card and a peek of the next */
+  .price-grid { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 82%; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-top: 28px; padding-bottom: 4px; }
+  .price-grid::-webkit-scrollbar { display: none; }
+  .plan { scroll-snap-align: start; padding: 20px; border-radius: 20px; }
+  .plan h3 { font-size: 18px; }
+  .plan-for { min-height: 0; }
+  .plan-price strong { font-size: 32px; }
+  .plan-list { font-size: 13px; }
+  .price-controls { margin-top: 24px; gap: 8px; }
+  .price-toggle button { padding: 7px 12px; font-size: 13px; }
+  .price-foot { font-size: 12px; }
+}
+@media (max-width: 560px) {
+  .price-head .lede { display: none; }
+}
 
 @media (max-width: 1080px) {
   .hero-float { display: none; }
@@ -1310,6 +1362,7 @@ section[id] { scroll-margin-top: 110px; }
         <a href="#features">Features</a>
         <a href="#how">How it works</a>
         <a href="#stories">Builders Circle</a>
+        <a href="#pricing">Pricing</a>
         <a href="/tools/">Free tools</a>
         <a href="#faq">FAQ</a>
       </div>
@@ -1788,6 +1841,92 @@ section[id] { scroll-margin-top: 110px; }
   </div>
 </section>
 
+<!-- PRICING -->
+<section id="pricing" style="padding-top:0">
+  <div class="wrap mid">
+    <div class="price-head">
+      <span class="eyebrow">Pricing</span>
+      <h2>Start free. Grow when you do.</h2>
+      <p class="lede">Every plan includes your store, checkout, payments, tracking and returns. Your plan sets the limits.</p>
+      <div class="price-controls" aria-label="Pricing options">
+        <div class="price-toggle" aria-label="Billing period">
+          <button type="button" aria-pressed="true" data-price-period="month">Monthly</button>
+          <button type="button" aria-pressed="false" data-price-period="year">Yearly<span class="save">2 months free</span></button>
+        </div>
+        <div class="price-toggle" aria-label="Currency">
+          <button type="button" aria-pressed="true" data-price-currency="ngn">&#8358; Naira</button>
+          <button type="button" aria-pressed="false" data-price-currency="usd">$ Dollar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="price-grid">
+      <article class="plan">
+        <h3>Free</h3>
+        <p class="plan-for">For a new seller finding what works.</p>
+        <div class="plan-price"><strong class="price-now" data-ngn-month="&#8358;0" data-ngn-year="&#8358;0" data-usd-month="$0" data-usd-year="$0">&#8358;0</strong><small class="price-suffix">forever</small></div>
+        <p class="plan-offer">No card needed.</p>
+        <a class="btn btn-line" href="https://dashboard.fyll.app/request-invite">Start free</a>
+        <ul class="plan-list">
+          <li>30 orders a month</li>
+          <li>50 products, one location</li>
+          <li>Your Fyll Store, Checkout and Pay</li>
+          <li>Tracking, delivery confirmation and returns</li>
+          <li>20 review requests a month</li>
+        </ul>
+      </article>
+
+      <article class="plan plan-starter">
+        <h3>Starter</h3>
+        <p class="plan-for">For a solo seller with steady orders.</p>
+        <div class="plan-price"><s class="price-was" data-ngn-month="&#8358;6,500" data-ngn-year="&#8358;65,000" data-usd-month="$9" data-usd-year="$90">&#8358;6,500</s><strong class="price-now" data-ngn-month="&#8358;5,000" data-ngn-year="&#8358;50,000" data-usd-month="$7" data-usd-year="$70">&#8358;5,000</strong><small class="price-suffix">/ month</small></div>
+        <p class="plan-offer">Founding price for your first 6 months.</p>
+        <a class="btn btn-ink" href="https://dashboard.fyll.app/request-invite">Get Starter</a>
+        <ul class="plan-list">
+          <li>200 orders a month</li>
+          <li>250 products, one location</li>
+          <li>You plus one team member</li>
+          <li>Finance and sales insights</li>
+          <li>More email, WhatsApp, AI and storage</li>
+        </ul>
+      </article>
+
+      <article class="plan plan-premium">
+        <span class="plan-tag">Most popular</span>
+        <h3>Premium</h3>
+        <p class="plan-for">For a growing shop with a team.</p>
+        <div class="plan-price"><strong class="price-now" data-ngn-month="&#8358;19,500" data-ngn-year="&#8358;195,000" data-usd-month="$25" data-usd-year="$250">&#8358;19,500</strong><small class="price-suffix">/ month</small></div>
+        <p class="plan-offer">Includes Fyll Reviews Growth.</p>
+        <a class="btn" href="https://dashboard.fyll.app/request-invite">Get Premium</a>
+        <ul class="plan-list">
+          <li>1,000 orders a month</li>
+          <li>1,000 products, two locations</li>
+          <li>You plus five team members</li>
+          <li>Fulfilment, QC, cases and procurement</li>
+          <li>Automation and WooCommerce</li>
+        </ul>
+      </article>
+
+      <article class="plan">
+        <h3>Business</h3>
+        <p class="plan-for">For high volume, many locations or brands.</p>
+        <div class="plan-price"><strong class="price-now" data-ngn-month="&#8358;49,500" data-ngn-year="&#8358;495,000" data-usd-month="$65" data-usd-year="$650">&#8358;49,500</strong><small class="price-suffix">/ month</small></div>
+        <p class="plan-offer">Priority help and assisted move-in.</p>
+        <a class="btn btn-line" href="mailto:getfyll@gmail.com?subject=Fyll%20Business">Talk to us</a>
+        <ul class="plan-list">
+          <li>5,000 orders a month</li>
+          <li>10,000 products, five locations</li>
+          <li>You plus 15 team members</li>
+          <li>Up to three businesses and stores</li>
+          <li>Approvals and priority support</li>
+        </ul>
+      </article>
+    </div>
+
+    <p class="price-foot">Yearly plans cost 10 months. The Starter founding price is for the first 500 businesses, then renews at the regular price. Prices exclude card or USSD processing fees.</p>
+  </div>
+</section>
+
 <!-- FAQ -->
 <section style="padding-top:0" id="faq">
   <div class="wrap wide faq">
@@ -1823,6 +1962,10 @@ section[id] { scroll-margin-top: 110px; }
         <div class="qa" data-cat="start">
           <h3><button type="button" id="qa-3" aria-expanded="false" aria-controls="qa-3-p">Does it work on my phone?<span class="qi" aria-hidden="true"></span></button></h3>
           <div class="qa-p" id="qa-3-p" role="region" aria-labelledby="qa-3"><div><p>Yes. Fyll works in the browser on desktop and mobile. New orders and payments reach your phone as alerts, with WhatsApp as a backup when a push notification can't get through.</p></div></div>
+        </div>
+        <div class="qa" data-cat="start">
+          <h3><button type="button" id="qa-account" aria-expanded="false" aria-controls="qa-account-p">Do I need separate accounts for each Fyll product?<span class="qi" aria-hidden="true"></span></button></h3>
+          <div class="qa-p" id="qa-account-p" role="region" aria-labelledby="qa-account"><div><p>No. One Fyll account connects Fyll Store, Checkout, Pay, Ops, Shopper and Reviews, so your business information, customers and orders stay together. Your plan determines the usage limits and premium features available to you.</p></div></div>
         </div>
         <div class="qa" data-cat="pay">
           <h3><button type="button" id="qa-4" aria-expanded="false" aria-controls="qa-4-p">How do my customers pay?<span class="qi" aria-hidden="true"></span></button></h3>
@@ -1891,7 +2034,7 @@ section[id] { scroll-margin-top: 110px; }
     </div>
     <div class="bf-cols">
       <div><h4>Products</h4><ul><li><a href="#features">Fyll Ops</a></li><li><a href="https://fyll.store">Fyll Storefront</a></li><li><a href="#products">Fyll Checkout</a></li><li><a href="https://reviews.fyll.store/">Fyll Reviews</a></li></ul></div>
-      <div><h4>For businesses</h4><ul><li><a href="https://dashboard.fyll.app/login">Log in</a></li><li><a href="https://dashboard.fyll.app/request-invite">Get started</a></li><li><a href="https://dashboard.fyll.app/login?signup=1">Sign up with a code</a></li><li><a href="#how">How it works</a></li><li><a href="#faq">FAQ</a></li><li><a href="/tools/">Free tools</a></li></ul></div>
+      <div><h4>For businesses</h4><ul><li><a href="https://dashboard.fyll.app/login">Log in</a></li><li><a href="https://dashboard.fyll.app/request-invite">Get started</a></li><li><a href="https://dashboard.fyll.app/login?signup=1">Sign up with a code</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#how">How it works</a></li><li><a href="#faq">FAQ</a></li><li><a href="/tools/">Free tools</a></li></ul></div>
       <div><h4>For customers</h4><ul><li><a href="https://track.fyll.app">Track an order</a></li><li><a href="https://returns.fyll.app">Start a return</a></li><li><a href="https://fyll.store">Shop Fyll stores</a></li></ul><h4 style="margin-top:32px">Contact</h4><ul><li><span style="user-select:all">getfyll@gmail.com</span></li></ul></div>
     </div>
   </div>
@@ -1949,6 +2092,40 @@ section[id] { scroll-margin-top: 110px; }
       });
     }, { rootMargin: '-45% 0px -50% 0px' });
     $$('main section[id]').forEach(function (s) { io.observe(s); });
+  }
+
+  /* pricing: local-market currency and ten-month yearly billing */
+  var pricing = $('#pricing');
+  if (pricing) {
+    var priceCurrency = 'ngn', pricePeriod = 'month';
+    var renderPrices = function () {
+      var key = 'data-' + priceCurrency + '-' + pricePeriod;
+      $$('.price-now, .price-was', pricing).forEach(function (el) {
+        var value = el.getAttribute(key);
+        if (value !== null) el.textContent = value;
+      });
+      $$('.price-suffix', pricing).forEach(function (el) {
+        var plan = el.closest('.plan');
+        el.textContent = plan && $('h3', plan).textContent === 'Free' ? 'forever' : (pricePeriod === 'year' ? '/ year' : '/ month');
+      });
+      var starterNote = $('.plan-starter .plan-offer', pricing);
+      if (starterNote) starterNote.textContent = pricePeriod === 'year' ? 'Founding price for your first year.' : 'Founding price for your first 6 months.';
+    };
+    $$('[data-price-currency]', pricing).forEach(function (button) {
+      button.addEventListener('click', function () {
+        priceCurrency = button.getAttribute('data-price-currency');
+        $$('[data-price-currency]', pricing).forEach(function (item) { item.setAttribute('aria-pressed', String(item === button)); });
+        renderPrices();
+      });
+    });
+    $$('[data-price-period]', pricing).forEach(function (button) {
+      button.addEventListener('click', function () {
+        pricePeriod = button.getAttribute('data-price-period');
+        $$('[data-price-period]', pricing).forEach(function (item) { item.setAttribute('aria-pressed', String(item === button)); });
+        renderPrices();
+      });
+    });
+    renderPrices();
   }
 
 

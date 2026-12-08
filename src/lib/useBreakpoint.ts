@@ -22,7 +22,13 @@ interface BreakpointInfo {
 export function useBreakpoint(): BreakpointInfo {
   const { width, height } = useWindowDimensions();
 
+  // A tablet held upright (iPad app or iPad browser) uses the phone layout: the floating
+  // five-tab bar and full-screen lists, which fit a narrow upright screen far better than
+  // squeezed split views. Landscape iPad and computers keep the tablet/desktop layout.
+  const isUprightTablet = height > width && width < 1100;
+
   const breakpoint: Breakpoint =
+    isUprightTablet ? 'mobile' :
     width >= 1024 ? 'desktop' :
     width >= 768 ? 'tablet' :
     'mobile';

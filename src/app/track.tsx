@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowRight, Check, Clock3, Copy, Link2, MapPin, MessageCircle, Package, Search, Truck } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts, BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
 import { PublicSans_600SemiBold, PublicSans_700Bold, PublicSans_800ExtraBold } from '@expo-google-fonts/public-sans';
@@ -175,7 +175,7 @@ function DeliveryConfettiPiece({
   progress,
   piece,
 }: {
-  progress: Animated.SharedValue<number>;
+  progress: SharedValue<number>;
   piece: DeliveryConfettiPieceDefinition;
 }) {
   const animatedStyle = useAnimatedStyle(() => ({
@@ -1627,7 +1627,7 @@ export default function TrackOrderScreen() {
   const router = useRouter();
   const isTrackingHost = Platform.OS === 'web'
     && typeof window !== 'undefined'
-    && isTrackingHostname(window.location.hostname);
+    && isTrackingHostname((window.location?.hostname ?? ''));
   const params = useLocalSearchParams<{
     code?: string | string[];
     email?: string | string[];
@@ -1646,7 +1646,7 @@ export default function TrackOrderScreen() {
       : '';
   const isLocalPreviewHost = Platform.OS === 'web'
     && typeof window !== 'undefined'
-    && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    && ((window.location?.hostname ?? '') === 'localhost' || (window.location?.hostname ?? '') === '127.0.0.1');
   const previewMode = __DEV__ && isLocalPreviewHost && (previewParam === 'payment' || previewParam === 'order')
     ? previewParam
     : null;

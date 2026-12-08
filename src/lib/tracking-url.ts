@@ -149,8 +149,8 @@ export const buildSocialCheckoutUrl = ({
 // Customers open payment links on payment.fyll.app, never the staff dashboard.
 // Local dev / preview deployments keep their own origin so links stay testable.
 export const getPaymentLinkOrigin = () => {
-  if (typeof window === 'undefined') return FYLL_PAYMENT_ORIGIN;
-  const host = window.location.hostname.toLowerCase();
+  if (typeof window === 'undefined' || !window.location?.origin) return FYLL_PAYMENT_ORIGIN;
+  const host = (window.location?.hostname ?? '').toLowerCase();
   const isFyllHost = host === 'fyll.app' || host.endsWith('.fyll.app');
   return isFyllHost ? FYLL_PAYMENT_ORIGIN : window.location.origin;
 };

@@ -1,3 +1,5 @@
+import '@/lib/worklets-runtime-kind'; // must stay first: see that file
+import '@/lib/native-location-shim';
 import { BUSINESS_SWITCH_EVENT, isAnotherTabSwitching } from '@/lib/business-switch-tabs';
 import { beginWorkspaceTransition } from '@/lib/workspace-transition';
 import { useBusinessSwitcherStore } from '@/lib/state/business-switcher-store';
@@ -314,29 +316,29 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
   const firstSegment = String(routeSegments[0] ?? '');
   const secondSegment = String(routeSegments[1] ?? '');
   const isStorefrontHost = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? isStorefrontHostname(window.location.hostname)
+    ? isStorefrontHostname((window.location?.hostname ?? ''))
     : false;
   const isPlatformAdminHost = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? isPlatformAdminHostname(window.location.hostname)
+    ? isPlatformAdminHostname((window.location?.hostname ?? ''))
     : false;
   const isCustomerPortalHost = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? isCustomerPortalHostname(window.location.hostname)
+    ? isCustomerPortalHostname((window.location?.hostname ?? ''))
     : false;
   const isReturnsHost = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? isReturnsHostname(window.location.hostname)
+    ? isReturnsHostname((window.location?.hostname ?? ''))
     : false;
   const isDeliveryConfirmationHost = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? isDeliveryConfirmationHostname(window.location.hostname)
+    ? isDeliveryConfirmationHostname((window.location?.hostname ?? ''))
     : false;
   const isPaymentHost = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? isPaymentHostname(window.location.hostname)
+    ? isPaymentHostname((window.location?.hostname ?? ''))
     : false;
-  const portalHostname = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.hostname : null;
+  const portalHostname = Platform.OS === 'web' && typeof window !== 'undefined' ? (window.location?.hostname ?? '') : null;
   const isPartnerPortalHost = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? isPartnerPortalHostname(window.location.hostname)
+    ? isPartnerPortalHostname((window.location?.hostname ?? ''))
     : false;
   const isLegacyMainAppHost = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? ['fyll.app', 'www.fyll.app'].includes(window.location.hostname.toLowerCase())
+    ? ['fyll.app', 'www.fyll.app'].includes((window.location?.hostname ?? '').toLowerCase())
     : false;
   const isLegacyPublicRoute = LEGACY_PUBLIC_ROUTE_SEGMENTS.has(firstSegment)
     || secondSegment === 'confirm-delivery'
@@ -580,7 +582,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
 
     // Keep customer-facing links on fyll.app, but move every dashboard/login
     // route to the dashboard subdomain while preserving its path and query.
-    if (isLegacyMainAppHost && !isLegacyPublicRoute && typeof window !== 'undefined') {
+    if (isLegacyMainAppHost && !isLegacyPublicRoute && Platform.OS === 'web' && typeof window !== 'undefined') {
       window.location.replace(
         `${FYLL_DASHBOARD_APP_ORIGIN}${window.location.pathname}${window.location.search}${window.location.hash}`
       );
@@ -652,10 +654,10 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
         const isWooCommerceConnectRoute = firstSegment === 'woocommerce' && secondSegment === 'connect';
         // Pages that WhatsApp, push and email alerts link to: after signing in, open them instead of Home.
         const isAlertLinkRoute = ['storefront-payment', 'order', 'case', 'task', 'customer', 'social-checkout', 'quote', 'return', 'expense'].includes(firstSegment);
-        const returnTo = (isWooCommerceConnectRoute || isAlertLinkRoute) && typeof window !== 'undefined'
+        const returnTo = (isWooCommerceConnectRoute || isAlertLinkRoute) && Platform.OS === 'web' && typeof window !== 'undefined'
           ? `${window.location.pathname}${window.location.search}`
           : '';
-        if (isWooCommerceConnectRoute && typeof window !== 'undefined') {
+        if (isWooCommerceConnectRoute && Platform.OS === 'web' && typeof window !== 'undefined') {
           try {
             const searchParams = new URLSearchParams(window.location.search);
             const storeUrl = searchParams.get('store_url') || searchParams.get('storeUrl') || searchParams.get('site_url') || searchParams.get('siteUrl') || '';
@@ -676,7 +678,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
         router.replace(returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : '/login');
       }
     } else if (isAuthenticated && segments[0] === 'login') {
-      const returnTo = typeof window !== 'undefined'
+      const returnTo = Platform.OS === 'web' && typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search).get('returnTo')
         : null;
       router.replace(returnTo?.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/(tabs)');
@@ -858,7 +860,7 @@ export default function RootLayout() {
   const segments = useSegments();
   const inPublicRoute = PUBLIC_ROUTE_SEGMENTS.has(segments[0] ?? '');
   const isPartnerPortalNotificationContext = Platform.OS === 'web' && (
-    (typeof window !== 'undefined' && isPartnerPortalHostname(window.location.hostname)) ||
+    (typeof window !== 'undefined' && isPartnerPortalHostname((window.location?.hostname ?? ''))) ||
     segments[0] === 'partner' ||
     segments[0] === 'partner-login' ||
     segments[0] === 'partner-invite'
