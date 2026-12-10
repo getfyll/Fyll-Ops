@@ -17,7 +17,12 @@ export interface FoundPrinter {
   likelyPrinter: boolean;
 }
 
-const SAVED_PRINTER_KEY = 'fyll.labelPrinter.v1';
+/** Which labels a printer is for: 4x6 shipping labels, or small product (barcode) labels. */
+export type PrinterRole = 'shipping' | 'product';
+const SAVED_PRINTER_KEYS: Record<PrinterRole, string> = {
+  shipping: 'fyll.labelPrinter.v1',
+  product: 'fyll.labelPrinter.product.v1',
+};
 
 // Write channels used by common Chinese thermal printer Bluetooth modules, best first.
 const PREFERRED_WRITE_CHARACTERISTICS = [
@@ -51,22 +56,49 @@ const getManager = (): BleManagerType => {
   return manager;
 };
 
-export async function getSavedPrinter(): Promise<SavedPrinter | null> {
-  if (!canPrintDirect) return null;
+const otherRole = (role: PrinterRole): PrinterRole => (role === 'product' ? 'shipping' : 'product');
+
+async function readPrinter(role: PrinterRole): Promise<SavedPrinter | null> {
   try {
-    const raw = await AsyncStorage.getItem(SAVED_PRINTER_KEY);
+    const raw = await AsyncStorage.getItem(SAVED_PRINTER_KEYS[role]);
     return raw ? (JSON.parse(raw) as SavedPrinter) : null;
   } catch {
     return null;
   }
 }
 
-export async function savePrinter(printer: SavedPrinter): Promise<void> {
-  await AsyncStorage.setItem(SAVED_PRINTER_KEY, JSON.stringify(printer));
+/**
+ * The printer for this kind of label. One paired printer serves both kinds until a different one is
+ * chosen for one of them, so `shared` is true when this role is borrowing the other role's printer.
+ */
+export async function getPrinterSetup(role: PrinterRole = 'shipping'): Promise<{ printer: SavedPrinter | null; shared: boolean }> {
+  if (!canPrintDirect) return { printer: null, shared: false };
+  const own = await readPrinter(role);
+  if (own) return { printer: own, shared: false };
+  const other = await readPrinter(otherRole(role));
+  return { printer: other, shared: Boolean(other) };
 }
 
-export async function forgetPrinter(): Promise<void> {
-  await AsyncStorage.removeItem(SAVED_PRINTER_KEY);
+export async function getSavedPrinter(role: PrinterRole = 'shipping'): Promise<SavedPrinter | null> {
+  return (await getPrinterSetup(role)).printer;
+}
+
+// Screens showing the printer's name refresh when it is chosen or removed.
+const printerListeners = new Set<() => void>();
+export const subscribePrinterChanges = (listener: () => void) => {
+  printerListeners.add(listener);
+  return () => { printerListeners.delete(listener); };
+};
+const notifyPrinterChange = () => printerListeners.forEach((listener) => listener());
+
+export async function savePrinter(printer: SavedPrinter, role: PrinterRole = 'shipping'): Promise<void> {
+  await AsyncStorage.setItem(SAVED_PRINTER_KEYS[role], JSON.stringify(printer));
+  notifyPrinterChange();
+}
+
+export async function forgetPrinter(role: PrinterRole = 'shipping'): Promise<void> {
+  await AsyncStorage.removeItem(SAVED_PRINTER_KEYS[role]);
+  notifyPrinterChange();
   if (Platform.OS === 'web') disconnectWebPrinter();
   else await disconnectPrinter();
 }

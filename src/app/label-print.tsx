@@ -1,29 +1,24 @@
 import React, { useMemo, useState } from 'react';
+import { openPrinterSheet } from '@/components/printer/PrinterSettingsSheet';
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Platform } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, ListPlus, Printer, Check, Minus, Plus } from 'lucide-react-native';
+import { ArrowLeft, ListPlus, Printer, Check, Minus, Plus, ChevronRight } from 'lucide-react-native';
+import { canPrintDirect } from '@/lib/printer/ble-printer';
+import { useSavedPrinter } from '@/lib/printer/useSavedPrinter';
 import useFyllStore, { ProductVariant, formatCurrency } from '@/lib/state/fyll-store';
 import useAuthStore from '@/lib/state/auth-store';
 import { addFyllPrintQueueItem, createInventoryPrintQueueItems } from '@/lib/fyll-print-queue';
 import * as Haptics from 'expo-haptics';
 import * as Print from 'expo-print';
-import Svg, { Rect } from 'react-native-svg';
-import { generateQrMatrix, generateQrSvg } from '@/lib/qrcode';
+import { buildProductLabelsHtml } from '@/lib/product-label-html';
+import { printHtmlDirect } from '@/lib/printer/direct-print';
+import { ProductLabelPreview } from '@/components/labels/ProductLabelPreview';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { getNameInitials } from '@/lib/day-group';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 const PRODUCT_LABEL_SIZE_PRESETS: {
   id: string;
@@ -62,6 +57,7 @@ export default function LabelPrintScreen() {
   const palette = usePaymentsPalette();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const savedPrinter = useSavedPrinter('product');
   const { isDesktop } = useBreakpoint();
   const isWebDesktop = Platform.OS === 'web' && isDesktop;
   const { productId, variantId, bulk } = useLocalSearchParams<{ productId: string; variantId?: string; bulk?: string }>();
@@ -122,155 +118,16 @@ export default function LabelPrintScreen() {
     targets: ProductVariant[],
     size: { widthMm: number; heightMm: number },
     show: { name: boolean; price: boolean; sku: boolean },
-  ) => {
-    const targetWidthMm = Number.isFinite(size.widthMm) && size.widthMm > 0 ? size.widthMm : 50;
-    const targetHeightMm = Number.isFinite(size.heightMm) && size.heightMm > 0 ? size.heightMm : 30;
-    const isLandscape = targetWidthMm >= targetHeightMm;
-    const qrSizeMm = isLandscape
-      ? Math.max(14, Math.min(targetHeightMm - 8, 22))
-      : Math.max(14, Math.min(targetWidthMm - 8, 24));
-
-    const labels = targets
-      .map((item, index) => {
-        const productCode = getProductCode(item);
-        const qrSvg = productCode ? generateQrSvg(productCode, Math.round(qrSizeMm * 1.8)) : '';
-        const safeSku = escapeHtml(item.sku || productCode);
-        const safeProduct = escapeHtml(product?.name ?? '');
-        const safeVariant = escapeHtml(getVariantName(item));
-        // The title is the product name (or the SKU when the name is switched off); the code sits on the right in mono.
-        const safeTitle = show.name ? safeProduct : safeSku;
-        const safeCodeLine = escapeHtml(show.sku && item.sku ? `${item.sku} · ${productCode}` : productCode);
-        const pageBreak = index < targets.length - 1 ? 'page-break-after: always;' : '';
-        const qrCell = `
-          <td class="qr-cell">
-            <div class="qr-wrap">${qrSvg.replace('<svg ', '<svg class="qr" ')}</div>
-          </td>
-        `;
-        const textCell = `
-          <td class="text-cell">
-            <div class="title">${safeTitle}</div>
-            ${safeVariant ? `<div class="variant">${safeVariant}</div>` : ''}
-            ${show.price ? `<div class="price">${escapeHtml(formatCurrency(item.sellingPrice))}</div>` : ''}
-            <div class="code-line">${safeCodeLine}</div>
-          </td>
-        `;
-        // Landscape uses a single row (QR beside text); portrait stacks them as two rows.
-        // Either way this is a plain HTML table, not Flexbox/Grid — see note in the <style> block.
-        const rowTable = isLandscape
-          ? `<table class="row-table"><tr>${qrCell}${textCell}</tr></table>`
-          : `<table class="row-table"><tr>${qrCell}</tr><tr>${textCell}</tr></table>`;
-
-        return `
-          <div class="label-page" style="${pageBreak}">
-            <div class="label">${rowTable}</div>
-          </div>
-        `;
-      })
-      .join('');
-
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <style>
-            @page {
-              size: ${targetWidthMm}mm ${targetHeightMm}mm;
-              margin: 0;
-            }
-            *, *::before, *::after {
-              margin: 0;
-              padding: 0;
-              box-sizing: border-box;
-            }
-            body {
-              font-family: Arial, Helvetica, sans-serif;
-              width: ${targetWidthMm}mm;
-              height: ${targetHeightMm}mm;
-              padding: 0;
-              background: #fff;
-              color: #000;
-            }
-            /*
-              Layout uses a plain HTML table, not Flexbox or CSS Grid — iOS's native print/PDF
-              export pipeline (used when saving to Files or sharing a PDF from the system print
-              sheet) has proven unreliable with both. Tables are the one technique with truly
-              universal support across PDF renderers.
-            */
-            .label-page {
-              width: ${targetWidthMm}mm;
-              height: ${targetHeightMm}mm;
-              padding: 1.3mm;
-              overflow: hidden;
-            }
-            .label-page:last-child {
-              page-break-after: auto;
-            }
-            .label {
-              width: 100%;
-              height: 100%;
-              border: 0.4mm solid #000;
-              border-radius: 1.5mm;
-              padding: 1.5mm 2mm;
-              overflow: hidden;
-            }
-            .row-table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
-            .row-table td { vertical-align: middle; padding: 0; }
-            .qr-cell { width: ${isLandscape ? `${qrSizeMm + 4}mm` : '100%'}; text-align: center; ${isLandscape ? '' : `height: ${qrSizeMm + 6}mm;`} }
-            .qr-wrap { width: ${qrSizeMm}mm; height: ${qrSizeMm}mm; margin: 0 auto; }
-            .qr { width: 100%; height: 100%; display: block; }
-            .code-text { font-size: 5.5pt; font-weight: 600; letter-spacing: 0.3px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.6mm; }
-            .text-cell { text-align: ${isLandscape ? 'left' : 'center'}; padding-${isLandscape ? 'left' : 'top'}: 2.2mm; overflow: hidden; }
-            .title {
-              font-size: ${targetWidthMm >= 50 ? '10pt' : '8.5pt'};
-              font-weight: 800;
-              letter-spacing: -0.1px;
-              color: #000;
-              line-height: 1.1;
-              overflow-wrap: anywhere;
-              overflow: hidden;
-              display: -webkit-box;
-              -webkit-line-clamp: 2;
-              -webkit-box-orient: vertical;
-            }
-            .variant {
-              font-size: 7.5pt;
-              font-weight: 700;
-              color: #444;
-              line-height: 1.2;
-              margin-top: 0.8mm;
-              overflow: hidden;
-              overflow-wrap: anywhere;
-              display: -webkit-box;
-              -webkit-line-clamp: 2;
-              -webkit-box-orient: vertical;
-            }
-            .price {
-              font-size: 8.5pt;
-              font-weight: 800;
-              color: #000;
-              margin-top: 0.8mm;
-            }
-            .code-line {
-              font-family: 'Courier New', Courier, monospace;
-              font-size: 5.5pt;
-              font-weight: 600;
-              letter-spacing: 0.2px;
-              color: #555;
-              line-height: 1.25;
-              margin-top: 1mm;
-              overflow-wrap: anywhere;
-              overflow: hidden;
-            }
-          </style>
-        </head>
-        <body>
-          ${labels}
-        </body>
-      </html>
-    `;
-  };
+  ) => buildProductLabelsHtml(targets.map((item) => {
+    const productCode = getProductCode(item);
+    return {
+      title: show.name ? (product?.name ?? '') : (item.sku || productCode),
+      variant: getVariantName(item) || undefined,
+      price: show.price ? formatCurrency(item.sellingPrice) : undefined,
+      code: productCode,
+      codeLine: show.sku && item.sku && item.sku !== productCode ? `${productCode} · ${item.sku}` : productCode,
+    };
+  }), size);
 
   const labelSizePoints = {
     width: Math.round(selectedLabelSize.widthMm * 2.83465),
@@ -283,8 +140,11 @@ export default function LabelPrintScreen() {
     setIsPrinting(true);
 
     try {
+      const html = buildLabelHtml(printTargets, selectedLabelSize, { name: showName, price: showPrice, sku: showSku });
+      // A product label printer is set up (app, or Chrome/Edge on the web): print straight to it.
+      if (await printHtmlDirect(html, selectedLabelSize, 'product')) return;
       await Print.printAsync({
-        html: buildLabelHtml(printTargets, selectedLabelSize, { name: showName, price: showPrice, sku: showSku }),
+        html,
         width: labelSizePoints.width,
         height: labelSizePoints.height,
       });
@@ -313,8 +173,6 @@ export default function LabelPrintScreen() {
 
   const previewAspectRatio = selectedLabelSize.widthMm / selectedLabelSize.heightMm;
   const previewWidth = isWebDesktop ? (previewAspectRatio >= 1 ? 300 : 200) : (previewAspectRatio >= 1 ? 260 : 180);
-  const isLandscape = selectedLabelSize.widthMm >= selectedLabelSize.heightMm;
-  const qrBoxSize = isWebDesktop ? (isLandscape ? 104 : 110) : (isLandscape ? 78 : 96);
   const sizeText = `${selectedLabelSize.widthMm} × ${selectedLabelSize.heightMm} mm`;
   const canPrint = totalLabels > 0 && !isPrinting;
   const subtitle = `${product.name} · ${variantsToPrint.length} variant${variantsToPrint.length === 1 ? '' : 's'}`;
@@ -392,51 +250,17 @@ export default function LabelPrintScreen() {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 22, paddingTop: 12 }}>
       {variantsWithCopies.map((item) => {
         const productCode = getProductCode(item);
-        const qrMatrix = generateQrMatrix(productCode);
+        const sub = [getVariantName(item), showPrice ? formatCurrency(item.sellingPrice) : ''].filter(Boolean).join(' · ');
         return (
           <View key={item.id} style={{ width: previewWidth, aspectRatio: previewAspectRatio }}>
-            <View
-              style={{
-                flex: 1,
-                backgroundColor: '#FFFFFF',
-                borderRadius: 10,
-                padding: 12,
-                flexDirection: isLandscape ? 'row' : 'column',
-                alignItems: 'center',
-                justifyContent: isLandscape ? 'flex-start' : 'center',
-                gap: 12,
-                overflow: 'hidden',
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 10 },
-                shadowOpacity: 0.35,
-                shadowRadius: 18,
-                elevation: 6,
-              }}
-            >
-              <View style={{ alignItems: 'center', flexShrink: 0 }}>
-                <Svg width={qrBoxSize} height={qrBoxSize} viewBox={`0 0 ${qrMatrix.length} ${qrMatrix.length}`}>
-                  {qrMatrix.map((row, rowIndex) =>
-                    row.map((filled, colIndex) =>
-                      filled ? <Rect key={`${rowIndex}-${colIndex}`} x={colIndex} y={rowIndex} width={1} height={1} fill="#000000" /> : null
-                    )
-                  )}
-                </Svg>
-              </View>
-              <View style={{ flex: 1, alignItems: isLandscape ? 'flex-start' : 'center', justifyContent: 'center', minWidth: 0, gap: 2 }}>
-                <Text style={{ color: '#000000', fontSize: isWebDesktop ? 20 : 15, fontWeight: '800', letterSpacing: -0.3, lineHeight: isWebDesktop ? 22 : 17, textAlign: isLandscape ? 'left' : 'center' }} numberOfLines={2}>
-                  {showName ? (product.name) : (item.sku || productCode)}
-                </Text>
-                {getVariantName(item) ? (
-                  <Text style={{ color: '#444444', fontSize: isWebDesktop ? 13 : 11, fontWeight: '700', textAlign: isLandscape ? 'left' : 'center' }} numberOfLines={2}>{getVariantName(item)}</Text>
-                ) : null}
-                {showPrice ? (
-                  <Text style={{ color: '#000000', fontSize: isWebDesktop ? 15 : 12, fontWeight: '800', textAlign: isLandscape ? 'left' : 'center' }} numberOfLines={1}>{formatCurrency(item.sellingPrice)}</Text>
-                ) : null}
-                <Text style={{ color: '#666666', fontSize: isWebDesktop ? 10 : 8.5, fontFamily: Platform.OS === 'web' ? 'ui-monospace, Menlo, monospace' : Platform.OS === 'ios' ? 'Menlo' : 'monospace', letterSpacing: 0.3, marginTop: 2, textAlign: isLandscape ? 'left' : 'center' }} numberOfLines={2}>
-                  {showSku && item.sku ? `${item.sku} · ${productCode}` : productCode}
-                </Text>
-              </View>
-            </View>
+            <ProductLabelPreview
+              title={showName ? product.name : (item.sku || productCode)}
+              sub={sub || undefined}
+              code={productCode}
+              codeLine={showSku && item.sku && item.sku !== productCode ? `${productCode} · ${item.sku}` : productCode}
+              width={previewWidth}
+              aspectRatio={previewAspectRatio}
+            />
             <View style={{ position: 'absolute', top: -9, right: -9, minWidth: 24, height: 24, paddingHorizontal: 7, borderRadius: 12, backgroundColor: FYLL_LIME, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: FYLL_LIME_INK, fontSize: 12, fontWeight: '800' }}>×{copiesFor(item)}</Text>
             </View>
@@ -485,19 +309,34 @@ export default function LabelPrintScreen() {
     </View>
   );
 
-  // The printer is chosen in your device's print dialog, so this says so rather than naming one.
+  // Names the saved product label printer (tap to change); otherwise the device's print dialog picks one.
   const printerCard = (
     <View style={{ gap: 10 }}>
       {capLabel('Printer')}
-      <View style={{ ...cardStyle, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Pressable
+        disabled={!canPrintDirect}
+        onPress={() => openPrinterSheet('product')}
+        accessibilityRole="button"
+        accessibilityLabel="Product label printer settings"
+        style={({ pressed }) => ({ ...cardStyle, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.75 : 1 })}
+      >
         <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.nudgeBg, borderWidth: 1, borderColor: palette.nudgeBorder }}>
           <Printer size={16} color={palette.limeOnSurface} strokeWidth={2} />
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ color: palette.text, fontSize: isWebDesktop ? 14.5 : 12, fontWeight: '500' }}>Choose when you print</Text>
-          <Text style={{ color: palette.faint, fontSize: isWebDesktop ? 12.5 : 10 }}>Your device's print dialog opens. Pick the label printer there.</Text>
+          <Text style={{ color: palette.text, fontSize: isWebDesktop ? 14.5 : 12, fontWeight: '500' }}>
+            {savedPrinter ? savedPrinter.name : canPrintDirect ? 'Set up product label printer' : 'Choose when you print'}
+          </Text>
+          <Text style={{ color: palette.faint, fontSize: isWebDesktop ? 12.5 : 10 }}>
+            {savedPrinter
+              ? 'Labels print straight to this printer. Tap to change.'
+              : canPrintDirect
+                ? 'Tap to connect a Bluetooth label printer, or pick one in the print dialog.'
+                : "Your device's print dialog opens. Pick the label printer there."}
+          </Text>
         </View>
-      </View>
+        {canPrintDirect ? <ChevronRight size={18} color={palette.faint} /> : null}
+      </Pressable>
     </View>
   );
 

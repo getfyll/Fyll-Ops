@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { useFyllPrintQueueCount } from '@/lib/useFyllPrintQueueCount';
 import { View, Text, Pressable, ScrollView, TextInput, Alert, Switch, Platform, Modal, Dimensions, ActivityIndicator, type GestureResponderEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -1886,6 +1887,7 @@ export default function SettingsScreen() {
   const canUseOrderAutomation = isBusinessFeatureEnabled(featureAccess, 'orderAutomation');
   const canUseWooCommerce = isBusinessFeatureEnabled(featureAccess, 'woocommerce');
   const canUseFyllPrint = isBusinessFeatureEnabled(featureAccess, 'fyllPrint');
+  const fyllPrintQueueCount = useFyllPrintQueueCount();
   const canUseAiImport = isBusinessFeatureEnabled(featureAccess, 'aiImport');
   const financeSettingsRoute = `/finance?section=${getDefaultFinanceSectionForRole(userRole)}&from=settings`;
 
@@ -4608,7 +4610,7 @@ export default function SettingsScreen() {
       { id: 'tasks', title: 'Tasks', description: 'Assign work, due dates, recurring ops', icon: <ListTodo size={18} color="#2563EB" strokeWidth={2} />, onPress: () => openSettingsPanel('tasks', '/tasks') },
     ] : []),
     ...(canUseFyllPrint ? [
-      { id: 'fyll-print', title: 'Fyll Print', description: 'Queues and print history', icon: <Printer size={18} color="#111111" strokeWidth={2} />, onPress: () => router.push('/fyll-print' as never) },
+      { id: 'fyll-print', title: 'Fyll Print', description: 'Queues and print history', icon: <Printer size={18} color="#111111" strokeWidth={2} />, rightText: fyllPrintQueueCount > 0 ? `${fyllPrintQueueCount}` : undefined, onPress: () => router.push('/fyll-print' as never) },
     ] : []),
     ...(canUseDelivery ? [
       { id: 'delivery', title: 'Delivery', description: 'Dispatch, confirmations, and follow-ups', icon: <Truck size={18} color="#059669" strokeWidth={2} />, onPress: () => router.push('/(tabs)/deliveries' as never) },
@@ -6102,8 +6104,13 @@ export default function SettingsScreen() {
           {canUseFyllPrint ? (
             <SettingsRow
               title="Fyll Print"
-              description="View print queues and history"
+              description={fyllPrintQueueCount > 0 ? `${fyllPrintQueueCount} waiting to print` : 'View print queues and history'}
               icon={<Printer size={18} color={colors.text.primary} strokeWidth={2} />}
+              rightElement={fyllPrintQueueCount > 0 ? (
+                <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 7, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{fyllPrintQueueCount > 99 ? '99+' : fyllPrintQueueCount}</Text>
+                </View>
+              ) : undefined}
               onPress={() => router.push('/fyll-print' as never)}
             />
           ) : null}

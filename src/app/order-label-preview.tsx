@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { openPrinterSheet } from '@/components/printer/PrinterSettingsSheet';
 import { isPickupOrder } from '@/lib/pickup';
 import { View, Text, ScrollView, Pressable, ActivityIndicator, Platform, TextInput, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -338,7 +339,7 @@ export default function OrderLabelPreviewScreen() {
       {capLabel('Printer')}
       <Pressable
         disabled={!canPrintDirect}
-        onPress={() => router.push('/printer-settings')}
+        onPress={() => openPrinterSheet('shipping')}
         accessibilityRole="button"
         accessibilityLabel="Label printer settings"
         style={({ pressed }) => ({ ...cardStyle, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.75 : 1 })}

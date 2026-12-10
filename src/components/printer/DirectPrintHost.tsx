@@ -153,7 +153,8 @@ export function DirectPrintHost() {
   const connectOnWeb = async () => {
     try {
       const device = await requestWebPrinter();
-      await savePrinter({ id: device.id, name: device.name ?? 'Label printer' });
+      const role = useDirectPrintStore.getState().job?.role ?? 'shipping';
+      await savePrinter({ id: device.id, name: device.name ?? 'Label printer' }, role);
       void runWebJob(device);
     } catch (error) {
       failWith(error);

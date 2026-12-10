@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { View, Text, ScrollView, Pressable, TextInput, Alert, Modal, KeyboardAvoidingView, Platform, Dimensions, type PressableStateCallbackType } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { QuickLabelSheet } from '@/components/labels/QuickLabelSheet';
 import { Package, Plus, Minus, Trash2, X, ChevronDown, Printer, Camera, ImageIcon, MoreHorizontal, AlertTriangle } from 'lucide-react-native';
 import useFyllStore, { type Procurement, ProductVariant } from '@/lib/state/fyll-store';
 import { useResolvedThemeMode, useThemeColors } from '@/lib/theme';
@@ -158,6 +159,8 @@ export default function ProductDetailScreen() {
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [webCategoryQuery, setWebCategoryQuery] = useState('');
   const [showMobileHeaderMenu, setShowMobileHeaderMenu] = useState(false);
+  // Quick labels sheet: undefined = closed, null = every variant, string = one variant.
+  const [labelSheetVariant, setLabelSheetVariant] = useState<string | null | undefined>(undefined);
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
   const galleryScrollRef = useRef<ScrollView>(null);
@@ -962,7 +965,7 @@ export default function ProductDetailScreen() {
   };
   const goPrintLabels = () => {
     releaseWebFocus();
-    router.push({ pathname: '/label-print', params: { productId: product.id, bulk: '1' } });
+    setLabelSheetVariant(null);
   };
   const stepDraft = (variantId: string, stock: number, delta: number) => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -1094,7 +1097,7 @@ export default function ProductDetailScreen() {
     ...(canManageVariants ? [{ key: 'edit', label: 'Edit variant', onPress: () => handleOpenEditVariant(variant) }] : []),
     { key: 'restock', label: 'Restock', onPress: () => goRestock(variant.id) },
     { key: 'request', label: 'Request restock', onPress: () => goRequestRestock(variant.id) },
-    { key: 'label', label: 'Print label', onPress: () => router.push({ pathname: '/label-print', params: { productId: product.id, variantId: variant.id } }) },
+    { key: 'label', label: 'Print label', onPress: () => setLabelSheetVariant(variant.id) },
     ...(canManageVariants ? [
       { key: 'delete', label: 'Delete variant', danger: true, onPress: () => handleDeleteVariant(variant.id, variantDisplayName(variant)) },
     ] : []),
@@ -2755,6 +2758,13 @@ export default function ProductDetailScreen() {
         productId={product.id}
         variantId={restockTarget?.variantId}
         onClose={() => setRestockTarget(null)}
+        onDone={(message) => showToast('success', message)}
+      />
+      <QuickLabelSheet
+        product={product}
+        variantId={labelSheetVariant ?? undefined}
+        visible={labelSheetVariant !== undefined}
+        onClose={() => setLabelSheetVariant(undefined)}
         onDone={(message) => showToast('success', message)}
       />
     </View>

@@ -1,4 +1,5 @@
 import { usePaymentsPalette } from '@/components/payments/payments-ui';
+import { useFyllPrintQueueCount } from '@/lib/useFyllPrintQueueCount';
 import { POLL_MS } from '@/lib/polling';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, Platform } from 'react-native';
@@ -177,6 +178,7 @@ export function DesktopSidebar() {
   const [isCaseMenuOpen, setIsCaseMenuOpen] = useState(false);
   const [isPaymentsMenuOpen, setIsPaymentsMenuOpen] = useState(false);
   const businessId = useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
+  const fyllPrintQueueCount = useFyllPrintQueueCount();
   const isOfflineMode = useAuthStore((s) => s.isOfflineMode);
   const logout = useAuthStore((s) => s.logout);
   const userRole = currentUser?.role ?? 'staff';
@@ -583,7 +585,9 @@ export function DesktopSidebar() {
             ? totalUnreadThreads
             : item.href === '/tasks'
               ? totalUnreadTasks
-              : 0;
+              : item.href === '/fyll-print'
+                ? fyllPrintQueueCount
+                : 0;
 
           if (item.href === '/inventory' && !isCollapsed) {
             return (

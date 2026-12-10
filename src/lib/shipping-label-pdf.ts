@@ -1,5 +1,6 @@
 import { getLabelFlags, getRowHeightsMm, getStateInfo, getWeightText } from '@/lib/shipping-label-options';
 import { generateQrMatrix } from '@/lib/qrcode';
+import { code128Bars } from '@/lib/barcode128';
 import type { OrderLabelData } from '@/components/labels/OrderLabel80x90';
 
 // Direct PDF-byte generation, used only for web. window.print() (via an iframe or
@@ -318,85 +319,47 @@ export interface InventoryLabelPdfData {
 const CHAR_WIDTH = { F1: 0.54, F2: 0.6, F3: 0.62 } as const;
 const PT_TO_MM = 1 / MM_TO_PT;
 
-// Breaks a word-less string (a barcode or SKU) into pieces that fit.
-const chunkText = (value: string, maxChars: number): string[] => {
-  const chunks: string[] = [];
-  for (let index = 0; index < value.length; index += Math.max(1, maxChars)) chunks.push(value.slice(index, index + Math.max(1, maxChars)));
-  return chunks.length > 0 ? chunks : [''];
-};
-
-type TextBlock = { text: string; size: number; font: 'F1' | 'F2' | 'F3'; gapBefore: number };
-
-// The product label in the same arrangement as the printed one: a rounded border, the QR code on the left (no frame),
-// and on the right the product name, the variant and the code, all kept inside the border.
+// The product label in the same arrangement as the printed one: a rounded border, the name and variant on top,
+// a Code 128 barcode across the label and the code under it, all kept inside the border.
 const renderInventoryLabelPage = (writer: PdfWriter, item: InventoryLabelPdfData, widthMm: number, heightMm: number) => {
-  const codeText = item.barcode || item.sku;
-  const isLandscape = widthMm >= heightMm;
+  const code = item.barcode || item.sku || item.productName || 'FYLL';
+  const codeLine = item.sku && item.barcode && item.sku !== item.barcode ? `${item.barcode} / ${item.sku}` : code;
   const borderInset = 1.3;
-  const padding = 2;
+  const padX = 1.6;
 
   writer.drawRoundedRect(mm(borderInset), mm(borderInset), mm(widthMm - borderInset * 2), mm(heightMm - borderInset * 2), mm(1.5));
 
-  const innerLeft = borderInset + padding;
-  const innerRight = widthMm - borderInset - padding;
-  const innerTop = heightMm - borderInset - padding;
-  const innerBottom = borderInset + padding;
-  const qrMm = isLandscape ? Math.max(14, Math.min(heightMm - 8, 22)) : Math.max(14, Math.min(widthMm - 8, 24));
-  const quietMm = 0.8;
-
-  const qrLeft = isLandscape ? innerLeft : (widthMm - qrMm) / 2;
-  const qrBottom = isLandscape ? (heightMm - qrMm) / 2 : innerTop - qrMm;
-  writer.drawQr(codeText || item.productName, mm(qrLeft + quietMm), mm(qrBottom + quietMm), mm(qrMm - quietMm * 2));
-
-  // Text area: beside the QR (landscape) or under it (portrait).
-  const textLeft = isLandscape ? qrLeft + qrMm + 2.2 : innerLeft;
-  const textWidth = Math.max(8, innerRight - textLeft);
-  const titleSize = widthMm >= 50 ? 10 : 8.5;
-  // The SKU and the barcode number each get their own line, so a number is never split in the middle.
-  const codeLines = [item.sku && item.sku !== codeText ? item.sku : '', codeText].filter(Boolean);
-
-  const fits = (font: 'F1' | 'F2' | 'F3', size: number) => Math.max(3, Math.floor(textWidth / (CHAR_WIDTH[font] * size * PT_TO_MM)));
-  const blocks: TextBlock[] = [];
-  // Picks the largest size at which the text fits in `maxLines` lines; if even the smallest does not, it is shortened
-  // with "..." so nothing runs outside the label.
-  const fitText = (text: string, font: 'F1' | 'F2' | 'F3', sizes: number[], maxLines: number) => {
-    for (const size of sizes) {
-      const perLine = fits(font, size);
-      const lines = wrapText(text, perLine);
-      if (lines.length <= maxLines && lines.every((line) => line.length <= perLine)) return { size, lines };
-    }
-    const size = sizes[sizes.length - 1];
-    const perLine = fits(font, size);
-    const lines = wrapText(text, perLine).slice(0, maxLines).map((line) => limitText(line, perLine));
-    const last = lines.length - 1;
-    if (last >= 0) lines[last] = `${limitText(lines[last], Math.max(1, perLine - 3)).trimEnd()}...`;
-    return { size, lines };
+  const innerLeft = borderInset + padX + 0.4;
+  const innerWidth = widthMm - innerLeft * 2;
+  const innerTop = heightMm - borderInset - 1.2;
+  const fits = (font: 'F1' | 'F2' | 'F3', size: number) => Math.max(3, Math.floor(innerWidth / (CHAR_WIDTH[font] * size * PT_TO_MM)));
+  const centred = (text: string, font: 'F1' | 'F2' | 'F3', size: number, baseline: number) => {
+    const line = text.length > fits(font, size) ? `${limitText(text, fits(font, size) - 3).trimEnd()}...` : text;
+    const estimated = line.length * CHAR_WIDTH[font] * size * PT_TO_MM;
+    writer.drawText(mm(innerLeft + Math.max(0, (innerWidth - estimated) / 2)), mm(baseline), size, line, 'black', font);
   };
-  const title = fitText(item.productName || item.sku || codeText, 'F2', [titleSize, 8.5, 7.5, 6.5], 2);
-  title.lines.forEach((line) => blocks.push({ text: line, size: title.size, font: 'F2', gapBefore: 0 }));
-  if (item.variantName) {
-    const variant = fitText(item.variantName, 'F2', [7.5, 6.5, 6], 2);
-    variant.lines.forEach((line, index) => blocks.push({ text: line, size: variant.size, font: 'F2', gapBefore: index === 0 ? 0.8 : 0 }));
-  }
-  codeLines.slice(0, 2).forEach((codeLine, index) => {
-    blocks.push({ text: limitText(codeLine, fits('F3', 5.5)), size: 5.5, font: 'F3', gapBefore: index === 0 ? 1 : 0 });
-  });
 
-  const lineHeight = (size: number) => size * PT_TO_MM * 1.2;
-  const totalHeight = blocks.reduce((sum, block) => sum + block.gapBefore + lineHeight(block.size), 0);
-  // Landscape: centred beside the QR. Portrait: starts right under it, but never below the border.
-  let cursorTop = isLandscape ? heightMm / 2 + totalHeight / 2 : Math.min(qrBottom - 1.5, innerTop);
-  if (!isLandscape && cursorTop - totalHeight < innerBottom) cursorTop = innerBottom + totalHeight;
+  // Barcode: whole printer dots (0.125 mm) per module so every bar prints the same width.
+  const { bars, totalModules } = code128Bars(code, 0);
+  const dotsPerModule = Math.min(4, Math.floor((innerWidth * 8) / totalModules));
+  const moduleMm = dotsPerModule >= 1 ? dotsPerModule / 8 : innerWidth / totalModules;
+  const barsWidth = totalModules * moduleMm;
+  const barsLeft = (widthMm - barsWidth) / 2;
+  const barHeight = Math.max(7, Math.min(12, heightMm * 0.32));
+  const codeBaseline = borderInset + 1.6;
+  const barsBottom = codeBaseline + 6 * PT_TO_MM + 0.6;
+  bars.forEach(([x, w]) => writer.fillRect(mm(barsLeft + x * moduleMm), mm(barsBottom), mm(w * moduleMm), mm(barHeight)));
+  centred(codeLine, 'F3', 6, codeBaseline);
 
-  blocks.forEach((block) => {
-    cursorTop -= block.gapBefore;
-    const lineH = lineHeight(block.size);
-    const baseline = cursorTop - block.size * PT_TO_MM * 0.9;
-    const estimated = block.text.length * CHAR_WIDTH[block.font] * block.size * PT_TO_MM;
-    const x = isLandscape ? textLeft : textLeft + Math.max(0, (textWidth - estimated) / 2);
-    writer.drawText(mm(x), mm(baseline), block.size, block.text, 'black', block.font);
-    cursorTop -= lineH;
-  });
+  // Name (and variant) centred in the space above the barcode.
+  const titleSize = widthMm >= 50 ? 9 : 8;
+  const subSize = 6.5;
+  const blockHeight = (titleSize + (item.variantName ? subSize + 1.5 : 0)) * PT_TO_MM;
+  const spaceTop = innerTop;
+  const spaceBottom = barsBottom + barHeight;
+  const blockTop = spaceBottom + (spaceTop - spaceBottom + blockHeight) / 2;
+  centred(item.productName || item.sku || code, 'F2', titleSize, blockTop - titleSize * PT_TO_MM * 0.85);
+  if (item.variantName) centred(item.variantName, 'F2', subSize, blockTop - (titleSize + 1.5 + subSize * 0.85) * PT_TO_MM);
 };
 
 const buildInventoryPdfBytes = (

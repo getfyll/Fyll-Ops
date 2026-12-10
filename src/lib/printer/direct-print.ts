@@ -1,7 +1,8 @@
 // Queue a label HTML document for direct Bluetooth printing. <DirectPrintHost /> (mounted once in the
 // root layout) renders each label page, turns it into dots and sends it to the saved printer.
 import { create } from 'zustand';
-import { getSavedPrinter, type SavedPrinter } from './ble-printer';
+import { buildProductLabelsHtml } from '@/lib/product-label-html';
+import { getSavedPrinter, type PrinterRole, type SavedPrinter } from './ble-printer';
 
 export interface DirectPrintJob {
   id: number;
@@ -9,6 +10,7 @@ export interface DirectPrintJob {
   widthMm: number;
   heightMm: number;
   printer: SavedPrinter;
+  role: PrinterRole;
   resolve: () => void;
   reject: (error: Error) => void;
 }
@@ -26,11 +28,11 @@ export const useDirectPrintStore = create<DirectPrintState>((set) => ({
 let nextJobId = 1;
 
 /**
- * Print label HTML (one or more `.page` elements) straight to the saved Bluetooth printer.
- * Returns false when no printer is set up, so callers can fall back to the system print dialog.
+ * Print label HTML (one or more `.page` elements) straight to the Bluetooth printer saved for this
+ * kind of label. Returns false when none is set up, so callers can fall back to the print dialog.
  */
-export async function printHtmlDirect(html: string, size: { widthMm: number; heightMm: number }): Promise<boolean> {
-  const printer = await getSavedPrinter();
+export async function printHtmlDirect(html: string, size: { widthMm: number; heightMm: number }, role: PrinterRole = 'shipping'): Promise<boolean> {
+  const printer = await getSavedPrinter(role);
   if (!printer) return false;
   if (useDirectPrintStore.getState().job) throw new Error('A print is already in progress.');
   await new Promise<void>((resolve, reject) => {
@@ -40,6 +42,7 @@ export async function printHtmlDirect(html: string, size: { widthMm: number; hei
       widthMm: size.widthMm,
       heightMm: size.heightMm,
       printer,
+      role,
       resolve,
       reject,
     });
@@ -60,3 +63,12 @@ p{font-size:11pt;line-height:1.4}
 <div class="bar">TEST LABEL</div>
 <p>Printer: ${printerName.replace(/[<>&]/g, '')}<br>Printed straight from the Fyll app over Bluetooth.<br>${new Date().toLocaleString()}</p>
 </div></div></body></html>`;
+
+export const PRODUCT_TEST_LABEL_SIZE = { widthMm: 50, heightMm: 30 };
+
+export const buildTestProductLabelHtml = (printerName: string): string => buildProductLabelsHtml([{
+  title: 'Fyll test label',
+  variant: printerName.replace(/[<>&]/g, ''),
+  code: 'FYLL-TEST-01',
+  codeLine: 'FYLL-TEST-01',
+}], PRODUCT_TEST_LABEL_SIZE);

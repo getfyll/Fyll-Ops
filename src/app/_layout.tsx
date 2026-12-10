@@ -44,6 +44,7 @@ import { WhatsNewModal } from '@/components/WhatsNewModal';
 import { useWhatsNew } from '@/hooks/useWhatsNew';
 import { RootErrorBoundary } from '@/components/RootErrorBoundary';
 import { DirectPrintHost } from '@/components/printer/DirectPrintHost';
+import { PrinterSettingsSheet } from '@/components/printer/PrinterSettingsSheet';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useThemeColors } from '@/lib/theme';
 import { FocusBottomNav } from '@/components/FocusBottomNav';
@@ -842,6 +843,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
         <RootMobileBottomNav visible={showRootMobileBottomNav} variant={firstSegment === 'fyll-print' ? 'focus' : (firstSegment === 'partners' || firstSegment === 'partner-bills' || (firstSegment === 'insights' && secondSegment?.startsWith('partner'))) ? 'partners' : firstSegment === 'insights' ? 'business' : 'full'} />
         {showGlobalFloatingActions ? <GlobalFloatingActions /> : null}
         <WhatsNewModal state={whatsNew.state} onDismiss={whatsNew.dismiss} onUpdate={whatsNew.applyUpdate} />
+        <PrinterSettingsSheet />
         <DirectPrintHost />
       </RootErrorBoundary>
     </ThemeProvider>

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { QuickShippingLabelSheet } from '@/components/labels/QuickShippingLabelSheet';
 import { View, Text, ScrollView, Pressable, Linking, Alert, Modal, TextInput, KeyboardAvoidingView, Platform, Image, Switch, ActivityIndicator } from 'react-native';
 import { ReplacementBanner, CaseReplacementRows } from '@/components/ReplacementLinks';
 import { OrderCaseChip, isCaseOpen, type OrderCaseState } from '@/components/OrderCaseChip';
@@ -282,6 +283,7 @@ export default function OrderDetailScreen() {
   const [draft, setDraft] = useState<Partial<Order>>({});
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isSendingToWoo, setIsSendingToWoo] = useState(false);
+  const [showLabelSheet, setShowLabelSheet] = useState(false);
   const [isLinkingWooOrder, setIsLinkingWooOrder] = useState(false);
   const [notifyWooCustomer, setNotifyWooCustomer] = useState(false);
   const [wooReferenceDraft, setWooReferenceDraft] = useState('');
@@ -1641,11 +1643,8 @@ export default function OrderDetailScreen() {
     }
   };
 
-  const handlePrintLabel = () => {
-    const carrierName = order.logistics?.carrierName?.trim();
-    const carrierQuery = carrierName ? `&carrierName=${encodeURIComponent(carrierName)}` : '';
-    router.push(`/order-label-preview?orderId=${order.id}${carrierQuery}`);
-  };
+  // Opens the quick label sheet (print now, add to queue, or more options).
+  const handlePrintLabel = () => setShowLabelSheet(true);
 
   const handleUpdatePrescription = (prescription: PrescriptionInfo | undefined) => {
     mergeDraftUpdates({ prescription });
@@ -4827,6 +4826,12 @@ export default function OrderDetailScreen() {
           </View>
         </View>
       )}
+      <QuickShippingLabelSheet
+        order={order}
+        visible={showLabelSheet}
+        onClose={() => setShowLabelSheet(false)}
+        onDone={(message) => showToast('success', message)}
+      />
     </View>
   );
 }

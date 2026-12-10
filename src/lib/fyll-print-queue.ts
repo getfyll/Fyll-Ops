@@ -1,5 +1,5 @@
 import { storage } from '@/lib/storage';
-import { generateQrSvg } from '@/lib/qrcode';
+import { buildProductLabelsHtml } from '@/lib/product-label-html';
 import type { Product, ProductVariant } from '@/lib/state/fyll-store';
 import type { OrderLabelData } from '@/components/labels/OrderLabel80x90';
 import { FYLL_WORDMARK_DATA_URI } from '@/lib/fyll-wordmark';
@@ -109,6 +109,13 @@ const EMPTY_PRINT_QUEUE: FyllPrintQueueState = {
 
 const printQueueCache = new Map<string, FyllPrintQueueState>();
 
+// Lets the nav badge update the moment anything is queued, printed or cleared.
+const queueListeners = new Set<() => void>();
+export const subscribeFyllPrintQueue = (listener: () => void) => {
+  queueListeners.add(listener);
+  return () => { queueListeners.delete(listener); };
+};
+
 export const getCachedFyllPrintQueue = (businessId?: string | null): FyllPrintQueueState | undefined => (
   printQueueCache.get(getFyllPrintQueueStorageKey(businessId))
 );
@@ -165,6 +172,7 @@ export const saveFyllPrintQueue = async (queue: FyllPrintQueueState, businessId?
   const storageKey = getFyllPrintQueueStorageKey(businessId);
   await storage.setItem(storageKey, JSON.stringify(queue));
   printQueueCache.set(storageKey, queue);
+  queueListeners.forEach((listener) => listener());
 };
 
 export const addFyllPrintQueueItem = async (item: FyllPrintQueueItem, businessId?: string | null): Promise<FyllPrintQueueState> => {
@@ -189,6 +197,22 @@ export const removeFyllPrintQueueItem = async (
     ...queue,
     [category]: queue[category].filter((item) => item.id !== itemId),
   };
+  await saveFyllPrintQueue(nextQueue, businessId);
+  return nextQueue;
+};
+
+/** Take printed items out of a queue. */
+export const removeFyllPrintQueueItems = async (
+  category: FyllPrintCategory,
+  itemIds: string[],
+  businessId?: string | null,
+): Promise<FyllPrintQueueState> => {
+  const remove = new Set(itemIds);
+  const queue = await getFyllPrintQueue(businessId);
+  const nextQueue = {
+    ...queue,
+    [category]: (queue[category] as FyllPrintQueueItem[]).filter((item) => !remove.has(item.id)),
+  } as FyllPrintQueueState;
   await saveFyllPrintQueue(nextQueue, businessId);
   return nextQueue;
 };
@@ -304,117 +328,17 @@ export const createShippingPrintQueueItem = (input: {
 
 export const mmToPrintPoints = (mm: number) => Math.round(mm * 2.83465);
 
-export const buildInventoryQueueHtml = (queuedItems: FyllPrintInventoryItem[]): string => {
-  const size = INVENTORY_QUEUE_LABEL_SIZE;
-  const qrSizeMm = 20;
-  const items = expandInventoryCopies(queuedItems);
-  const labels = items.map((item, index) => {
-    const qrSvg = item.barcode ? generateQrSvg(item.barcode, Math.round(qrSizeMm * 1.8)) : '';
-    const pageBreak = index < items.length - 1 ? 'page-break-after: always;' : '';
-    const codeText = item.barcode || item.sku;
-    const codeLine = item.sku && item.barcode && item.sku !== item.barcode ? `${item.sku} · ${item.barcode}` : codeText;
-    return `
-      <div class="label-page" style="${pageBreak}">
-        <div class="label">
-          <table class="row-table"><tr>
-            <td class="qr-cell">
-              <div class="qr-wrap">${qrSvg.replace('<svg ', '<svg class="qr" ')}</div>
-            </td>
-            <td class="text-cell">
-              <div class="title">${escapeHtml(item.productName)}</div>
-              ${item.variantName ? `<div class="variant">${escapeHtml(item.variantName)}</div>` : ''}
-              ${codeLine ? `<div class="code-line">${escapeHtml(codeLine)}</div>` : ''}
-            </td>
-          </tr></table>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <style>
-          @page { size: ${size.widthMm}mm ${size.heightMm}mm; margin: 0; }
-          *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-          body {
-            font-family: Arial, Helvetica, sans-serif;
-            width: ${size.widthMm}mm;
-            height: ${size.heightMm}mm;
-            background: #fff;
-            color: #000;
-          }
-          /*
-            Layout uses a plain HTML table, not Flexbox or CSS Grid — iOS's native print/PDF
-            export pipeline (used when saving to Files or sharing a PDF from the system print
-            sheet) has proven unreliable with both. Tables are the one technique with truly
-            universal support across PDF renderers.
-          */
-          .label-page {
-            width: ${size.widthMm}mm;
-            height: ${size.heightMm}mm;
-            padding: 1.3mm;
-            overflow: hidden;
-          }
-          .label-page:last-child { page-break-after: auto; }
-          .label {
-            width: 100%;
-            height: 100%;
-            border: 0.4mm solid #000;
-            border-radius: 1.5mm;
-            padding: 1.5mm 2mm;
-            overflow: hidden;
-          }
-          .row-table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
-          .row-table td { vertical-align: middle; padding: 0; }
-          .qr-cell { width: ${qrSizeMm + 4}mm; text-align: center; }
-          .qr-wrap { width: ${qrSizeMm}mm; height: ${qrSizeMm}mm; margin: 0 auto; }
-          .qr { width: 100%; height: 100%; display: block; }
-          .text-cell { padding-left: 2.2mm; overflow: hidden; }
-          .title {
-            font-size: 10pt;
-            font-weight: 800;
-            letter-spacing: -0.1px;
-            color: #000;
-            line-height: 1.1;
-            overflow-wrap: anywhere;
-            overflow: hidden;
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-          }
-          .variant {
-            font-size: 7.5pt;
-            font-weight: 700;
-            color: #444;
-            line-height: 1.2;
-            margin-top: 0.8mm;
-            overflow: hidden;
-            overflow-wrap: anywhere;
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-          }
-          .code-line {
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 5.5pt;
-            font-weight: 600;
-            letter-spacing: 0.2px;
-            color: #555;
-            line-height: 1.25;
-            margin-top: 1mm;
-            overflow-wrap: anywhere;
-            overflow: hidden;
-          }
-        </style>
-      </head>
-      <body>${labels}</body>
-    </html>
-  `;
-};
+export const buildInventoryQueueHtml = (queuedItems: FyllPrintInventoryItem[]): string => (
+  buildProductLabelsHtml(expandInventoryCopies(queuedItems).map((item) => {
+    const code = item.barcode || item.sku;
+    return {
+      title: item.productName,
+      variant: item.variantName || undefined,
+      code,
+      codeLine: item.sku && item.barcode && item.sku !== item.barcode ? `${item.barcode} · ${item.sku}` : code,
+    };
+  }), INVENTORY_QUEUE_LABEL_SIZE)
+);
 
 // The shipping label markup and styles are shared with the single-label print (OrderLabel80x90.tsx), so a label printed
 // from the queue is identical to one printed from the order.

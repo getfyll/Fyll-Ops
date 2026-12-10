@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { QuickShippingLabelSheet } from '@/components/labels/QuickShippingLabelSheet';
 import {
   View,
   Text,
@@ -199,6 +200,7 @@ export function OrderDetailPanel({ orderId, onClose, disableRootFlex = false }: 
   const { woocommerceStoreUrl, woocommerceConsumerKey, woocommerceConsumerSecret, hasWooCommerceConnection, pickupSettings: businessPickupSettings } = useBusinessSettings();
   const { currencySymbol } = useBusinessCurrency();
   const [pendingCancelOrder, setPendingCancelOrder] = useState(false);
+  const [showLabelSheet, setShowLabelSheet] = useState(false);
   const [pendingDeleteOrder, setPendingDeleteOrder] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showFulfillmentModal, setShowFulfillmentModal] = useState(false);
@@ -1167,11 +1169,8 @@ export function OrderDetailPanel({ orderId, onClose, disableRootFlex = false }: 
     );
   };
 
-  const handlePrintLabel = () => {
-    const carrierName = order.logistics?.carrierName?.trim();
-    const carrierQuery = carrierName ? `&carrierName=${encodeURIComponent(carrierName)}` : '';
-    router.push(`/order-label-preview?orderId=${order.id}${carrierQuery}`);
-  };
+  // Opens the quick label sheet (print now, add to queue, or more options).
+  const handlePrintLabel = () => setShowLabelSheet(true);
 
   const handleCopyThreadMessage = async () => {
     setShowHeaderActionMenu(false);
@@ -3197,6 +3196,12 @@ export function OrderDetailPanel({ orderId, onClose, disableRootFlex = false }: 
           </View>
         </View>
       )}
+      <QuickShippingLabelSheet
+        order={order}
+        visible={showLabelSheet}
+        onClose={() => setShowLabelSheet(false)}
+        onDone={(message) => showToast('success', message)}
+      />
     </View>
   );
 }

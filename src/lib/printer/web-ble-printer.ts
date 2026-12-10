@@ -67,7 +67,7 @@ const PRINTER_FILTERS = [
   ...PRINTER_NAME_PREFIXES.map((namePrefix) => ({ namePrefix })),
 ];
 
-let current: WebBleDevice | null = null;
+const known = new Map<string, WebBleDevice>();
 let link: { device: WebBleDevice; characteristic: WebBleCharacteristic; chunkSize: number } | null = null;
 
 /** Opens the browser's Bluetooth chooser. Must be called straight from a tap. */
@@ -78,8 +78,7 @@ export async function requestWebPrinter(options?: { showAll?: boolean }): Promis
     const device = await bluetooth.requestDevice(options?.showAll
       ? { acceptAllDevices: true, optionalServices: PRINTER_SERVICES }
       : { filters: PRINTER_FILTERS, optionalServices: PRINTER_SERVICES });
-    current = device;
-    link = null;
+    known.set(device.id, device);
     return device;
   } catch (error) {
     const name = (error as { name?: string })?.name;
@@ -90,13 +89,14 @@ export async function requestWebPrinter(options?: { showAll?: boolean }): Promis
 
 /** The printer device this browser tab can already use, without asking again. */
 export async function getKnownWebPrinter(id: string): Promise<WebBleDevice | null> {
-  if (current?.id === id) return current;
+  const cached = known.get(id);
+  if (cached) return cached;
   const bluetooth = getBluetooth();
   if (!bluetooth?.getDevices) return null;
   try {
     const devices = await bluetooth.getDevices();
     const match = devices.find((device) => device.id === id) ?? null;
-    if (match) current = match;
+    if (match) known.set(id, match);
     return match;
   } catch {
     return null;

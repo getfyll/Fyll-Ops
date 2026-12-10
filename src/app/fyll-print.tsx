@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { openPrinterSheet } from '@/components/printer/PrinterSettingsSheet';
 import { ActivityIndicator, Modal, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Check, ChevronLeft, ChevronRight, Clock3, Download, Minus, Package, Plus, Printer, Trash2, Truck, X } from 'lucide-react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import * as Print from 'expo-print';
@@ -16,14 +17,15 @@ import useFyllStore, { type Order } from '@/lib/state/fyll-store';
 import useAuthStore from '@/lib/state/auth-store';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { prepareOrderLabelData } from '@/utils/printOrderLabel';
-import { generateQrMatrix } from '@/lib/qrcode';
+import { code128Bars } from '@/lib/barcode128';
+import { ProductLabelPreview } from '@/components/labels/ProductLabelPreview';
 import { expandParcels, getShippingLabelFileBase } from '@/lib/shipping-label-options';
 import { OrderLabel80x90Preview, type OrderLabelData } from '@/components/labels/OrderLabel80x90';
 import { formatAddressValue } from '@/lib/format-address';
 import { downloadInventoryLabelPdf, downloadShippingLabelPdf } from '@/lib/shipping-label-pdf';
 import { printHtmlOnWeb } from '@/lib/print-html-web';
 import { printHtmlDirect } from '@/lib/printer/direct-print';
-import { canPrintDirect } from '@/lib/printer/ble-printer';
+import { canPrintDirect, type PrinterRole } from '@/lib/printer/ble-printer';
 import { useSavedPrinter } from '@/lib/printer/useSavedPrinter';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 import {
@@ -41,6 +43,7 @@ import {
   INVENTORY_QUEUE_LABEL_SIZE,
   mmToPrintPoints,
   recordFyllPrintHistory,
+  removeFyllPrintQueueItems,
   removeFyllPrintQueueItem,
   SHIPPING_QUEUE_LABEL_SIZE,
   expandInventoryCopies,
@@ -54,6 +57,9 @@ type PendingPrintAction = 'print' | 'download';
 type PrintViewMode = 'queue' | 'history';
 
 const CATEGORY_OPTIONS: FyllPrintCategory[] = ['shipping', 'inventory'];
+
+// Shipping labels and product labels can each have their own Bluetooth printer.
+const activeCategoryForPrinter = (category: FyllPrintCategory): PrinterRole => (category === 'inventory' ? 'product' : 'shipping');
 
 const getCategorySize = (category: FyllPrintCategory) => (
   category === 'inventory' ? INVENTORY_QUEUE_LABEL_SIZE : SHIPPING_QUEUE_LABEL_SIZE
@@ -135,23 +141,19 @@ const isDispatchOrder = (order: Order) => {
   );
 };
 
-// A small real QR code for the list thumbnails. All the squares are drawn as one path, so a long queue stays light.
-const qrPathCache = new Map<string, { d: string; size: number }>();
-function QrMini({ code, size }: { code: string; size: number }) {
+// A small real barcode for the list thumbnails, drawn as one path so a long queue stays light.
+const barPathCache = new Map<string, { d: string; width: number }>();
+function BarcodeMini({ code, size }: { code: string; size: number }) {
   const shape = useMemo(() => {
-    const cached = qrPathCache.get(code);
+    const cached = barPathCache.get(code);
     if (cached) return cached;
-    const matrix = generateQrMatrix(code);
-    let d = '';
-    matrix.forEach((row, y) => row.forEach((filled, x) => {
-      if (filled) d += `M${x} ${y}h1v1h-1z`;
-    }));
-    const next = { d, size: matrix.length };
-    qrPathCache.set(code, next);
+    const { bars, totalModules } = code128Bars(code);
+    const next = { d: bars.map(([x, w]) => `M${x} 0h${w}v10h-${w}z`).join(''), width: totalModules };
+    barPathCache.set(code, next);
     return next;
   }, [code]);
   return (
-    <Svg width={size} height={size} viewBox={`0 0 ${shape.size} ${shape.size}`}>
+    <Svg width={size} height={size * 0.7} viewBox={`0 0 ${shape.width} 10`} preserveAspectRatio="none">
       <Path d={shape.d} fill="#111111" />
     </Svg>
   );
@@ -175,7 +177,6 @@ export default function FyllPrintScreen() {
   const palette = usePaymentsPalette();
   const router = useRouter();
   const tabBarHeight = useTabBarHeight();
-  const savedPrinter = useSavedPrinter();
   const { isDesktop } = useBreakpoint();
   const orders = useFyllStore((s) => s.orders);
   const businessId = useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
@@ -189,6 +190,8 @@ export default function FyllPrintScreen() {
     returnAddress,
   } = useBusinessSettings();
   const [activeCategory, setActiveCategory] = useState<FyllPrintCategory>('shipping');
+  const printerRole = activeCategoryForPrinter(activeCategory);
+  const savedPrinter = useSavedPrinter(printerRole);
   const [queue, setQueue] = useState<FyllPrintQueueState>(() => cachedQueue ?? ({
     inventory: [],
     shipping: [],
@@ -204,6 +207,8 @@ export default function FyllPrintScreen() {
   const [isLoading, setIsLoading] = useState(() => !cachedQueue);
   const [pendingAction, setPendingAction] = useState<PendingPrintAction | null>(null);
   const [isWorking, setIsWorking] = useState(false);
+  // After a print we can't confirm (print dialog or PDF), ask whether to take those items off the queue.
+  const [printedCheck, setPrintedCheck] = useState<{ category: FyllPrintCategory; ids: string[]; count: number; action: PendingPrintAction } | null>(null);
   const [isAddingDispatchOrders, setIsAddingDispatchOrders] = useState(false);
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
 
@@ -287,7 +292,7 @@ export default function FyllPrintScreen() {
 
       let historyAction: PendingPrintAction = action;
       // A Bluetooth label printer is set up (app, or Chrome/Edge on the web): print straight to it.
-      const printedDirect = action === 'print' && activeCategory === 'shipping' && await printHtmlDirect(html, size);
+      const printedDirect = action === 'print' && await printHtmlDirect(html, size, printerRole);
       if (printedDirect) {
         // Sent to the printer.
       } else if (Platform.OS === 'web' && action === 'print' && isDesktop) {
@@ -346,7 +351,16 @@ export default function FyllPrintScreen() {
           });
         }
       }
-      const nextQueue = await recordFyllPrintHistory(activeCategory, historyAction, selectedLabelCount, businessId);
+      let nextQueue = await recordFyllPrintHistory(activeCategory, historyAction, selectedLabelCount, businessId);
+      const printedIds = selectedPrintItems.map((item) => item.id);
+      if (printedDirect) {
+        // The printer confirmed it received the labels: take them off the queue.
+        nextQueue = await removeFyllPrintQueueItems(activeCategory, printedIds, businessId);
+        setSelectedQueueItemIds((current) => ({ ...current, [activeCategory]: [] }));
+        setPrintedCheck(null);
+      } else {
+        setPrintedCheck({ category: activeCategory, ids: printedIds, count: selectedLabelCount, action: historyAction });
+      }
       setQueue(nextQueue);
     } catch (error) {
       console.log('FYLL Print batch error:', error);
@@ -568,7 +582,7 @@ export default function FyllPrintScreen() {
 
   const printerButton = !canPrintDirect ? null : (
     <Pressable
-      onPress={() => router.push('/printer-settings')}
+      onPress={() => openPrinterSheet(printerRole)}
       accessibilityRole="button"
       accessibilityLabel="Label printer settings"
       style={(state) => ({
@@ -616,23 +630,15 @@ export default function FyllPrintScreen() {
 
     const large = scale === 'large';
     const code = item.barcode || item.sku || 'fyll';
-    const matrix = generateQrMatrix(code);
-    const qr = large ? 96 : 52;
     return (
-      <View style={{ width: large ? 280 : 170, maxWidth: '100%', aspectRatio: item.labelSize.widthMm / item.labelSize.heightMm, borderRadius: 10, backgroundColor: '#FFFFFF', padding: large ? 14 : 9, flexDirection: 'row', alignItems: 'center', gap: large ? 14 : 8, shadowColor: '#000000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.35, shadowRadius: 18, elevation: 6 }}>
-        <Svg width={qr} height={qr} viewBox={`0 0 ${matrix.length} ${matrix.length}`}>
-          {matrix.map((row, rowIndex) => row.map((filled, colIndex) => (
-            filled ? <Rect key={`${rowIndex}-${colIndex}`} x={colIndex} y={rowIndex} width={1} height={1} fill="#000000" /> : null
-          )))}
-        </Svg>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ color: '#111111', fontSize: large ? 20 : 12, fontWeight: '800', letterSpacing: -0.2 }} numberOfLines={2}>{item.productName}</Text>
-          {item.variantName ? <Text style={{ color: '#444444', fontSize: large ? 12 : 8, fontWeight: '600' }} numberOfLines={2}>{item.variantName}</Text> : null}
-          <Text style={{ color: '#666666', fontSize: large ? 10 : 7, fontFamily: Platform.OS === 'web' ? 'ui-monospace, Menlo, monospace' : Platform.OS === 'ios' ? 'Menlo' : 'monospace', marginTop: 2 }} numberOfLines={2}>
-            {item.sku && item.barcode && item.sku !== item.barcode ? `${item.sku} · ${item.barcode}` : code}
-          </Text>
-        </View>
-      </View>
+      <ProductLabelPreview
+        title={item.productName}
+        sub={item.variantName || undefined}
+        code={code}
+        codeLine={item.sku && item.barcode && item.sku !== item.barcode ? `${item.barcode} · ${item.sku}` : code}
+        width={large ? 280 : 170}
+        aspectRatio={item.labelSize.widthMm / item.labelSize.heightMm}
+      />
     );
   };
 
@@ -730,7 +736,7 @@ export default function FyllPrintScreen() {
           <View style={{ width: 60, height: 36, borderRadius: 5, backgroundColor: '#FFFFFF', paddingHorizontal: 5, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             {item.category === 'inventory' ? (
               <>
-                <QrMini code={item.barcode || item.sku || 'fyll'} size={26} />
+                <BarcodeMini code={item.barcode || item.sku || 'fyll'} size={26} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <View style={{ height: 3, width: '90%', backgroundColor: '#111111' }} />
                   <View style={{ height: 2, width: '65%', backgroundColor: '#888888' }} />
@@ -891,7 +897,7 @@ export default function FyllPrintScreen() {
   const renderPrinterCard = () => (
     <Pressable
       disabled={!canPrintDirect}
-      onPress={() => router.push('/printer-settings')}
+      onPress={() => openPrinterSheet(printerRole)}
       accessibilityRole="button"
       style={({ pressed }) => ({ ...cardStyle, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.75 : 1 })}
     >
@@ -900,10 +906,10 @@ export default function FyllPrintScreen() {
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={{ color: palette.text, fontSize: isDesktop ? 14.5 : 12, fontWeight: '500' }}>
-          {activeCategory === 'shipping' && savedPrinter ? savedPrinter.name : 'Label printer'}
+          {savedPrinter ? savedPrinter.name : 'Label printer'}
         </Text>
         <Text style={{ color: palette.faint, fontSize: isDesktop ? 12.5 : 10 }}>
-          {activeCategory === 'shipping' && savedPrinter
+          {savedPrinter
             ? `${categorySize.label.replace('x', ' × ')} roll · prints straight to this printer`
             : `${categorySize.label.replace('x', ' × ')} roll · pick the printer in the print dialog`}
         </Text>
@@ -911,13 +917,49 @@ export default function FyllPrintScreen() {
     </Pressable>
   );
 
+  const confirmPrinted = async (remove: boolean) => {
+    const check = printedCheck;
+    setPrintedCheck(null);
+    if (!check || !remove) return;
+    const nextQueue = await removeFyllPrintQueueItems(check.category, check.ids, businessId);
+    setQueue(nextQueue);
+    setSelectedQueueItemIds((current) => ({ ...current, [check.category]: [] }));
+  };
+
+  const renderPrintedCheck = () => (printedCheck && printedCheck.category === activeCategory ? (
+    <View style={{ ...cardStyle, padding: 16, gap: 12, borderColor: palette.nudgeBorder, backgroundColor: palette.nudgeBg }}>
+      <Text style={{ color: palette.text, fontSize: 14.5, fontWeight: '600' }}>
+        {printedCheck.action === 'download' ? 'Did the downloaded labels print?' : 'Did they print?'}
+      </Text>
+      <Text style={{ color: palette.muted, fontSize: 13, lineHeight: 19 }}>
+        Remove the {printedCheck.count} printed label{printedCheck.count === 1 ? '' : 's'} from the queue so nothing gets printed twice.
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Pressable
+          onPress={() => void confirmPrinted(true)}
+          accessibilityRole="button"
+          style={(state) => ({ flex: 1, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) || state.pressed ? FYLL_LIME_HOVER : FYLL_LIME })}
+        >
+          <Text style={{ color: FYLL_LIME_INK, fontSize: 14, ...buttonLabelStyle }}>Yes, remove from queue</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => void confirmPrinted(false)}
+          accessibilityRole="button"
+          style={(state) => ({ height: 44, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.outline, backgroundColor: isHovered(state) || state.pressed ? palette.softFill : 'transparent' })}
+        >
+          <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Keep</Text>
+        </Pressable>
+      </View>
+    </View>
+  ) : null);
+
   const renderReadyCard = () => {
     const canAct = selectedPrintCount > 0 && !isWorking;
     // Print is the main button on desktop, in the app, and wherever a Bluetooth printer is set up for
     // shipping labels. Phone browsers without one download a PDF (their print dialogs are unreliable).
-    const printsFirst = isDesktop || Platform.OS !== 'web' || (activeCategory === 'shipping' && Boolean(savedPrinter));
+    const printsFirst = isDesktop || Platform.OS !== 'web' || Boolean(savedPrinter);
     const primaryAction: PendingPrintAction = printsFirst ? 'print' : 'download';
-    const directLine = activeCategory === 'shipping' && savedPrinter ? `Prints straight to ${savedPrinter.name}` : null;
+    const directLine = savedPrinter ? `Prints straight to ${savedPrinter.name}` : null;
     return (
       <View style={{ ...cardStyle, padding: 18, gap: 14 }}>
         <View style={{ gap: 4 }}>
@@ -1083,6 +1125,7 @@ export default function FyllPrintScreen() {
               <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
                 <View style={{ flex: 1, minWidth: 0 }}>{renderQueueList()}</View>
                 <View style={{ width: 340, gap: 14 }}>
+                  {renderPrintedCheck()}
                   {renderReadyCard()}
                   {renderPreviewCard()}
                   {renderPrinterCard()}
@@ -1090,6 +1133,7 @@ export default function FyllPrintScreen() {
               </View>
             ) : (
               <View style={{ gap: 16 }}>
+                {renderPrintedCheck()}
                 {renderReadyCard()}
                 {renderQueueList()}
                 {renderPreviewCard()}
