@@ -1,4 +1,5 @@
 import React from 'react';
+import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useMobileNavMetrics } from '@/lib/tab-bar-style';
@@ -23,7 +24,6 @@ export function FocusBottomNav({ items, onHome }: { items: FocusNavItem[]; onHom
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const isLight = colors.text.primary !== '#FFFFFF';
-  const activeBg = isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.14)';
   const nav = useMobileNavMetrics();
   const tabBarHeight = nav.barHeight;
   const glassStyle = {
@@ -91,8 +91,8 @@ export function FocusBottomNav({ items, onHome }: { items: FocusNavItem[]; onHom
                 onPress={item.onPress}
                 style={{ flex: 1, height: nav.itemHeight, alignItems: 'center', justifyContent: 'center', ...(noWebFocus ?? {}) }}
               >
-                <View style={{ width: nav.pillWidth, height: nav.pillHeight, marginTop: 2, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: item.active ? activeBg : 'transparent' }}>
-                  <item.Icon size={nav.iconSize} color={color} strokeWidth={item.active ? 2.5 : 2} />
+                <View style={{ width: nav.pillWidth, height: nav.pillHeight, marginTop: 2, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: item.active ? FYLL_LIME : 'transparent' }}>
+                  <item.Icon size={nav.iconSize} color={item.active ? FYLL_LIME_INK : color} strokeWidth={item.active ? 2.5 : 2} />
                   {item.badge && item.badge > 0 ? (
                     <View style={{ position: 'absolute', top: 2, right: 6, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EF4444' }}>
                       <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '700' }}>{item.badge > 99 ? '99+' : item.badge}</Text>

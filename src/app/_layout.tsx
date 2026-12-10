@@ -1,4 +1,5 @@
 import '@/lib/worklets-runtime-kind'; // must stay first: see that file
+import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
 import '@/lib/native-pressable-fix';
 import '@/lib/native-location-shim';
 import { BUSINESS_SWITCH_EVENT, isAnotherTabSwitching } from '@/lib/business-switch-tabs';
@@ -144,7 +145,6 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
   if (!visible) return null;
 
   const isLight = colors.text.primary !== '#FFFFFF';
-  const activeBg = isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.14)';
   const tabBarHeight = nav.barHeight;
   const items = [
     {
@@ -286,12 +286,12 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
                     height: nav.pillHeight,
                     marginTop: 2,
                     borderRadius: 999,
-                    backgroundColor: item.active ? activeBg : 'transparent',
+                    backgroundColor: item.active ? FYLL_LIME : 'transparent',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <item.Icon size={nav.iconSize} color={color} strokeWidth={item.active ? 2.5 : 2} />
+                  <item.Icon size={nav.iconSize} color={item.active ? FYLL_LIME_INK : color} strokeWidth={item.active ? 2.5 : 2} />
                 </View>
                 <Text
                   style={{

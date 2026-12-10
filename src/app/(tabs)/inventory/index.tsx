@@ -1061,13 +1061,14 @@ export default function InventoryScreen() {
               <MenuPill prefix="Sort" value={sortBy} options={sortOptions} onSelect={setSortBy} palette={palette} />
             </View>
           ) : (
-            <>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            // Explicit margin, not the parent's gap: on iPhone the pills were sitting against the search bar.
+            <View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
                 <View style={{ flex: 1, minWidth: 0 }}>{searchField}</View>
                 <FilterButton count={activeFilterCount} onPress={() => setShowFilterMenu(true)} />
               </View>
               {filterPillRow}
-            </>
+            </View>
           )}
 
         </View>

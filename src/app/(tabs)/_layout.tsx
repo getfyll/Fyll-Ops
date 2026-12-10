@@ -1,4 +1,5 @@
 
+import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Tabs, usePathname, useRouter } from 'expo-router';
 import { View, Text, Platform } from 'react-native';
@@ -43,11 +44,10 @@ function TabBarIcon({
   isMobile: boolean;
   offsetY?: number;
 }) {
-  const colors = useThemeColors();
-
   const nav = useMobileNavMetrics();
   if (isMobile) {
-    const isDark = colors.text.primary === '#FFFFFF';
+    // Active tab: Fyll lime pill with dark icon and label.
+    const tint = focused ? FYLL_LIME_INK : color;
     return (
       <View style={{ width: nav.isLarge ? 66 : 50, height: nav.isLarge ? 64 : 50, alignItems: 'center', justifyContent: 'center' }}>
         {focused ? (
@@ -60,17 +60,17 @@ function TabBarIcon({
               bottom: -3,
               left: -12,
               borderRadius: 999,
-              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.08)',
+              backgroundColor: FYLL_LIME,
             }}
           />
         ) : null}
         <View style={{ transform: [{ translateY: offsetY }] }}>
-          <Icon size={nav.iconSize} color={color} strokeWidth={focused ? 2.5 : 2} />
+          <Icon size={nav.iconSize} color={tint} strokeWidth={focused ? 2.5 : 2} />
         </View>
         <Text
           numberOfLines={1}
           style={{
-            color,
+            color: tint,
             fontSize: nav.labelSize,
             lineHeight: nav.labelLineHeight + 1,
             fontWeight: focused ? '700' : '600',
