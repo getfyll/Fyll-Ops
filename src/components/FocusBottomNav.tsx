@@ -1,6 +1,7 @@
 import React from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { useMobileNavMetrics } from '@/lib/tab-bar-style';
 import { LayoutDashboard } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,9 +22,10 @@ export type FocusNavItem = {
 export function FocusBottomNav({ items, onHome }: { items: FocusNavItem[]; onHome: () => void }) {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
-  const isLight = colors.bg.primary === '#FFFFFF';
+  const isLight = colors.text.primary !== '#FFFFFF';
   const activeBg = isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.14)';
-  const tabBarHeight = Platform.OS === 'ios' ? 82 : 76;
+  const nav = useMobileNavMetrics();
+  const tabBarHeight = nav.barHeight;
   const glassStyle = {
     overflow: 'hidden' as const,
     borderWidth: 1,
@@ -51,7 +53,7 @@ export function FocusBottomNav({ items, onHome }: { items: FocusNavItem[]; onHom
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
-        paddingHorizontal: 14,
+        paddingHorizontal: nav.sideInset,
         paddingBottom: Math.max(14, insets.bottom + 6),
       }}
     >
@@ -66,10 +68,10 @@ export function FocusBottomNav({ items, onHome }: { items: FocusNavItem[]; onHom
           tint={isLight ? 'light' : 'dark'}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 7, paddingBottom: Platform.OS === 'ios' ? 12 : 8 }}
         >
-          <View style={{ width: 54, height: 40, marginTop: 2, alignItems: 'center', justifyContent: 'center' }}>
-            <LayoutDashboard size={23} color={colors.tabBar.inactive} strokeWidth={2} />
+          <View style={{ width: nav.pillWidth, height: nav.pillHeight, marginTop: 2, alignItems: 'center', justifyContent: 'center' }}>
+            <LayoutDashboard size={nav.iconSize} color={colors.tabBar.inactive} strokeWidth={2} />
           </View>
-          <Text style={{ color: colors.tabBar.inactive, fontSize: 10, fontWeight: '600', lineHeight: 12, height: 12 }}>Home</Text>
+          <Text style={{ color: colors.tabBar.inactive, fontSize: nav.labelSize, fontWeight: '600', lineHeight: nav.labelLineHeight, height: nav.labelLineHeight }}>Home</Text>
         </BlurView>
       </Pressable>
       <View style={{ flex: 1, height: tabBarHeight, borderRadius: 999, ...glassStyle }}>
@@ -87,17 +89,17 @@ export function FocusBottomNav({ items, onHome }: { items: FocusNavItem[]; onHom
                 accessibilityLabel={item.label}
                 accessibilityState={{ selected: Boolean(item.active) }}
                 onPress={item.onPress}
-                style={{ flex: 1, height: 62, alignItems: 'center', justifyContent: 'center', ...(noWebFocus ?? {}) }}
+                style={{ flex: 1, height: nav.itemHeight, alignItems: 'center', justifyContent: 'center', ...(noWebFocus ?? {}) }}
               >
-                <View style={{ width: 54, height: 40, marginTop: 2, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: item.active ? activeBg : 'transparent' }}>
-                  <item.Icon size={23} color={color} strokeWidth={item.active ? 2.5 : 2} />
+                <View style={{ width: nav.pillWidth, height: nav.pillHeight, marginTop: 2, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: item.active ? activeBg : 'transparent' }}>
+                  <item.Icon size={nav.iconSize} color={color} strokeWidth={item.active ? 2.5 : 2} />
                   {item.badge && item.badge > 0 ? (
                     <View style={{ position: 'absolute', top: 2, right: 6, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EF4444' }}>
                       <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '700' }}>{item.badge > 99 ? '99+' : item.badge}</Text>
                     </View>
                   ) : null}
                 </View>
-                <Text style={{ color, fontSize: 10, fontWeight: item.active ? '700' : '600', lineHeight: 12, height: 12 }}>{item.label}</Text>
+                <Text style={{ color, fontSize: nav.labelSize, fontWeight: item.active ? '700' : '600', lineHeight: nav.labelLineHeight, height: nav.labelLineHeight }}>{item.label}</Text>
               </Pressable>
             );
           })}

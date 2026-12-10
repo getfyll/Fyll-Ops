@@ -17,6 +17,9 @@ import {
   SHIPPING_LABEL_SIZE_PRESETS,
 } from '@/utils/printOrderLabel';
 import * as Haptics from 'expo-haptics';
+import { ChevronRight } from 'lucide-react-native';
+import { canPrintDirect } from '@/lib/printer/ble-printer';
+import { useSavedPrinter } from '@/lib/printer/useSavedPrinter';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { formatAddressValue } from '@/lib/format-address';
 import { MAX_PARCELS, getWeightText } from '@/lib/shipping-label-options';
@@ -24,6 +27,7 @@ import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePay
 
 export default function OrderLabelPreviewScreen() {
   const router = useRouter();
+  const savedPrinter = useSavedPrinter();
   const { isDesktop } = useBreakpoint();
   const { orderId, carrierName } = useLocalSearchParams<{ orderId: string; carrierName?: string }>();
   const orders = useFyllStore((s) => s.orders);
@@ -327,19 +331,35 @@ export default function OrderLabelPreviewScreen() {
     </View>
   );
 
-  // The printer is chosen in the device's print dialog, so the card says that instead of naming one.
+  // With a Bluetooth label printer saved, labels go straight to it; tap the card to set one up.
+  // Otherwise the printer is chosen in the device's print dialog.
   const printerCard = (
     <View style={{ gap: 10 }}>
       {capLabel('Printer')}
-      <View style={{ ...cardStyle, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Pressable
+        disabled={!canPrintDirect}
+        onPress={() => router.push('/printer-settings')}
+        accessibilityRole="button"
+        accessibilityLabel="Label printer settings"
+        style={({ pressed }) => ({ ...cardStyle, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.75 : 1 })}
+      >
         <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.nudgeBg, borderWidth: 1, borderColor: palette.nudgeBorder }}>
           <Printer size={16} color={palette.limeOnSurface} strokeWidth={2} />
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ color: palette.text, fontSize: isWebDesktop ? 14.5 : 12, fontWeight: '500' }}>Choose when you print</Text>
-          <Text style={{ color: palette.faint, fontSize: isWebDesktop ? 12.5 : 10 }}>Pick the shipping printer (4 × 6 roll) in the print dialog.</Text>
+          <Text style={{ color: palette.text, fontSize: isWebDesktop ? 14.5 : 12, fontWeight: '500' }}>
+            {savedPrinter ? savedPrinter.name : canPrintDirect ? 'Set up Bluetooth printer' : 'Choose when you print'}
+          </Text>
+          <Text style={{ color: palette.faint, fontSize: isWebDesktop ? 12.5 : 10 }}>
+            {savedPrinter
+              ? 'Labels print straight to this printer. Tap to change.'
+              : canPrintDirect
+                ? 'Tap to connect your label printer, or pick a printer in the print dialog.'
+                : 'Pick the shipping printer (4 × 6 roll) in the print dialog.'}
+          </Text>
         </View>
-      </View>
+        {canPrintDirect ? <ChevronRight size={18} color={palette.faint} /> : null}
+      </Pressable>
     </View>
   );
 

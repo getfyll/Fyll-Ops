@@ -1,0 +1,216 @@
+// Bluetooth (BLE) connection to a thermal label printer: find it, remember it, send print jobs to it.
+// iOS and Android here; Chrome/Edge on the web go through web-ble-printer.ts.
+import { PermissionsAndroid, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { BleManager as BleManagerType, Characteristic, Device } from 'react-native-ble-plx';
+import { disconnectWebPrinter, isWebBluetoothSupported } from './web-ble-printer';
+
+export interface SavedPrinter {
+  id: string;
+  name: string;
+}
+
+export interface FoundPrinter {
+  id: string;
+  name: string;
+  rssi: number | null;
+  likelyPrinter: boolean;
+}
+
+const SAVED_PRINTER_KEY = 'fyll.labelPrinter.v1';
+
+// Write channels used by common Chinese thermal printer Bluetooth modules, best first.
+const PREFERRED_WRITE_CHARACTERISTICS = [
+  '00002af1-0000-1000-8000-00805f9b34fb', // service 18F0 — most label printers (incl. TDL / QR-380A)
+  '49535343-8841-43f4-a8d4-ecbe34729bb3', // ISSC transparent UART
+  'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f',
+  '0000ff02-0000-1000-8000-00805f9b34fb',
+  '0000fff2-0000-1000-8000-00805f9b34fb',
+];
+
+const PRINTER_SERVICE_HINTS = [
+  '000018f0-0000-1000-8000-00805f9b34fb',
+  'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+  '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+];
+
+const PRINTER_NAME_HINT = /print|label|qr-|xp-|tdl|y42|hprt|idprt|munbyn|rollo|zebra|phomemo|niimbot|gprinter|beeprt|svantto|^p\d|thermal|pos/i;
+
+export const isDirectPrintSupported = Platform.OS === 'ios' || Platform.OS === 'android';
+/** Native app, or a browser with Web Bluetooth (Chrome / Edge). */
+export const canPrintDirect = isDirectPrintSupported || isWebBluetoothSupported;
+
+let manager: BleManagerType | null = null;
+const getManager = (): BleManagerType => {
+  if (!isDirectPrintSupported) throw new Error('Bluetooth printing works in the Fyll app on phone or tablet.');
+  if (!manager) {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { BleManager } = require('react-native-ble-plx') as typeof import('react-native-ble-plx');
+    manager = new BleManager();
+  }
+  return manager;
+};
+
+export async function getSavedPrinter(): Promise<SavedPrinter | null> {
+  if (!canPrintDirect) return null;
+  try {
+    const raw = await AsyncStorage.getItem(SAVED_PRINTER_KEY);
+    return raw ? (JSON.parse(raw) as SavedPrinter) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function savePrinter(printer: SavedPrinter): Promise<void> {
+  await AsyncStorage.setItem(SAVED_PRINTER_KEY, JSON.stringify(printer));
+}
+
+export async function forgetPrinter(): Promise<void> {
+  await AsyncStorage.removeItem(SAVED_PRINTER_KEY);
+  if (Platform.OS === 'web') disconnectWebPrinter();
+  else await disconnectPrinter();
+}
+
+async function ensureAndroidPermissions(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  const apiLevel = typeof Platform.Version === 'number' ? Platform.Version : parseInt(String(Platform.Version), 10);
+  const needed = apiLevel >= 31
+    ? [PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN, PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT]
+    : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
+  const result = await PermissionsAndroid.requestMultiple(needed);
+  const denied = needed.filter((permission) => result[permission] !== PermissionsAndroid.RESULTS.GRANTED);
+  if (denied.length > 0) throw new Error('Allow Fyll to use Bluetooth (Nearby devices) in your phone settings to find your printer.');
+}
+
+async function waitForBluetoothOn(timeoutMs = 6000): Promise<void> {
+  const ble = getManager();
+  const state = await ble.state();
+  if (state === 'PoweredOn') return;
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      subscription.remove();
+      reject(new Error(state === 'Unauthorized'
+        ? 'Fyll needs Bluetooth permission. Turn it on in Settings > Fyll > Bluetooth.'
+        : 'Turn on Bluetooth on this device, then try again.'));
+    }, timeoutMs);
+    const subscription = ble.onStateChange((next) => {
+      if (next === 'PoweredOn') {
+        clearTimeout(timer);
+        subscription.remove();
+        resolve();
+      }
+    }, true);
+  });
+}
+
+/** Scan nearby Bluetooth devices. Calls onFound for each new device; returns a stop function. */
+export async function scanForPrinters(onFound: (printer: FoundPrinter) => void, onError: (message: string) => void): Promise<() => void> {
+  await ensureAndroidPermissions();
+  await waitForBluetoothOn();
+  const ble = getManager();
+  const seen = new Set<string>();
+  await ble.startDeviceScan(null, { allowDuplicates: false }, (error, device) => {
+    if (error) {
+      onError(error.message);
+      return;
+    }
+    if (!device || seen.has(device.id)) return;
+    const name = device.name ?? device.localName ?? '';
+    if (!name) return;
+    seen.add(device.id);
+    const services = (device.serviceUUIDs ?? []).map((uuid) => uuid.toLowerCase());
+    onFound({
+      id: device.id,
+      name,
+      rssi: device.rssi ?? null,
+      likelyPrinter: PRINTER_NAME_HINT.test(name) || services.some((uuid) => PRINTER_SERVICE_HINTS.includes(uuid)),
+    });
+  });
+  return () => {
+    void ble.stopDeviceScan();
+  };
+}
+
+let connected: { device: Device; characteristic: Characteristic; chunkSize: number } | null = null;
+
+export async function disconnectPrinter(): Promise<void> {
+  if (!connected) return;
+  const id = connected.device.id;
+  connected = null;
+  try {
+    await getManager().cancelDeviceConnection(id);
+  } catch {
+    // Already disconnected.
+  }
+}
+
+async function connectPrinter(printer: SavedPrinter) {
+  const ble = getManager();
+  if (connected && connected.device.id === printer.id && (await ble.isDeviceConnected(printer.id).catch(() => false))) {
+    return connected;
+  }
+  await ensureAndroidPermissions();
+  await waitForBluetoothOn();
+  let device: Device;
+  try {
+    device = await ble.connectToDevice(printer.id, { timeout: 12000 });
+  } catch {
+    throw new Error(`Couldn't reach ${printer.name}. Check it is switched on, close the printer's own app, and keep it near this device.`);
+  }
+  if (Platform.OS === 'android') {
+    device = await device.requestMTU(185).catch(() => device);
+  }
+  device = await device.discoverAllServicesAndCharacteristics();
+
+  const writable: Characteristic[] = [];
+  for (const service of await device.services()) {
+    for (const characteristic of await service.characteristics()) {
+      if (characteristic.isWritableWithoutResponse || characteristic.isWritableWithResponse) writable.push(characteristic);
+    }
+  }
+  const characteristic = PREFERRED_WRITE_CHARACTERISTICS
+    .map((uuid) => writable.find((candidate) => candidate.uuid.toLowerCase() === uuid))
+    .find((candidate): candidate is Characteristic => Boolean(candidate))
+    ?? writable[0];
+  if (!characteristic) {
+    await ble.cancelDeviceConnection(device.id).catch(() => undefined);
+    throw new Error(`${printer.name} connected but does not accept print data. It may not be a supported label printer.`);
+  }
+
+  const mtu = device.mtu && device.mtu > 23 ? device.mtu : 185;
+  connected = { device, characteristic, chunkSize: Math.max(20, Math.min(180, mtu - 3)) };
+  device.onDisconnected(() => {
+    if (connected?.device.id === device.id) connected = null;
+  });
+  return connected;
+}
+
+const toBase64 = (bytes: Uint8Array, start: number, end: number): string => {
+  let binary = '';
+  for (let i = start; i < end; i += 1) binary += String.fromCharCode(bytes[i]);
+  return globalThis.btoa(binary);
+};
+
+/** Send raw printer commands. onProgress gets 0..1. */
+export async function sendToPrinter(printer: SavedPrinter, job: Uint8Array, onProgress?: (fraction: number) => void): Promise<void> {
+  const link = await connectPrinter(printer);
+  const { characteristic, chunkSize } = link;
+  const canSkipResponse = characteristic.isWritableWithoutResponse;
+  const ble = getManager();
+  let chunkIndex = 0;
+  for (let offset = 0; offset < job.length; offset += chunkSize) {
+    const end = Math.min(job.length, offset + chunkSize);
+    const value = toBase64(job, offset, end);
+    chunkIndex += 1;
+    // Mostly fire-and-forget for speed, but wait for an acknowledgement every 20 chunks
+    // so the printer's small buffer never overflows.
+    const withResponse = !canSkipResponse || (chunkIndex % 20 === 0 && characteristic.isWritableWithResponse);
+    if (withResponse) {
+      await ble.writeCharacteristicWithResponseForDevice(link.device.id, characteristic.serviceUUID, characteristic.uuid, value);
+    } else {
+      await ble.writeCharacteristicWithoutResponseForDevice(link.device.id, characteristic.serviceUUID, characteristic.uuid, value);
+    }
+    if (chunkIndex % 10 === 0) onProgress?.(end / job.length);
+  }
+  onProgress?.(1);
+}

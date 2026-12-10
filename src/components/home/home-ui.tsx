@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { ChevronRight, Plus } from 'lucide-react-native';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { SkeletonBox } from '@/components/SkeletonLoader';
@@ -226,7 +226,7 @@ export function HomeCta({ label, onPress }: { label: string; onPress: () => void
       })}
     >
       <Plus size={17} color={FYLL_LIME_INK} strokeWidth={2.6} />
-      <Text style={[HOME_BUTTON_TEXT_STYLE, { color: FYLL_LIME_INK }]} numberOfLines={1}>{label}</Text>
+      <Text style={[HOME_BUTTON_TEXT_STYLE, { color: FYLL_LIME_INK, flexShrink: 0 }]} numberOfLines={Platform.OS === 'web' ? 1 : undefined}>{label}</Text>
     </Pressable>
   );
 }

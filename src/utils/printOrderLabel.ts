@@ -6,6 +6,7 @@ import { expandParcels, getShippingLabelFileBase } from '@/lib/shipping-label-op
 import { buildDeliveryConfirmationHostUrl } from '@/lib/tracking-url';
 import { downloadShippingLabelPdf } from '@/lib/shipping-label-pdf';
 import { printHtmlOnWeb } from '@/lib/print-html-web';
+import { printHtmlDirect } from '@/lib/printer/direct-print';
 
 export interface ShippingLabelSize {
   widthMm: number;
@@ -32,6 +33,9 @@ export async function printOrderLabel(
   try {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const html = generateOrderLabelHTML(data, labelSize);
+
+    // A Bluetooth label printer is set up (app, or Chrome/Edge on the web): print straight to it, no dialog.
+    if (await printHtmlDirect(html, labelSize)) return true;
 
     if (Platform.OS === 'web' && options?.isDesktop) {
       // Desktop browsers' print dialog renders this correctly via a hidden iframe — keep

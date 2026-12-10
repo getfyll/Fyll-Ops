@@ -1028,7 +1028,7 @@ function PurchaseTrackingResult({
                     <View style={[{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#D5E057' }, Platform.OS === 'web' ? ({ boxShadow: '0 0 10px #D5E057' } as object) : null]} />
                     <Text style={{ fontWeight: '600', fontSize: compact ? 12 : 14, color: '#EEF2C4' }}>{heroEyebrow}</Text>
                   </View>
-                  <Text style={{ fontFamily: displayFont, fontWeight: displayWeight, fontSize: compact ? 44 : 68, lineHeight: compact ? 44 : 66, letterSpacing: compact ? -1.8 : -2.6, color: '#FFFFFF' }}>{heroTitle}</Text>
+                  <Text style={{ fontFamily: trackingHeadingFont, fontWeight: '400', fontSize: compact ? 44 : 68, lineHeight: compact ? 44 : 66, letterSpacing: compact ? -1.8 : -2.6, color: '#FFFFFF' }}>{heroTitle}</Text>
                   <Text style={{ fontFamily: trackingBodyFont, fontSize: compact ? 15 : 17, lineHeight: compact ? 22 : 26, color: 'rgba(244,244,239,0.88)' }}>{heroSubtitle}</Text>
                 </View>
                 {reference ? (

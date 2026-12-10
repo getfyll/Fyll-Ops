@@ -723,7 +723,7 @@ export default function InventoryScreen() {
       style={{ flex: 1, backgroundColor: palette.page }}
       contentContainerStyle={{
         width: '100%',
-        maxWidth: isWebDesktop ? 1456 : showSplitView ? undefined : 760,
+        maxWidth: isWebDesktop ? 1456 : (showSplitView || Platform.OS !== 'web') ? undefined : 760,
         alignSelf: isWebDesktop ? 'flex-start' : 'center',
         paddingHorizontal: horizontalPadding,
         paddingBottom: tabBarHeight + (selectedProductIds.length > 0 ? 110 : 32),

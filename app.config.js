@@ -66,6 +66,14 @@ export default {
         }
       ],
       "expo-notifications",
+      [
+        "react-native-ble-plx",
+        {
+          isBackgroundEnabled: false,
+          modes: [],
+          bluetoothAlwaysPermission: "Fyll uses Bluetooth to connect to your label printer so you can print shipping labels straight from the app.",
+        },
+      ],
       "expo-secure-store",
       "expo-sqlite",
       "expo-video",

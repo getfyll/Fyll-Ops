@@ -22,6 +22,9 @@ import { OrderLabel80x90Preview, type OrderLabelData } from '@/components/labels
 import { formatAddressValue } from '@/lib/format-address';
 import { downloadInventoryLabelPdf, downloadShippingLabelPdf } from '@/lib/shipping-label-pdf';
 import { printHtmlOnWeb } from '@/lib/print-html-web';
+import { printHtmlDirect } from '@/lib/printer/direct-print';
+import { canPrintDirect } from '@/lib/printer/ble-printer';
+import { useSavedPrinter } from '@/lib/printer/useSavedPrinter';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 import {
   addFyllPrintQueueItem,
@@ -172,6 +175,7 @@ export default function FyllPrintScreen() {
   const palette = usePaymentsPalette();
   const router = useRouter();
   const tabBarHeight = useTabBarHeight();
+  const savedPrinter = useSavedPrinter();
   const { isDesktop } = useBreakpoint();
   const orders = useFyllStore((s) => s.orders);
   const businessId = useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
@@ -282,7 +286,11 @@ export default function FyllPrintScreen() {
       const height = mmToPrintPoints(size.heightMm);
 
       let historyAction: PendingPrintAction = action;
-      if (Platform.OS === 'web' && action === 'print' && isDesktop) {
+      // A Bluetooth label printer is set up (app, or Chrome/Edge on the web): print straight to it.
+      const printedDirect = action === 'print' && activeCategory === 'shipping' && await printHtmlDirect(html, size);
+      if (printedDirect) {
+        // Sent to the printer.
+      } else if (Platform.OS === 'web' && action === 'print' && isDesktop) {
         // Desktop browsers' print dialog has rendered this correctly via a hidden iframe —
         // keep that path since it gives desktop users the native "print or save as PDF"
         // dialog directly, which is a nicer flow than forcing a silent file download.
@@ -555,6 +563,28 @@ export default function FyllPrintScreen() {
       })}
     >
       <Clock3 size={17} color={historyOpen ? palette.limeOnSurface : palette.text} strokeWidth={2} />
+    </Pressable>
+  );
+
+  const printerButton = !canPrintDirect ? null : (
+    <Pressable
+      onPress={() => router.push('/printer-settings')}
+      accessibilityRole="button"
+      accessibilityLabel="Label printer settings"
+      style={(state) => ({
+        height: 40,
+        paddingHorizontal: 12,
+        borderRadius: 21,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        borderWidth: 1,
+        borderColor: palette.outline,
+        backgroundColor: state.pressed ? palette.softFill : 'transparent',
+      })}
+    >
+      <Printer size={16} color={palette.text} strokeWidth={2} />
+      <Text style={{ color: palette.text, fontSize: 12, fontWeight: '600' }}>Printer</Text>
     </Pressable>
   );
 
@@ -857,22 +887,37 @@ export default function FyllPrintScreen() {
     );
   };
 
-  // The printer is chosen in the device's print dialog, so the card says so instead of naming one.
+  // Names the saved Bluetooth printer (tap to change), otherwise says the printer is picked in the print dialog.
   const renderPrinterCard = () => (
-    <View style={{ ...cardStyle, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <Pressable
+      disabled={!canPrintDirect}
+      onPress={() => router.push('/printer-settings')}
+      accessibilityRole="button"
+      style={({ pressed }) => ({ ...cardStyle, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.75 : 1 })}
+    >
       <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.nudgeBg, borderWidth: 1, borderColor: palette.nudgeBorder }}>
         <Printer size={16} color={palette.limeOnSurface} strokeWidth={2} />
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={{ color: palette.text, fontSize: isDesktop ? 14.5 : 12, fontWeight: '500' }}>Label printer</Text>
-        <Text style={{ color: palette.faint, fontSize: isDesktop ? 12.5 : 10 }}>{categorySize.label.replace('x', ' × ')} roll · pick the printer in the print dialog</Text>
+        <Text style={{ color: palette.text, fontSize: isDesktop ? 14.5 : 12, fontWeight: '500' }}>
+          {activeCategory === 'shipping' && savedPrinter ? savedPrinter.name : 'Label printer'}
+        </Text>
+        <Text style={{ color: palette.faint, fontSize: isDesktop ? 12.5 : 10 }}>
+          {activeCategory === 'shipping' && savedPrinter
+            ? `${categorySize.label.replace('x', ' × ')} roll · prints straight to this printer`
+            : `${categorySize.label.replace('x', ' × ')} roll · pick the printer in the print dialog`}
+        </Text>
       </View>
-    </View>
+    </Pressable>
   );
 
   const renderReadyCard = () => {
     const canAct = selectedPrintCount > 0 && !isWorking;
-    const primaryAction: PendingPrintAction = isDesktop ? 'print' : 'download';
+    // Print is the main button on desktop, in the app, and wherever a Bluetooth printer is set up for
+    // shipping labels. Phone browsers without one download a PDF (their print dialogs are unreliable).
+    const printsFirst = isDesktop || Platform.OS !== 'web' || (activeCategory === 'shipping' && Boolean(savedPrinter));
+    const primaryAction: PendingPrintAction = printsFirst ? 'print' : 'download';
+    const directLine = activeCategory === 'shipping' && savedPrinter ? `Prints straight to ${savedPrinter.name}` : null;
     return (
       <View style={{ ...cardStyle, padding: 18, gap: 14 }}>
         <View style={{ gap: 4 }}>
@@ -890,16 +935,19 @@ export default function FyllPrintScreen() {
             <ActivityIndicator color={FYLL_LIME_INK} />
           ) : (
             <>
-              {isDesktop ? <Printer size={17} color={canAct ? FYLL_LIME_INK : palette.faint} strokeWidth={2.2} /> : <Download size={17} color={canAct ? FYLL_LIME_INK : palette.faint} strokeWidth={2.2} />}
+              {printsFirst ? <Printer size={17} color={canAct ? FYLL_LIME_INK : palette.faint} strokeWidth={2.2} /> : <Download size={17} color={canAct ? FYLL_LIME_INK : palette.faint} strokeWidth={2.2} />}
               <Text style={{ color: canAct ? FYLL_LIME_INK : palette.faint, fontSize: 15, ...buttonLabelStyle }}>
-                {isDesktop
-                  ? activeSelectedIds.length > 0 ? `Print selected (${selectedLabelCount})` : `Print all (${selectedLabelCount})`
+                {printsFirst
+                  ? activeSelectedIds.length > 0 ? `Print selected (${selectedLabelCount})` : `Print labels (${selectedLabelCount})`
                   : activeSelectedIds.length > 0 ? `Download selected (${selectedLabelCount})` : `Download labels (${selectedLabelCount})`}
               </Text>
             </>
           )}
         </Pressable>
-        {isDesktop ? (
+        {directLine ? (
+          <Text style={{ color: palette.faint, fontSize: 12, textAlign: 'center', marginTop: -4 }}>{directLine}</Text>
+        ) : null}
+        {printsFirst ? (
           <Pressable onPress={() => setPendingAction('download')} disabled={!canAct} accessibilityRole="button" style={{ height: 40, alignItems: 'center', justifyContent: 'center', opacity: canAct ? 1 : 0.45 }}>
             <Text style={{ color: palette.muted, fontSize: 13.5, ...buttonLabelStyle }}>Download as PDF</Text>
           </Pressable>
@@ -1013,6 +1061,7 @@ export default function FyllPrintScreen() {
                 <Text style={{ color: palette.faint, fontSize: isDesktop ? 14 : 10 }} numberOfLines={2}>Product labels and shipping labels print from separate queues.</Text>
               </View>
               <View style={{ flexDirection: 'row', gap: 10 }}>
+                {printerButton}
                 {historyButton}
                 {isDesktop ? limeButton(isInventoryTab ? 'Add products' : 'Add dispatch orders', Plus, goAddItems) : null}
               </View>
@@ -1098,7 +1147,7 @@ export default function FyllPrintScreen() {
                   accessibilityRole="button"
                   style={(state) => ({ marginTop: 18, height: 50, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) || state.pressed ? FYLL_LIME_HOVER : FYLL_LIME })}
                 >
-                  <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>{pendingAction === 'download' ? 'Download PDF' : 'Continue'}</Text>
+                  <Text style={{ color: FYLL_LIME_INK, fontSize: 15, ...buttonLabelStyle }}>{pendingAction === 'download' ? 'Download PDF' : 'Print'}</Text>
                 </Pressable>
               </View>
             </View>

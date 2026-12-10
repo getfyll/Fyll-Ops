@@ -1,4 +1,5 @@
 import '@/lib/worklets-runtime-kind'; // must stay first: see that file
+import '@/lib/native-pressable-fix';
 import '@/lib/native-location-shim';
 import { BUSINESS_SWITCH_EVENT, isAnotherTabSwitching } from '@/lib/business-switch-tabs';
 import { beginWorkspaceTransition } from '@/lib/workspace-transition';
@@ -6,6 +7,7 @@ import { useBusinessSwitcherStore } from '@/lib/state/business-switcher-store';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack, useGlobalSearchParams, usePathname, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { useFonts as useBricolageFonts, BricolageGrotesque_400Regular, BricolageGrotesque_500Medium, BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
 import { useFonts as usePublicSansFonts, PublicSans_300Light, PublicSans_400Regular, PublicSans_500Medium, PublicSans_600SemiBold, PublicSans_700Bold, PublicSans_800ExtraBold } from '@expo-google-fonts/public-sans';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from '@/lib/useColorScheme';
@@ -41,6 +43,7 @@ import { GlobalFloatingActions } from '@/components/GlobalFloatingActions';
 import { WhatsNewModal } from '@/components/WhatsNewModal';
 import { useWhatsNew } from '@/hooks/useWhatsNew';
 import { RootErrorBoundary } from '@/components/RootErrorBoundary';
+import { DirectPrintHost } from '@/components/printer/DirectPrintHost';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useThemeColors } from '@/lib/theme';
 import { FocusBottomNav } from '@/components/FocusBottomNav';
@@ -50,6 +53,7 @@ import { usePartnerNavItems, type PartnerNavKey } from '@/lib/usePartnerNavItems
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { isBusinessFeatureEnabled, type BusinessFeatureKey } from '@/lib/feature-access';
 import { useBusinessDisabled } from '@/hooks/useBusinessDisabled';
+import { useMobileNavMetrics } from '@/lib/tab-bar-style';
 
 export const unstable_settings = {
   // Ensure that reloading on `/modal` keeps a back button present.
@@ -134,12 +138,13 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
     : pathname.startsWith('/partner-bills') ? 'bills'
     : rawPartnerSection === 'bills' ? 'bills' : rawPartnerSection === 'issues' ? 'issues' : rawPartnerSection === 'all' ? 'all' : 'jobs';
   const partnerNavItems = usePartnerNavItems(partnerNavKey);
+  const nav = useMobileNavMetrics();
 
   if (!visible) return null;
 
-  const isLight = colors.bg.primary === '#FFFFFF';
+  const isLight = colors.text.primary !== '#FFFFFF';
   const activeBg = isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.14)';
-  const tabBarHeight = Platform.OS === 'ios' ? 82 : 76;
+  const tabBarHeight = nav.barHeight;
   const items = [
     {
       key: 'home',
@@ -234,6 +239,7 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
       <View
         style={{
           width: '100%',
+          maxWidth: nav.maxWidth,
           height: tabBarHeight,
           borderRadius: 999,
           overflow: 'hidden',
@@ -267,7 +273,7 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
                 onPress={() => router.dismissTo(item.route as never)}
                 style={{
                   flex: 1,
-                  height: 62,
+                  height: nav.itemHeight,
                   alignItems: 'center',
                   justifyContent: 'center',
                   ...(Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0, outlineColor: 'transparent' } as any) : {}),
@@ -275,8 +281,8 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
               >
                 <View
                   style={{
-                    width: 54,
-                    height: 40,
+                    width: nav.pillWidth,
+                    height: nav.pillHeight,
                     marginTop: 2,
                     borderRadius: 999,
                     backgroundColor: item.active ? activeBg : 'transparent',
@@ -284,15 +290,15 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
                     justifyContent: 'center',
                   }}
                 >
-                  <item.Icon size={23} color={color} strokeWidth={item.active ? 2.5 : 2} />
+                  <item.Icon size={nav.iconSize} color={color} strokeWidth={item.active ? 2.5 : 2} />
                 </View>
                 <Text
                   style={{
                     color,
-                    fontSize: 10,
+                    fontSize: nav.labelSize,
                     fontWeight: '600',
-                    lineHeight: 12,
-                    height: 12,
+                    lineHeight: nav.labelLineHeight,
+                    height: nav.labelLineHeight,
                   }}
                 >
                   {item.label}
@@ -836,6 +842,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
         <RootMobileBottomNav visible={showRootMobileBottomNav} variant={firstSegment === 'fyll-print' ? 'focus' : (firstSegment === 'partners' || firstSegment === 'partner-bills' || (firstSegment === 'insights' && secondSegment?.startsWith('partner'))) ? 'partners' : firstSegment === 'insights' ? 'business' : 'full'} />
         {showGlobalFloatingActions ? <GlobalFloatingActions /> : null}
         <WhatsNewModal state={whatsNew.state} onDismiss={whatsNew.dismiss} onUpdate={whatsNew.applyUpdate} />
+        <DirectPrintHost />
       </RootErrorBoundary>
     </ThemeProvider>
   );
@@ -847,6 +854,8 @@ export default function RootLayout() {
   const colorScheme = useColorScheme();
   // Public Sans is the Fyll font for all text and headings (buttons use Bricolage SemiBold).
   usePublicSansFonts({ PublicSans_300Light, PublicSans_400Regular, PublicSans_500Medium, PublicSans_600SemiBold, PublicSans_700Bold, PublicSans_800ExtraBold });
+  // Button labels and headings across Ops use Bricolage; the web loads it in +html, the apps need it here.
+  useBricolageFonts({ BricolageGrotesque_400Regular, BricolageGrotesque_500Medium, BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold });
 
   // On phones, tell React Query when the app goes to the background so background polling pauses (the browser
   // does this for web tabs already).

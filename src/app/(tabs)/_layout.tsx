@@ -20,7 +20,7 @@ import { storage } from '@/lib/storage';
 import { canShowFinanceNavigation } from '@/lib/finance-access';
 import { isBusinessFeatureEnabled } from '@/lib/feature-access';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
-import { getTabBarStyle, shouldHideMobileTabBar } from '@/lib/tab-bar-style';
+import { getTabBarStyle, shouldHideMobileTabBar, useMobileNavMetrics } from '@/lib/tab-bar-style';
 import { supabaseData } from '@/lib/supabase/data';
 import { POLL_MS } from '@/lib/polling';
 
@@ -45,10 +45,11 @@ function TabBarIcon({
 }) {
   const colors = useThemeColors();
 
+  const nav = useMobileNavMetrics();
   if (isMobile) {
     const isDark = colors.text.primary === '#FFFFFF';
     return (
-      <View style={{ width: 50, height: 50, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: nav.isLarge ? 66 : 50, height: nav.isLarge ? 64 : 50, alignItems: 'center', justifyContent: 'center' }}>
         {focused ? (
           <View
             pointerEvents="none"
@@ -64,14 +65,14 @@ function TabBarIcon({
           />
         ) : null}
         <View style={{ transform: [{ translateY: offsetY }] }}>
-          <Icon size={23} color={color} strokeWidth={focused ? 2.5 : 2} />
+          <Icon size={nav.iconSize} color={color} strokeWidth={focused ? 2.5 : 2} />
         </View>
         <Text
           numberOfLines={1}
           style={{
             color,
-            fontSize: 10,
-            lineHeight: 13,
+            fontSize: nav.labelSize,
+            lineHeight: nav.labelLineHeight + 1,
             fontWeight: focused ? '700' : '600',
             marginTop: 1,
           }}
@@ -239,6 +240,7 @@ export default function TabLayout() {
     ? { display: 'none' as const }
     : getTabBarStyle(colors, isDesktop, isMobile, insets.bottom);
   const isDark = colors.text.primary === '#FFFFFF';
+  const navMetrics = useMobileNavMetrics();
 
   // Finance, Insights and Customers share one small nav: a round Home button and a pill with the three of them.
   const businessPath = pathname.split('?')[0]?.replace(/\/+$/, '') ?? '';
@@ -279,8 +281,8 @@ export default function TabLayout() {
               paddingVertical: isWeb ? 0 : 0,
               paddingTop: isWeb ? 0 : 0,
               paddingBottom: isWeb ? 0 : 0,
-              height: isMobile ? 60 : isWeb ? 55 : undefined,
-              maxHeight: isMobile ? 60 : isWeb ? 55 : undefined,
+              height: isMobile ? (navMetrics.isLarge ? 76 : 60) : isWeb ? 55 : undefined,
+              maxHeight: isMobile ? (navMetrics.isLarge ? 76 : 60) : isWeb ? 55 : undefined,
               marginHorizontal: isMobile ? 2 : 0,
               borderRadius: isMobile ? 999 : 0,
               justifyContent: 'center',
@@ -301,7 +303,7 @@ export default function TabLayout() {
             tabBarIconStyle: {
               marginTop: 0,
               marginBottom: 0,
-              height: isMobile ? 50 : isWeb ? 32 : undefined,
+              height: isMobile ? (navMetrics.isLarge ? 64 : 50) : isWeb ? 32 : undefined,
             },
             headerStyle: {
               backgroundColor: colors.bg.primary,

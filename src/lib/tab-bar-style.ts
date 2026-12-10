@@ -1,5 +1,25 @@
-import { Platform, type ViewStyle } from 'react-native';
+import { Dimensions, Platform, useWindowDimensions, type ViewStyle } from 'react-native';
 import type { ThemeColors } from '@/lib/theme';
+
+// iPad held upright uses the phone layout, but its bottom nav should not stretch edge to edge:
+// a centred, taller bar with bigger icons that is easy to hit while holding a scanner.
+const LARGE_NAV_MAX_WIDTH = 620;
+export const getMobileNavMetrics = (screenWidth: number) => {
+  const isLarge = Platform.OS !== 'web' && screenWidth >= 700;
+  return {
+    isLarge,
+    maxWidth: isLarge ? LARGE_NAV_MAX_WIDTH : undefined,
+    sideInset: isLarge ? Math.max(14, (screenWidth - LARGE_NAV_MAX_WIDTH) / 2) : 14,
+    barHeight: isLarge ? 96 : Platform.OS === 'ios' ? 82 : 76,
+    itemHeight: isLarge ? 78 : 62,
+    iconSize: isLarge ? 27 : 23,
+    labelSize: isLarge ? 12.5 : 10,
+    labelLineHeight: isLarge ? 16 : 12,
+    pillWidth: isLarge ? 66 : 54,
+    pillHeight: isLarge ? 48 : 40,
+  };
+};
+export const useMobileNavMetrics = () => getMobileNavMetrics(useWindowDimensions().width);
 
 const MOBILE_TAB_BAR_HIDDEN_ROUTES = new Set([
   '/inventory-audit',
@@ -37,7 +57,8 @@ export const getTabBarStyle = (
   bottomInset = 0
 ): ViewStyle => {
   const isWeb = Platform.OS === 'web';
-  const tabBarHeight = isMobile ? (Platform.OS === 'ios' ? 82 : 76) : isWeb ? 80 : (Platform.OS === 'ios' ? 88 : 70);
+  const navMetrics = getMobileNavMetrics(Dimensions.get('window').width);
+  const tabBarHeight = isMobile ? navMetrics.barHeight : isWeb ? 80 : (Platform.OS === 'ios' ? 88 : 70);
 
   if (isDesktop) {
     return { display: 'none' };
@@ -48,8 +69,10 @@ export const getTabBarStyle = (
     return {
       position: 'absolute',
       // Same spot as the Fyll Print nav (see RootMobileBottomNav in src/app/_layout.tsx), so switching between them does not jump.
-      left: 14,
-      right: 14,
+      left: navMetrics.sideInset,
+      right: navMetrics.sideInset,
+      // React Navigation stretches the bar to full width on iPad; pin it explicitly.
+      ...(navMetrics.isLarge ? { width: Dimensions.get('window').width - navMetrics.sideInset * 2, left: 0, right: undefined, marginLeft: navMetrics.sideInset } : {}),
       bottom: 28 + Math.max(14, bottomInset + 6),
       height: tabBarHeight,
       borderRadius: 999,

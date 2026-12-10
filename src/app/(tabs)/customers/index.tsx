@@ -441,7 +441,7 @@ export default function CustomersScreen() {
       stickyHeaderIndices={!isWebDesktop ? [2] : undefined}
     >
       <View style={{ backgroundColor: palette.page }}>
-        <View style={{ width: '100%', maxWidth: isWebDesktop ? 1456 : 760, alignSelf: isWebDesktop ? 'flex-start' : 'center', paddingHorizontal: isWebDesktop ? 28 : 16, paddingTop: isWebDesktop ? 36 : 14, paddingBottom: isWebDesktop ? 6 : 0 }}>
+        <View style={{ width: '100%', maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760, alignSelf: isWebDesktop ? 'flex-start' : 'center', paddingHorizontal: isWebDesktop ? 28 : 16, paddingTop: isWebDesktop ? 36 : 14, paddingBottom: isWebDesktop ? 6 : 0 }}>
           <View style={{ flexDirection: 'row', alignItems: isWebDesktop ? 'flex-end' : 'center', gap: 12 }}>
             {openedFromSettings ? (
               <Pressable
@@ -503,7 +503,7 @@ export default function CustomersScreen() {
       </View>
 
       <View
-        style={{ width: '100%', maxWidth: isWebDesktop ? 1456 : 760, alignSelf: isWebDesktop ? 'flex-start' : 'center', paddingHorizontal: isWebDesktop ? 28 : 16, paddingTop: isWebDesktop ? 18 : 14, paddingBottom: 0, gap: isWebDesktop ? 18 : 14, backgroundColor: palette.page }}
+        style={{ width: '100%', maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760, alignSelf: isWebDesktop ? 'flex-start' : 'center', paddingHorizontal: isWebDesktop ? 28 : 16, paddingTop: isWebDesktop ? 18 : 14, paddingBottom: 0, gap: isWebDesktop ? 18 : 14, backgroundColor: palette.page }}
       >
           {isWebDesktop ? (
             <View style={{ flexDirection: 'row', borderRadius: 20, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, overflow: 'hidden' }}>
@@ -549,7 +549,7 @@ export default function CustomersScreen() {
       <View
         style={{
           width: '100%',
-          maxWidth: isWebDesktop ? 1456 : 760,
+          maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760,
           alignSelf: isWebDesktop ? 'flex-start' : 'center',
           paddingHorizontal: isWebDesktop ? 28 : 16,
           paddingTop: isWebDesktop ? 18 : 12,
@@ -632,7 +632,7 @@ export default function CustomersScreen() {
 
       <View
         style={{
-          maxWidth: isWebDesktop ? 1456 : 760,
+          maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760,
           alignSelf: isWebDesktop ? 'flex-start' : 'center',
           width: '100%',
           paddingHorizontal: isWebDesktop ? 28 : 16,

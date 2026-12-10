@@ -394,7 +394,7 @@ export default function WarehouseScreen() {
         stickyHeaderIndices={!isWebDesktop ? [2] : undefined}
         contentContainerStyle={{
           width: '100%',
-          maxWidth: isWebDesktop ? 1456 : 760,
+          maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760,
           alignSelf: isWebDesktop ? 'flex-start' : 'center',
           paddingHorizontal: isWebDesktop ? 28 : 16,
           paddingBottom: tabBarHeight + 32,
