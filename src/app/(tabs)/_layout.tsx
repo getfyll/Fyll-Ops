@@ -1,8 +1,9 @@
 
+import { getNavGlass } from '@/lib/nav-glass';
 import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Tabs, usePathname, useRouter } from 'expo-router';
-import { View, Text, Platform } from 'react-native';
+import { View, Text, Platform, StyleSheet } from 'react-native';
 import { PlatformPressable } from '@react-navigation/elements';
 import { BlurView } from 'expo-blur';
 import { FocusBottomNav } from '@/components/FocusBottomNav';
@@ -100,13 +101,13 @@ function TabBarIcon({
 }
 
 function FloatingTabBarBackground({ isDark }: { isDark: boolean }) {
-  // Same glass as the Fyll Print nav: a solid, lightly blurred pill.
+  // Same glass as the Fyll Print nav (src/lib/nav-glass.ts): outline, see-through fill, blur and a lit rim.
+  const glass = getNavGlass(!isDark);
   return (
-    <BlurView
-      intensity={Platform.OS === 'ios' ? 38 : 26}
-      tint={isDark ? 'dark' : 'light'}
-      style={{ flex: 1, backgroundColor: isDark ? 'rgba(24, 24, 24, 0.9)' : 'rgba(255, 255, 255, 0.9)' }}
-    />
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, glass.surface]}>
+      <BlurView intensity={glass.blurIntensity} tint={glass.tint} style={{ flex: 1 }} />
+      <View style={glass.rim} />
+    </View>
   );
 }
 

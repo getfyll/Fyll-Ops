@@ -10,9 +10,9 @@ export default {
     newArchEnabled: true,
     icon: "./assets/icon.png",
     splash: {
-      image: "./assets/splash.png",
+      image: "./assets/splash-wordmark.png",
       resizeMode: "contain",
-      backgroundColor: "#000000"
+      backgroundColor: "#141414"
     },
     ios: {
       supportsTablet: true,
@@ -44,6 +44,8 @@ export default {
     },
     plugins: [
       "expo-router",
+      // Launch screen: charcoal with the small fyll wordmark; <LaunchSplash /> continues from this frame.
+      ["expo-splash-screen", { image: "./assets/splash-wordmark.png", imageWidth: 96, resizeMode: "contain", backgroundColor: "#141414" }],
       "@react-native-community/datetimepicker",
       "expo-asset",
       "expo-build-properties",

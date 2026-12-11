@@ -1,4 +1,5 @@
 import { Dimensions, Platform, useWindowDimensions, type ViewStyle } from 'react-native';
+import { getNavGlass } from '@/lib/nav-glass';
 import type { ThemeColors } from '@/lib/theme';
 
 // iPad held upright uses the phone layout, but its bottom nav should not stretch edge to edge:
@@ -75,19 +76,13 @@ export const getTabBarStyle = (
       ...(navMetrics.isLarge ? { width: Dimensions.get('window').width - navMetrics.sideInset * 2, left: 0, right: undefined, marginLeft: navMetrics.sideInset } : {}),
       bottom: 28 + Math.max(14, bottomInset + 6),
       height: tabBarHeight,
-      borderRadius: 999,
-      backgroundColor: 'transparent',
-      borderWidth: 1,
-      borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.72)',
-      overflow: 'hidden',
+      // Glass (outline, fill, blur, rim) is drawn by the tab bar background; the bar itself only
+      // carries the shadow, since clipping it would cut the shadow off on iOS.
+      ...getNavGlass(!isDark).shadow,
+      borderTopWidth: 0,
       paddingTop: 7,
       paddingBottom: Platform.OS === 'ios' ? 12 : 8,
       paddingHorizontal: 6,
-      shadowColor: '#000000',
-      shadowOpacity: isDark ? 0.24 : 0.12,
-      shadowRadius: 26,
-      shadowOffset: { width: 0, height: 12 },
-      elevation: 18,
     };
   }
 

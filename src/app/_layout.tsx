@@ -22,6 +22,7 @@ import { useSupabaseSync } from '@/hooks/useSupabaseSync';
 import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
+import { getNavGlass } from '@/lib/nav-glass';
 import { Bell, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, X } from 'lucide-react-native';
 import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { useExpoPushRegistration } from '@/hooks/useExpoPushNotifications';
@@ -45,6 +46,7 @@ import { WhatsNewModal } from '@/components/WhatsNewModal';
 import { useWhatsNew } from '@/hooks/useWhatsNew';
 import { RootErrorBoundary } from '@/components/RootErrorBoundary';
 import { DirectPrintHost } from '@/components/printer/DirectPrintHost';
+import { LaunchSplash } from '@/components/LaunchSplash';
 import { PrinterSettingsSheet } from '@/components/printer/PrinterSettingsSheet';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useThemeColors } from '@/lib/theme';
@@ -145,6 +147,7 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
   if (!visible) return null;
 
   const isLight = colors.text.primary !== '#FFFFFF';
+  const navGlass = getNavGlass(isLight);
   const tabBarHeight = nav.barHeight;
   const items = [
     {
@@ -237,26 +240,11 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
         paddingBottom: Math.max(14, insets.bottom + 6),
       }}
     >
-      <View
-        style={{
-          width: '100%',
-          maxWidth: nav.maxWidth,
-          height: tabBarHeight,
-          borderRadius: 999,
-          overflow: 'hidden',
-          borderWidth: 1,
-          borderColor: isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.12)',
-          backgroundColor: isLight ? 'rgba(255, 255, 255, 0.9)' : 'rgba(24, 24, 24, 0.9)',
-          shadowColor: '#000000',
-          shadowOpacity: isLight ? 0.14 : 0.28,
-          shadowRadius: 24,
-          shadowOffset: { width: 0, height: 10 },
-          elevation: 18,
-        }}
-      >
+      <View style={{ width: '100%', maxWidth: nav.maxWidth, height: tabBarHeight, ...navGlass.shadow }}>
+      <View style={navGlass.surface}>
         <BlurView
-          intensity={Platform.OS === 'ios' ? 38 : 26}
-          tint={isLight ? 'light' : 'dark'}
+          intensity={navGlass.blurIntensity}
+          tint={navGlass.tint}
           style={{
             flex: 1,
             flexDirection: 'row',
@@ -308,6 +296,8 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
             );
           })}
         </BlurView>
+        <View pointerEvents="none" style={navGlass.rim} />
+      </View>
       </View>
     </View>
   );
@@ -703,7 +693,8 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
   }, [featureAccess, firstSegment, inPublicRoute, isAuthenticated, isCustomerPortalHost, isDeliveryConfirmationHost, isPaymentHost, portalHostname, isLegacyMainAppHost, isLegacyPublicRoute, isLoadingBusinessSettings, isNavigationReady, isPartnerPortalHost, isPlatformAdminHost, isReturnsHost, isStorefrontHost, router, secondSegment, segments]);
 
   if (!isHydrated || !hasHiddenNativeSplash) {
-    return null;
+    // Same frame as the native launch screen, so hiding it never flashes a blank screen.
+    return <LaunchSplash ready={false} />;
   }
 
   // Detail pages outside the tabs keep the web side menu, like every other page. Pages that draw their own
@@ -845,6 +836,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
         <WhatsNewModal state={whatsNew.state} onDismiss={whatsNew.dismiss} onUpdate={whatsNew.applyUpdate} />
         <PrinterSettingsSheet />
         <DirectPrintHost />
+        <LaunchSplash ready />
       </RootErrorBoundary>
     </ThemeProvider>
   );

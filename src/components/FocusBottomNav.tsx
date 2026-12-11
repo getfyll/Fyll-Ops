@@ -2,6 +2,7 @@ import React from 'react';
 import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { getNavGlass } from '@/lib/nav-glass';
 import { useMobileNavMetrics } from '@/lib/tab-bar-style';
 import { LayoutDashboard } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
@@ -26,18 +27,8 @@ export function FocusBottomNav({ items, onHome }: { items: FocusNavItem[]; onHom
   const isLight = colors.text.primary !== '#FFFFFF';
   const nav = useMobileNavMetrics();
   const tabBarHeight = nav.barHeight;
-  const glassStyle = {
-    overflow: 'hidden' as const,
-    borderWidth: 1,
-    borderColor: isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.12)',
-    backgroundColor: isLight ? 'rgba(255, 255, 255, 0.9)' : 'rgba(24, 24, 24, 0.9)',
-    shadowColor: '#000000',
-    shadowOpacity: isLight ? 0.14 : 0.28,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 18,
-  };
-  const blurIntensity = Platform.OS === 'ios' ? 38 : 26;
+  const navGlass = getNavGlass(isLight);
+  const blurIntensity = navGlass.blurIntensity;
   const noWebFocus = Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0, outlineColor: 'transparent' } as any) : null;
 
   return (
@@ -61,8 +52,9 @@ export function FocusBottomNav({ items, onHome }: { items: FocusNavItem[]; onHom
         accessibilityRole="button"
         accessibilityLabel="Home"
         onPress={onHome}
-        style={{ width: tabBarHeight, height: tabBarHeight, borderRadius: tabBarHeight / 2, ...glassStyle }}
+        style={{ width: tabBarHeight, height: tabBarHeight, ...navGlass.shadow }}
       >
+        <View style={navGlass.surface}>
         <BlurView
           intensity={blurIntensity}
           tint={isLight ? 'light' : 'dark'}
@@ -73,8 +65,11 @@ export function FocusBottomNav({ items, onHome }: { items: FocusNavItem[]; onHom
           </View>
           <Text style={{ color: colors.tabBar.inactive, fontSize: nav.labelSize, fontWeight: '600', lineHeight: nav.labelLineHeight, height: nav.labelLineHeight }}>Home</Text>
         </BlurView>
+        <View pointerEvents="none" style={navGlass.rim} />
+        </View>
       </Pressable>
-      <View style={{ flex: 1, height: tabBarHeight, borderRadius: 999, ...glassStyle }}>
+      <View style={{ flex: 1, height: tabBarHeight, ...navGlass.shadow }}>
+      <View style={navGlass.surface}>
         <BlurView
           intensity={blurIntensity}
           tint={isLight ? 'light' : 'dark'}
@@ -104,6 +99,8 @@ export function FocusBottomNav({ items, onHome }: { items: FocusNavItem[]; onHom
             );
           })}
         </BlurView>
+        <View pointerEvents="none" style={navGlass.rim} />
+      </View>
       </View>
     </View>
   );

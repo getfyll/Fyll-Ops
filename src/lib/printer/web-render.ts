@@ -7,7 +7,10 @@ const CSS_PX_PER_MM = 96 / 25.4;
 export interface RenderedLabelPage {
   bitmap: MonoBitmap;
   previewUrl: string; // what the label looks like, for the on-screen preview
+  copies: number; // identical labels in a row are drawn once and printed this many times
 }
+
+const PAGE_SELECTOR = '.page, .shipping-label-page, .label-page';
 
 const blobToDataUrl = (blob: Blob): Promise<string> => new Promise((resolve, reject) => {
   const reader = new FileReader();
@@ -63,7 +66,9 @@ export async function renderLabelPagesForPrinter(html: string, widthMm: number, 
     + '.page{margin:0!important;box-shadow:none!important}';
   doc.head.appendChild(tidy);
 
-  const pages = Array.from(doc.querySelectorAll<HTMLElement>('.page'));
+  // Outermost label elements only (a label page may wrap another matching element).
+  const pages = Array.from(doc.querySelectorAll<HTMLElement>(PAGE_SELECTOR))
+    .filter((page) => !page.parentElement?.closest(PAGE_SELECTOR));
   const pageCount = Math.max(1, pages.length);
   const cssW = Math.round(widthMm * CSS_PX_PER_MM);
   const cssH = Math.round(heightMm * CSS_PX_PER_MM);
@@ -73,6 +78,11 @@ export async function renderLabelPagesForPrinter(html: string, widthMm: number, 
   const results: RenderedLabelPage[] = [];
 
   for (let index = 0; index < pageCount; index += 1) {
+    const previous = results[results.length - 1];
+    if (previous && index > 0 && pages[index] && pages[index - 1] && pages[index].innerHTML === pages[index - 1].innerHTML) {
+      previous.copies += 1;
+      continue;
+    }
     pages.forEach((page, i) => { page.style.display = i === index ? 'block' : 'none'; });
     const xhtml = serializer.serializeToString(doc.documentElement);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cssW}" height="${cssH}" viewBox="0 0 ${cssW} ${cssH}">`
@@ -88,7 +98,7 @@ export async function renderLabelPagesForPrinter(html: string, widthMm: number, 
     context.fillRect(0, 0, widthDots, heightDots);
     context.drawImage(image, 0, 0, widthDots, heightDots);
     const pixels = context.getImageData(0, 0, widthDots, heightDots).data;
-    results.push({ bitmap: toMonoBitmap(pixels, widthDots, heightDots, threshold), previewUrl: canvas.toDataURL('image/png') });
+    results.push({ bitmap: toMonoBitmap(pixels, widthDots, heightDots, threshold), previewUrl: canvas.toDataURL('image/png'), copies: 1 });
   }
   return results;
 }

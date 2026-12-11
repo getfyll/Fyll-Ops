@@ -351,7 +351,7 @@ export const buildShippingQueueHtml = (items: FyllPrintShippingItem[]): string =
   const pages = items.flatMap((item) => expandParcels(item.labelData));
   const body = pages.map((labelData, index) => {
     const content = renderShippingLabelMarkup(labelData);
-    return `<section class="shipping-label-page" style="${index < pages.length - 1 ? 'page-break-after: always;' : ''}">${content}</section>`;
+    return `<section class="shipping-label-page page" style="${index < pages.length - 1 ? 'page-break-after: always;' : ''}">${content}</section>`;
   }).join('');
 
   return `

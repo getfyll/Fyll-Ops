@@ -2,7 +2,7 @@
 // and sends it to the Bluetooth printer, while showing a small "Printing…" sheet.
 // On the web (Chrome / Edge) the page is drawn on a canvas instead and sent over Web Bluetooth.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Modal, PixelRatio, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { captureRef } from 'react-native-view-shot';
 import * as Haptics from 'expo-haptics';
@@ -26,18 +26,36 @@ const BRIDGE_JS = `
   style.innerHTML = 'html,body{background:#fff!important;margin:0!important;padding:0!important;overflow:hidden!important}' +
     '.page{margin:0!important;box-shadow:none!important}';
   document.head.appendChild(style);
+  var SEL = '.page, .shipping-label-page, .label-page';
+  var all = function () {
+    var found = document.querySelectorAll(SEL), out = [];
+    for (var i = 0; i < found.length; i++) {
+      var p = found[i].parentElement, nested = false;
+      while (p) { if (p.matches && p.matches(SEL)) { nested = true; break; } p = p.parentElement; }
+      if (!nested) out.push(found[i]);
+    }
+    return out;
+  };
   window.__fyllShowPage = function (index) {
-    var pages = document.querySelectorAll('.page');
+    var pages = all();
     for (var i = 0; i < pages.length; i++) pages[i].style.display = i === index ? 'block' : 'none';
     requestAnimationFrame(function () { requestAnimationFrame(function () {
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'shown', index: index }));
     }); });
   };
   function ready() {
-    var count = Math.max(1, document.querySelectorAll('.page').length);
+    var pages = all();
+    var count = Math.max(1, pages.length);
+    // A short fingerprint per label, so identical copies are prepared once and printed N times.
+    var sigs = [];
+    for (var k = 0; k < pages.length; k++) {
+      var h = 5381, s = pages[k].innerHTML;
+      for (var c = 0; c < s.length; c++) h = ((h << 5) + h + s.charCodeAt(c)) | 0;
+      sigs.push(String(h) + ':' + s.length);
+    }
     var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
     fonts.then(function () {
-      setTimeout(function () { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ready', count: count })); }, 250);
+      setTimeout(function () { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ready', count: count, sigs: sigs })); }, 250);
     });
   }
   if (document.readyState === 'complete') ready(); else window.addEventListener('load', ready);
@@ -82,25 +100,47 @@ export function DirectPrintHost() {
     setJob(null);
   }, [setJob]);
 
-  const runJob = useCallback(async (count: number) => {
+  const runJob = useCallback(async (count: number, sigs: string[]) => {
     const current = useDirectPrintStore.getState().job;
     if (!current) return;
     setPageCount(count);
+    // Runs of identical labels (copies) are prepared once and printed with a copy count.
+    const groups: { index: number; copies: number }[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const last = groups[groups.length - 1];
+      if (last && sigs[i] && sigs[i] === sigs[last.index]) last.copies += 1;
+      else groups.push({ index: i, copies: 1 });
+    }
+    // Capture straight at printer resolution (8 dots per mm), not at 3x screen size.
+    const widthDots = Math.floor((current.widthMm * 8) / 8) * 8;
+    const heightDots = Math.round(current.heightMm * 8);
+    const scale = Platform.OS === 'ios' ? PixelRatio.get() : 1;
+    let printed = 0;
     try {
-      for (let i = 0; i < count; i += 1) {
+      // While one label is sending, the next is being prepared.
+      let sending: Promise<void> = Promise.resolve();
+      let sendFailed = false;
+      for (const group of groups) {
         if (cancelled.current) throw new Error('Printing cancelled.');
-        setPageIndex(i);
-        setPhase('preparing');
+        if (sendFailed) break;
+        setPageIndex(group.index);
         await new Promise<number>((resolve) => {
           shownResolver.current = resolve;
-          webRef.current?.injectJavaScript(`window.__fyllShowPage(${i}); true;`);
+          webRef.current?.injectJavaScript(`window.__fyllShowPage(${group.index}); true;`);
         });
-        const base64 = await captureRef(captureViewRef, { format: 'png', quality: 1, result: 'base64' });
+        const base64 = await captureRef(captureViewRef, { format: 'png', quality: 1, result: 'base64', width: widthDots / scale, height: heightDots / scale });
         const bitmap = pngToMonoBitmap(base64, current.widthMm, current.heightMm);
-        const data = buildTsplBitmapJob(bitmap, current.widthMm, current.heightMm);
-        setPhase('printing');
-        await sendToPrinter(current.printer, data, (fraction) => setProgress((i + fraction) / count));
+        const data = buildTsplBitmapJob(bitmap, current.widthMm, current.heightMm, group.copies);
+        const before = printed;
+        sending = sending.then(async () => {
+          if (cancelled.current) throw new Error('Printing cancelled.');
+          setPhase('printing');
+          await sendToPrinter(current.printer, data, (fraction) => setProgress((before + fraction * group.copies) / count));
+        });
+        sending.catch(() => { sendFailed = true; });
+        printed += group.copies;
       }
+      await sending;
       setPhase('done');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setTimeout(() => finish(), 700);
@@ -130,14 +170,18 @@ export function DirectPrintHost() {
         return;
       }
       const pages = await renderLabelPagesForPrinter(current.html, current.widthMm, current.heightMm);
-      setPageCount(pages.length);
+      const total = pages.reduce((sum, page) => sum + page.copies, 0);
+      setPageCount(total);
+      let printed = 0;
       for (let i = 0; i < pages.length; i += 1) {
         if (cancelled.current) throw new Error('Printing cancelled.');
-        setPageIndex(i);
+        setPageIndex(printed);
         setPreviewUrl(pages[i].previewUrl);
         setPhase('printing');
-        const data = buildTsplBitmapJob(pages[i].bitmap, current.widthMm, current.heightMm);
-        await sendToWebPrinter(target, data, (fraction) => setProgress((i + fraction) / pages.length));
+        const before = printed;
+        const data = buildTsplBitmapJob(pages[i].bitmap, current.widthMm, current.heightMm, pages[i].copies);
+        await sendToWebPrinter(target, data, (fraction) => setProgress((before + fraction * pages[i].copies) / total));
+        printed += pages[i].copies;
       }
       setPhase('done');
       setTimeout(() => finish(), 900);
@@ -175,7 +219,7 @@ export function DirectPrintHost() {
   }, [job, failWith]);
 
   const onMessage = useCallback((event: WebViewMessageEvent) => {
-    let message: { type?: string; count?: number; index?: number } = {};
+    let message: { type?: string; count?: number; index?: number; sigs?: string[] } = {};
     try {
       message = JSON.parse(event.nativeEvent.data);
     } catch {
@@ -184,11 +228,11 @@ export function DirectPrintHost() {
     if (message.type === 'ready') {
       if (gotReady.current) return;
       gotReady.current = true;
-      void runJob(message.count ?? 1);
+      void runJob(message.count ?? 1, Array.isArray(message.sigs) ? message.sigs : []);
     }
     if (message.type === 'shown') {
       // Give WebKit a moment to paint before we take the picture.
-      setTimeout(() => shownResolver.current?.(message.index ?? 0), 120);
+      setTimeout(() => shownResolver.current?.(message.index ?? 0), 80);
     }
   }, [runJob]);
 

@@ -45,8 +45,11 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600;700;800&display=swap" />
         <style dangerouslySetInnerHTML={{ __html: fyllFontStyles }} />
+        <style dangerouslySetInnerHTML={{ __html: fyllSplashStyles }} />
       </head>
       <body>
+        {/* Launch splash for the Ops app: shows instantly while the app downloads. <LaunchSplash /> takes over. */}
+        <script dangerouslySetInnerHTML={{ __html: fyllSplashScript }} />
         {children}
         <script dangerouslySetInnerHTML={{ __html: pwaBootScript }} />
       </body>
@@ -101,6 +104,37 @@ const partnerBrandingScript = `
 // such as Bricolage on buttons, is an inline style and still wins).
 const fyllFontStyles = `
 div[dir="auto"], input, textarea { font-family: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+`;
+
+const fyllSplashStyles = `
+#fyll-splash{position:fixed;inset:0;z-index:2147483646;background:#141414;display:flex;align-items:center;justify-content:center}
+#fyll-splash img{width:96px;height:auto;display:block}
+`;
+
+// Ops app only: never on payment, tracking, returns, partner, storefront or other customer pages.
+// Once per browser tab, so moving around or refreshing doesn't replay it.
+const fyllSplashScript = `
+(function () {
+  try {
+    var host = window.location.hostname.replace(/^www\\./, '').toLowerCase();
+    var opsHost = host === 'dashboard.fyll.app' || host === 'fyll.app' || host === 'localhost' || host === '127.0.0.1' || /\\.vercel\\.app$/.test(host);
+    if (!opsHost) return;
+    var parts = window.location.pathname.split('/').filter(Boolean);
+    var first = parts[0] || '';
+    var second = parts[1] || '';
+    var publicFirst = ['track', 'order-tracking', 'confirm-delivery', 'start-return', 'checkout', 'partner', 'partner-login', 'partner-invite', 'q', 'quotes', 'pay', 'bill', 'privacy', 'support'];
+    var publicSecond = ['confirm-delivery', 'order-tracking', 'start-return', 'track', 'checkout', 'bill', 'pay', 'quote', 'quotes'];
+    if (publicFirst.indexOf(first) !== -1 || publicSecond.indexOf(second) !== -1) return;
+    if (window.sessionStorage && sessionStorage.getItem('fyll-splash-played') === '1') return;
+    var el = document.createElement('div');
+    el.id = 'fyll-splash';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<img src="/splash-wordmark.png" alt="">';
+    document.body.insertBefore(el, document.body.firstChild);
+    // Safety net: never leave it up if the app fails to start.
+    setTimeout(function () { var s = document.getElementById('fyll-splash'); if (s) s.remove(); }, 20000);
+  } catch (e) {}
+})();
 `;
 
 const responsiveBackground = `
