@@ -24,7 +24,7 @@ import { OrderLabel80x90Preview, type OrderLabelData } from '@/components/labels
 import { formatAddressValue } from '@/lib/format-address';
 import { downloadInventoryLabelPdf, downloadShippingLabelPdf } from '@/lib/shipping-label-pdf';
 import { printHtmlOnWeb } from '@/lib/print-html-web';
-import { printHtmlDirect } from '@/lib/printer/direct-print';
+import { printHtmlDirect, waitForSheetsToClose } from '@/lib/printer/direct-print';
 import { canPrintDirect, type PrinterRole } from '@/lib/printer/ble-printer';
 import { useSavedPrinter } from '@/lib/printer/useSavedPrinter';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
@@ -275,6 +275,8 @@ export default function FyllPrintScreen() {
     if (Platform.OS !== 'web') {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     }
+    // Let the "Paper check" pop-up finish closing: iPhone can't open the printing pop-up over it.
+    await waitForSheetsToClose();
 
     try {
       const printableItems = refreshShippingItemsWithBusinessSettings(selectedPrintItems, {

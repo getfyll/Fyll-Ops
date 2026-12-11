@@ -4830,7 +4830,7 @@ export default function OrderDetailScreen() {
         order={order}
         visible={showLabelSheet}
         onClose={() => setShowLabelSheet(false)}
-        onDone={(message) => showToast('success', message)}
+        onDone={(message, kind) => showToast(kind ?? 'success', message)}
       />
     </View>
   );

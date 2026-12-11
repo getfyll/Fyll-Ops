@@ -18,6 +18,7 @@ import { addFyllPrintQueueItem, createShippingPrintQueueItem } from '@/lib/fyll-
 import { SHIPPING_LABEL_SIZE_PRESETS, prepareOrderLabelData, printOrderLabel } from '@/utils/printOrderLabel';
 import { OrderLabel80x90Preview } from '@/components/labels/OrderLabel80x90';
 import { useSavedPrinter } from '@/lib/printer/useSavedPrinter';
+import { waitForSheetsToClose } from '@/lib/printer/direct-print';
 
 const PREVIEW_BASE_WIDTH = 340;
 
@@ -30,7 +31,7 @@ export function QuickShippingLabelSheet({
   order: Order;
   visible: boolean;
   onClose: () => void;
-  onDone?: (message: string) => void;
+  onDone?: (message: string, kind?: 'success' | 'error') => void;
 }) {
   const palette = usePaymentsPalette();
   const router = useRouter();
@@ -71,16 +72,17 @@ export function QuickShippingLabelSheet({
     return { ...base, parcelCount: parcels, parcelNumber: 1 };
   }, [order, businessName, businessSlug, businessLogo, businessPhone, businessWebsite, returnAddress, parcels]);
 
+  // Close this sheet first: the printing pop-up (or print dialog) can't open on top of it on iPhone.
   const printNow = useMutation({
     mutationFn: async () => {
-      const ok = await printOrderLabel(labelData, labelSize.size, { isDesktop });
+      const data = labelData;
+      onClose();
+      await waitForSheetsToClose();
+      const ok = await printOrderLabel(data, labelSize.size, { isDesktop });
       if (!ok) throw new Error('Could not print the label.');
     },
-    onSuccess: () => {
-      onDone?.(`Label for ${order.orderNumber} printed`);
-      onClose();
-    },
-    onError: (error) => setNotice(error instanceof Error ? error.message : 'Could not print.'),
+    onSuccess: () => onDone?.(`Label for ${order.orderNumber} printed`),
+    onError: (error) => onDone?.(error instanceof Error ? error.message : 'Could not print.', 'error'),
   });
 
   const addToQueue = useMutation({

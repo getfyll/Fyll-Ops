@@ -161,6 +161,19 @@ export function DirectPrintHost() {
     }
   };
 
+  // Watchdog (app): if the label page never reports ready, show an error instead of hanging.
+  const gotReady = useRef<boolean>(false);
+  useEffect(() => {
+    if (!job || Platform.OS === 'web') return;
+    gotReady.current = false;
+    const timer = setTimeout(() => {
+      if (!gotReady.current && useDirectPrintStore.getState().job?.id === job.id) {
+        failWith(new Error("Couldn't prepare the label. Close this and try again."));
+      }
+    }, 20000);
+    return () => clearTimeout(timer);
+  }, [job, failWith]);
+
   const onMessage = useCallback((event: WebViewMessageEvent) => {
     let message: { type?: string; count?: number; index?: number } = {};
     try {
@@ -168,7 +181,11 @@ export function DirectPrintHost() {
     } catch {
       return;
     }
-    if (message.type === 'ready') void runJob(message.count ?? 1);
+    if (message.type === 'ready') {
+      if (gotReady.current) return;
+      gotReady.current = true;
+      void runJob(message.count ?? 1);
+    }
     if (message.type === 'shown') {
       // Give WebKit a moment to paint before we take the picture.
       setTimeout(() => shownResolver.current?.(message.index ?? 0), 120);

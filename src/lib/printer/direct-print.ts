@@ -1,5 +1,6 @@
 // Queue a label HTML document for direct Bluetooth printing. <DirectPrintHost /> (mounted once in the
 // root layout) renders each label page, turns it into dots and sends it to the saved printer.
+import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { buildProductLabelsHtml } from '@/lib/product-label-html';
 import { getSavedPrinter, type PrinterRole, type SavedPrinter } from './ble-printer';
@@ -26,6 +27,14 @@ export const useDirectPrintStore = create<DirectPrintState>((set) => ({
 }));
 
 let nextJobId = 1;
+
+/**
+ * iPhone/iPad can't show the printing pop-up while another pop-up is open or still closing, so
+ * callers close their sheet first and wait for this before printing.
+ */
+export const waitForSheetsToClose = (): Promise<void> => (
+  Platform.OS === 'web' ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, 600))
+);
 
 /**
  * Print label HTML (one or more `.page` elements) straight to the Bluetooth printer saved for this

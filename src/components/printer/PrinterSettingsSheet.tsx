@@ -21,7 +21,7 @@ import {
   type PrinterRole,
   type SavedPrinter,
 } from '@/lib/printer/ble-printer';
-import { PRODUCT_TEST_LABEL_SIZE, buildTestLabelHtml, buildTestProductLabelHtml, printHtmlDirect } from '@/lib/printer/direct-print';
+import { PRODUCT_TEST_LABEL_SIZE, buildTestLabelHtml, buildTestProductLabelHtml, printHtmlDirect, waitForSheetsToClose } from '@/lib/printer/direct-print';
 
 // Buttons use Bricolage; titles, names and body text use Public Sans.
 const heading = { fontFamily: 'PublicSans_700Bold' } as const;
@@ -127,16 +127,21 @@ function PrinterSettingsPanel({ initialRole, onClose }: { initialRole: PrinterRo
     onError: (error) => setMessage(error instanceof Error ? error.message : 'Could not choose a printer.'),
   });
 
+  // Closes this pop-up first (iPhone can't show the printing pop-up on top of it); the printing
+  // pop-up then shows progress and any error itself.
   const testPrint = useMutation({
     mutationFn: async () => {
       if (!saved) throw new Error('Choose a printer first.');
       stopScan.current?.();
       setScanning(false);
-      if (role === 'product') await printHtmlDirect(buildTestProductLabelHtml(saved.name), PRODUCT_TEST_LABEL_SIZE, 'product');
-      else await printHtmlDirect(buildTestLabelHtml(saved.name), { widthMm: 100, heightMm: 150 }, 'shipping');
+      const printerName = saved.name;
+      const printRole = role;
+      onClose();
+      await waitForSheetsToClose();
+      if (printRole === 'product') await printHtmlDirect(buildTestProductLabelHtml(printerName), PRODUCT_TEST_LABEL_SIZE, 'product');
+      else await printHtmlDirect(buildTestLabelHtml(printerName), { widthMm: 100, heightMm: 150 }, 'shipping');
     },
-    onSuccess: () => setMessage('Test label sent. If it printed, you are all set.'),
-    onError: (error) => setMessage(error instanceof Error ? error.message : 'Test print failed.'),
+    onError: () => undefined,
   });
 
   const visible = showAll ? found : found.filter((printer) => printer.likelyPrinter);

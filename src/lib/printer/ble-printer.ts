@@ -192,7 +192,7 @@ async function connectPrinter(printer: SavedPrinter) {
   if (Platform.OS === 'android') {
     device = await device.requestMTU(185).catch(() => device);
   }
-  device = await device.discoverAllServicesAndCharacteristics();
+  device = await withTimeout(device.discoverAllServicesAndCharacteristics(), 15000, `${printer.name} connected but didn't respond. Turn it off and on, then try again.`);
 
   const writable: Characteristic[] = [];
   for (const service of await device.services()) {
@@ -217,6 +217,15 @@ async function connectPrinter(printer: SavedPrinter) {
   return connected;
 }
 
+/** Rejects if a Bluetooth step takes too long, so printing never hangs forever. */
+const withTimeout = <T,>(promise: Promise<T>, ms: number, message: string): Promise<T> => new Promise<T>((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(message)), ms);
+  promise.then(
+    (value) => { clearTimeout(timer); resolve(value); },
+    (error) => { clearTimeout(timer); reject(error); },
+  );
+});
+
 const toBase64 = (bytes: Uint8Array, start: number, end: number): string => {
   let binary = '';
   for (let i = start; i < end; i += 1) binary += String.fromCharCode(bytes[i]);
@@ -237,10 +246,14 @@ export async function sendToPrinter(printer: SavedPrinter, job: Uint8Array, onPr
     // Mostly fire-and-forget for speed, but wait for an acknowledgement every 20 chunks
     // so the printer's small buffer never overflows.
     const withResponse = !canSkipResponse || (chunkIndex % 20 === 0 && characteristic.isWritableWithResponse);
-    if (withResponse) {
-      await ble.writeCharacteristicWithResponseForDevice(link.device.id, characteristic.serviceUUID, characteristic.uuid, value);
-    } else {
-      await ble.writeCharacteristicWithoutResponseForDevice(link.device.id, characteristic.serviceUUID, characteristic.uuid, value);
+    const write = withResponse
+      ? ble.writeCharacteristicWithResponseForDevice(link.device.id, characteristic.serviceUUID, characteristic.uuid, value)
+      : ble.writeCharacteristicWithoutResponseForDevice(link.device.id, characteristic.serviceUUID, characteristic.uuid, value);
+    try {
+      await withTimeout(write, 10000, 'The printer stopped responding. Check it is on and has labels, then try again.');
+    } catch (error) {
+      await disconnectPrinter();
+      throw error;
     }
     if (chunkIndex % 10 === 0) onProgress?.(end / job.length);
   }

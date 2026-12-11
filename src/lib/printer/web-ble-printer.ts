@@ -113,7 +113,11 @@ async function connect(device: WebBleDevice) {
   if (!device.gatt) throw new Error('This Bluetooth device cannot receive print jobs.');
   let server: WebBleServer;
   try {
-    server = await device.gatt.connect();
+    const gatt = device.gatt;
+    server = await new Promise<WebBleServer>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timed out')), 15000);
+      gatt.connect().then((value) => { clearTimeout(timer); resolve(value); }, (error) => { clearTimeout(timer); reject(error); });
+    });
   } catch {
     throw new Error(`Couldn't reach ${device.name ?? 'the printer'}. Check it is switched on and near this device.`);
   }
@@ -136,8 +140,14 @@ async function connect(device: WebBleDevice) {
 }
 
 async function writeChunk(characteristic: WebBleCharacteristic, chunk: Uint8Array, withResponse: boolean) {
-  if (withResponse || !characteristic.properties.writeWithoutResponse) await characteristic.writeValueWithResponse(chunk);
-  else await characteristic.writeValueWithoutResponse(chunk);
+  const write = withResponse || !characteristic.properties.writeWithoutResponse
+    ? characteristic.writeValueWithResponse(chunk)
+    : characteristic.writeValueWithoutResponse(chunk);
+  // Never wait forever on a printer that has gone quiet.
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timed out')), 10000);
+    write.then(() => { clearTimeout(timer); resolve(); }, (error) => { clearTimeout(timer); reject(error); });
+  });
 }
 
 /** Send raw printer commands. onProgress gets 0..1. */

@@ -2765,7 +2765,7 @@ export default function ProductDetailScreen() {
         variantId={labelSheetVariant ?? undefined}
         visible={labelSheetVariant !== undefined}
         onClose={() => setLabelSheetVariant(undefined)}
-        onDone={(message) => showToast('success', message)}
+        onDone={(message, kind) => showToast(kind ?? 'success', message)}
       />
     </View>
   );

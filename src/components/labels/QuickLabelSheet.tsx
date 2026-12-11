@@ -13,7 +13,8 @@ import useAuthStore from '@/lib/state/auth-store';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { addFyllPrintQueueItem, createInventoryPrintQueueItems } from '@/lib/fyll-print-queue';
 import { buildProductLabelsHtml } from '@/lib/product-label-html';
-import { printHtmlDirect } from '@/lib/printer/direct-print';
+import { printHtmlDirect, waitForSheetsToClose } from '@/lib/printer/direct-print';
+import { downloadInventoryLabelPdf } from '@/lib/shipping-label-pdf';
 import { printHtmlOnWeb } from '@/lib/print-html-web';
 import { useSavedPrinter } from '@/lib/printer/useSavedPrinter';
 import { ProductLabelPreview } from '@/components/labels/ProductLabelPreview';
@@ -35,7 +36,7 @@ export function QuickLabelSheet({
   variantId?: string | null; // one variant, or all of them when empty
   visible: boolean;
   onClose: () => void;
-  onDone?: (message: string) => void;
+  onDone?: (message: string, kind?: 'success' | 'error') => void;
 }) {
   const palette = usePaymentsPalette();
   const router = useRouter();
@@ -79,19 +80,27 @@ export function QuickLabelSheet({
     LABEL_SIZE,
   );
 
+  // Close this sheet first: the printing pop-up (or print dialog) can't open on top of it on iPhone.
   const printNow = useMutation({
     mutationFn: async () => {
       const html = buildHtml();
-      if (await printHtmlDirect(html, LABEL_SIZE, 'product')) return 'printer';
-      if (Platform.OS === 'web') await printHtmlOnWeb(html, `${product.name} labels`);
-      else await Print.printAsync({ html, width: Math.round(LABEL_SIZE.widthMm * 2.83465), height: Math.round(LABEL_SIZE.heightMm * 2.83465) });
-      return 'dialog';
-    },
-    onSuccess: () => {
-      onDone?.(`${total} label${total === 1 ? '' : 's'} printed`);
+      const count = total;
+      const pdfItems = chosen.flatMap((variant) => Array.from({ length: copiesFor(variant) }, () => ({
+        sku: variant.sku ?? '',
+        barcode: variant.barcode ?? '',
+        productName: product.name,
+        variantName: variantName(variant),
+      })));
       onClose();
+      await waitForSheetsToClose();
+      if (await printHtmlDirect(html, LABEL_SIZE, 'product')) return count;
+      if (Platform.OS === 'web' && isWide) await printHtmlOnWeb(html, `${product.name} labels`);
+      else if (Platform.OS === 'web') downloadInventoryLabelPdf(pdfItems, LABEL_SIZE.widthMm, LABEL_SIZE.heightMm, `${product.name} labels.pdf`);
+      else await Print.printAsync({ html, width: Math.round(LABEL_SIZE.widthMm * 2.83465), height: Math.round(LABEL_SIZE.heightMm * 2.83465) });
+      return count;
     },
-    onError: (error) => setNotice(error instanceof Error ? error.message : 'Could not print.'),
+    onSuccess: (count) => onDone?.(`${count} label${count === 1 ? '' : 's'} printed`),
+    onError: (error) => onDone?.(error instanceof Error ? error.message : 'Could not print.', 'error'),
   });
 
   const addToQueue = useMutation({
