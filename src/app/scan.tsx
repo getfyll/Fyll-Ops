@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 import { View, Text, Pressable, StatusBar, useWindowDimensions } from 'react-native';
 import type { PressableStateCallbackType } from 'react-native';
 import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
@@ -38,6 +39,8 @@ export default function ScanScreen() {
   const palette = usePaymentsPalette();
   const { width } = useWindowDimensions();
   const [fontLoaded] = useFonts({ BricolageGrotesque_600SemiBold });
+  // Button labels use Bricolage 600, like buttons across Ops.
+  const buttonLabel = useBricolageButtonLabel();
   const semiBold = fontLoaded ? ({ fontFamily: 'PublicSans_600SemiBold', fontWeight: '400' } as const) : ({ fontWeight: '600' } as const);
   const products = useFyllStore((s) => s.products);
   const updateVariantStock = useFyllStore((s) => s.updateVariantStock);
@@ -209,7 +212,7 @@ export default function ScanScreen() {
           accessibilityRole="button"
           style={(state) => ({ height: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) || state.pressed ? FYLL_LIME_HOVER : FYLL_LIME })}
         >
-          <Text style={[{ color: FYLL_LIME_INK, fontSize: 14 }, semiBold]}>Allow camera</Text>
+          <Text style={[{ color: FYLL_LIME_INK, fontSize: 14 }, buttonLabel]}>Allow camera</Text>
         </Pressable>
       </View>
     );
@@ -273,7 +276,7 @@ export default function ScanScreen() {
                 accessibilityState={{ selected: active }}
                 style={{ height: 38, minWidth: 108, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? FYLL_LIME : 'transparent' }}
               >
-                <Text style={[{ fontSize: 14, color: active ? FYLL_LIME_INK : 'rgba(255,255,255,0.8)' }, semiBold]}>{mode.label}</Text>
+                <Text style={[{ fontSize: 14, color: active ? FYLL_LIME_INK : 'rgba(255,255,255,0.8)' }, buttonLabel]}>{mode.label}</Text>
               </Pressable>
             );
           })}
@@ -385,17 +388,17 @@ export default function ScanScreen() {
                   <View style={{ flexDirection: 'row' }}>
                     <Pressable onPress={handleAddStock} accessibilityRole="button" style={primaryButton(false)}>
                       <Plus size={20} color={FYLL_LIME_INK} strokeWidth={2.6} />
-                      <Text style={[{ color: FYLL_LIME_INK, fontSize: 14 }, semiBold]}>Add {addQty} to stock</Text>
+                      <Text style={[{ color: FYLL_LIME_INK, fontSize: 14 }, buttonLabel]}>Add {addQty} to stock</Text>
                     </Pressable>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     <Pressable onPress={handleScanAgain} accessibilityRole="button" style={secondaryButton}>
                       <ScanLine size={18} color={palette.text} strokeWidth={2.2} />
-                      <Text style={[{ color: palette.text, fontSize: 14 }, semiBold]}>Scan next</Text>
+                      <Text style={[{ color: palette.text, fontSize: 14 }, buttonLabel]}>Scan next</Text>
                     </Pressable>
                     <Pressable onPress={handleClose} accessibilityRole="button" style={doneButton}>
                       <Check size={18} color={palette.limeOnSurface} strokeWidth={2.8} />
-                      <Text style={[{ color: palette.limeOnSurface, fontSize: 14 }, semiBold]}>Done</Text>
+                      <Text style={[{ color: palette.limeOnSurface, fontSize: 14 }, buttonLabel]}>Done</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -409,23 +412,23 @@ export default function ScanScreen() {
                         style={(state) => ({ flex: 1, height: 58, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: isHovered(state) || state.pressed ? palette.softFill : palette.inset, borderWidth: 1, borderColor: palette.border })}
                       >
                         <Plus size={20} color={palette.text} strokeWidth={2.4} />
-                        <Text style={[{ color: palette.text, fontSize: 14 }, semiBold]}>Add stock instead</Text>
+                        <Text style={[{ color: palette.text, fontSize: 14 }, buttonLabel]}>Add stock instead</Text>
                       </Pressable>
                     ) : (
                       <Pressable onPress={handleSell} accessibilityRole="button" style={primaryButton(false)}>
                         <ShoppingCart size={20} color={FYLL_LIME_INK} strokeWidth={2.4} />
-                        <Text style={[{ color: FYLL_LIME_INK, fontSize: 14 }, semiBold]}>Create order</Text>
+                        <Text style={[{ color: FYLL_LIME_INK, fontSize: 14 }, buttonLabel]}>Create order</Text>
                       </Pressable>
                     )}
                   </View>
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     <Pressable onPress={handleScanAgain} accessibilityRole="button" style={secondaryButton}>
                       <ScanLine size={18} color={palette.text} strokeWidth={2.2} />
-                      <Text style={[{ color: palette.text, fontSize: 14 }, semiBold]}>Scan next</Text>
+                      <Text style={[{ color: palette.text, fontSize: 14 }, buttonLabel]}>Scan next</Text>
                     </Pressable>
                     <Pressable onPress={handleClose} accessibilityRole="button" style={doneButton}>
                       <Check size={18} color={palette.limeOnSurface} strokeWidth={2.8} />
-                      <Text style={[{ color: palette.limeOnSurface, fontSize: 14 }, semiBold]}>Done</Text>
+                      <Text style={[{ color: palette.limeOnSurface, fontSize: 14 }, buttonLabel]}>Done</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -442,7 +445,7 @@ export default function ScanScreen() {
               </Text>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 14, alignSelf: 'stretch' }}>
                 <Pressable onPress={handleScanAgain} accessibilityRole="button" style={primaryButton(false)}>
-                  <Text style={[{ color: FYLL_LIME_INK, fontSize: 14 }, semiBold]}>Scan again</Text>
+                  <Text style={[{ color: FYLL_LIME_INK, fontSize: 14 }, buttonLabel]}>Scan again</Text>
                 </Pressable>
               </View>
             </View>
