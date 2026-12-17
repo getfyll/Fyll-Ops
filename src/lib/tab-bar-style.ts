@@ -70,10 +70,13 @@ export const getTabBarStyle = (
     return {
       position: 'absolute',
       // Same spot as the Fyll Print nav (see RootMobileBottomNav in src/app/_layout.tsx), so switching between them does not jump.
+      // React Navigation pins the bar with start: 0 / end: 0, which win over left/right, so set start/end too.
       left: navMetrics.sideInset,
       right: navMetrics.sideInset,
-      // React Navigation stretches the bar to full width on iPad; pin it explicitly.
-      ...(navMetrics.isLarge ? { width: Dimensions.get('window').width - navMetrics.sideInset * 2, left: 0, right: undefined, marginLeft: navMetrics.sideInset } : {}),
+      start: navMetrics.sideInset,
+      end: navMetrics.sideInset,
+      // iPad: a fixed-width, centred bar.
+      ...(navMetrics.isLarge ? { width: Dimensions.get('window').width - navMetrics.sideInset * 2, left: 0, right: undefined, start: 0, end: undefined, marginLeft: navMetrics.sideInset } : {}),
       bottom: 28 + Math.max(14, bottomInset + 6),
       height: tabBarHeight,
       // Glass (outline, fill, blur, rim) is drawn by the tab bar background; the bar itself only
