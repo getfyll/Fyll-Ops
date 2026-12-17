@@ -139,6 +139,7 @@ export interface Product {
   serviceUsesGlobalPricing?: boolean; // true = single service price, false = option-based pricing
   serviceVariables?: ServiceVariable[];
   serviceFields?: ServiceField[];
+  serviceDeposit?: number; // Fyll Services: deposit to take when this service is booked (none when empty)
   orderOptions?: ProductOrderOption[]; // Product-level choices selected on each order line; does not create stock variants
   // New Design tracking
   isNewDesign?: boolean; // Default false

@@ -9,6 +9,8 @@ import { DetailSection, DetailActionButton } from './SplitViewLayout';
 import { getOrderStatusColor } from '@/lib/order-status-colors';
 import * as Haptics from 'expo-haptics';
 import { useBreakpoint } from '@/lib/useBreakpoint';
+import { useIsServices } from '@/lib/services-api';
+import { CustomerRecordsCard } from '@/components/services/CustomerRecordsCard';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 
 interface CustomerDetailPanelProps {
@@ -32,6 +34,7 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
   const updateCustomer = useFyllStore((s) => s.updateCustomer);
   const deleteCustomer = useFyllStore((s) => s.deleteCustomer);
   const businessId = useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
+  const isServices = useIsServices();
   const [showDeletePrompt, setShowDeletePrompt] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showStateModal, setShowStateModal] = useState(false);
@@ -401,6 +404,8 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
             </View>
           </View>
 
+          {isServices ? <CustomerRecordsCard customerId={customer.id} /> : null}
+
           {/* Order History */}
           <View
             style={{
@@ -696,6 +701,8 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
               </View>
             </View>
           </View>
+
+          {isServices ? <View style={{ paddingHorizontal: 16, paddingTop: 14 }}><CustomerRecordsCard customerId={customer.id} /></View> : null}
 
           {/* Contact Info */}
           <DetailSection title="Contact">

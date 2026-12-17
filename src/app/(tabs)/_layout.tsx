@@ -9,7 +9,7 @@ import { BlurView } from 'expo-blur';
 import { FocusBottomNav } from '@/components/FocusBottomNav';
 import { useBusinessNavItems } from '@/lib/useBusinessNavItems';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, Receipt, Users, Briefcase, MessageSquare, TrendingUp, ListTodo, Wallet } from 'lucide-react-native';
+import { LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, CalendarDays, Receipt, Users, Briefcase, MessageSquare, TrendingUp, ListTodo, Wallet } from 'lucide-react-native';
 import { useThemeColors } from '@/lib/theme';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { DesktopSidebar } from '@/components/DesktopSidebar';
@@ -22,6 +22,7 @@ import { storage } from '@/lib/storage';
 import { canShowFinanceNavigation } from '@/lib/finance-access';
 import { isBusinessFeatureEnabled } from '@/lib/feature-access';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
+import { useIsServices } from '@/lib/services-api';
 import { getTabBarStyle, shouldHideMobileTabBar, useMobileNavMetrics } from '@/lib/tab-bar-style';
 import { supabaseData } from '@/lib/supabase/data';
 import { POLL_MS } from '@/lib/polling';
@@ -122,7 +123,11 @@ export default function TabLayout() {
   const isOfflineMode = useAuthStore((s) => s.isOfflineMode);
   const [ordersTabSeenAt, setOrdersTabSeenAt] = useState(0);
   const userRole = currentUser?.role ?? 'staff';
-  const { featureAccess, isLite } = useBusinessSettings();
+  const { featureAccess, isLite: isLiteMode } = useBusinessSettings();
+  // Fyll Services (bookings) and Fyll Lite each show four places; Services wins if both are on.
+  const isServices = useIsServices();
+  const isLite = isLiteMode && !isServices;
+  const isSimple = isLite || isServices;
   const canViewInsights = (ROLE_PERMISSIONS[userRole]?.canViewInsights ?? false) && isBusinessFeatureEnabled(featureAccess, 'insights');
   const canViewFinance = canShowFinanceNavigation(userRole) && isBusinessFeatureEnabled(featureAccess, 'finance');
   // Payments is a core page: it stays available even when Social Checkout is switched off.
@@ -237,8 +242,8 @@ export default function TabLayout() {
 
   // On desktop, show sidebar instead of bottom tabs
   // Fyll Lite has four places: Bills, Orders, Customers and More. Customers is a main tab there, so the bar stays.
-  const isLiteCustomers = isLite && /^\/customers\/?$/.test(pathname);
-  const hideMobileTabBar = isMobile && !isLiteCustomers && shouldHideMobileTabBar(pathname);
+  const isSimpleCustomers = isSimple && /^\/customers\/?$/.test(pathname);
+  const hideMobileTabBar = isMobile && !isSimpleCustomers && shouldHideMobileTabBar(pathname);
   const tabBarStyle = hideMobileTabBar
     ? { display: 'none' as const }
     : getTabBarStyle(colors, isDesktop, isMobile, insets.bottom);
@@ -247,7 +252,7 @@ export default function TabLayout() {
 
   // Finance, Insights and Customers share one small nav: a round Home button and a pill with the three of them.
   const businessPath = pathname.split('?')[0]?.replace(/\/+$/, '') ?? '';
-  const showBusinessNav = isMobile && !isLite && (businessPath === '/finance' || businessPath === '/insights' || businessPath.startsWith('/insights/') || businessPath === '/customers');
+  const showBusinessNav = isMobile && !isSimple && (businessPath === '/finance' || businessPath === '/insights' || businessPath.startsWith('/insights/') || businessPath === '/customers');
   const businessNavKey = businessPath === '/finance' ? 'finance' : (businessPath === '/insights' || businessPath.startsWith('/insights/')) ? 'insights' : businessPath === '/customers' ? 'customers' : null;
   const businessNavItems = useBusinessNavItems(businessNavKey);
 
@@ -322,8 +327,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: isLite ? 'Bills' : 'Home',
-          tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={isLite ? Receipt : LayoutDashboard} color={color} focused={focused} label={isLite ? 'Bills' : 'Home'} isMobile={isMobile} />,
+          title: isServices ? 'Bookings' : isLite ? 'Bills' : 'Home',
+          tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={isServices ? CalendarDays : isLite ? Receipt : LayoutDashboard} color={color} focused={focused} label={isServices ? 'Bookings' : isLite ? 'Bills' : 'Home'} isMobile={isMobile} />,
           headerShown: false,
         }}
       />
@@ -331,6 +336,7 @@ export default function TabLayout() {
         name="orders"
         options={{
           title: 'Orders',
+          href: isServices ? null : undefined,
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={ShoppingCart} color={color} focused={focused} label="Orders" isMobile={isMobile} />,
           tabBarBadge: newOrdersCount > 0 ? (newOrdersCount > 99 ? '99+' : newOrdersCount) : undefined,
           tabBarBadgeStyle: {
@@ -349,7 +355,7 @@ export default function TabLayout() {
           title: 'Inventory',
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={Package} color={color} focused={focused} label="Inventory" isMobile={isMobile} />,
           headerShown: false,
-          href: isLite ? null : undefined,
+          href: isSimple ? null : undefined,
         }}
       />
       <Tabs.Screen
@@ -359,7 +365,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={Briefcase} color={color} focused={focused} label="Services" isMobile={isMobile} />,
           headerShown: false,
           // Keep Services out of bottom nav on phone + tablet; desktop uses sidebar.
-          href: isMobile || isTablet || isLite ? null : undefined,
+          href: !isServices && (isMobile || isTablet || isLite) ? null : undefined,
         }}
       />
       <Tabs.Screen
@@ -368,7 +374,7 @@ export default function TabLayout() {
           title: 'Payments',
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={Wallet} color={color} focused={focused} label="Payments" isMobile={isMobile} />,
           headerShown: false,
-          href: canViewPayments && !isMobile && !isTablet && !isLite ? undefined : null,
+          href: canViewPayments && !isMobile && !isTablet && !isSimple ? undefined : null,
         }}
       />
       <Tabs.Screen
@@ -392,7 +398,7 @@ export default function TabLayout() {
         options={{
           title: 'Threads',
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={MessageSquare} color={color} focused={focused} label="Threads" isMobile={isMobile} />,
-          href: isLite ? null : undefined,
+          href: isSimple ? null : undefined,
           tabBarBadge: totalUnreadThreads > 0 ? (totalUnreadThreads > 99 ? '99+' : totalUnreadThreads) : undefined,
           tabBarBadgeStyle: {
             backgroundColor: '#EF4444',
@@ -407,9 +413,9 @@ export default function TabLayout() {
         name="customers"
         options={{
           title: 'Customers',
-          tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={Users} color={color} focused={focused} label={isLite ? 'Customers' : 'Partners'} isMobile={isMobile} />,
+          tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={Users} color={color} focused={focused} label={isSimple ? 'Customers' : 'Partners'} isMobile={isMobile} />,
           headerShown: false,
-          href: isMobile && !isLite ? null : undefined,
+          href: isMobile && !isSimple ? null : undefined,
         }}
       />
       <Tabs.Screen
@@ -419,7 +425,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={BarChart3} color={color} focused={focused} label="Insights" isMobile={isMobile} />,
           headerShown: false,
           // Show on iPad/tablet and desktop, hide on phones.
-          href: (isTablet || isDesktop) && canViewInsights && !isLite ? '/insights' : null,
+          href: (isTablet || isDesktop) && canViewInsights && !isSimple ? '/insights' : null,
         }}
       />
       <Tabs.Screen
@@ -457,7 +463,7 @@ export default function TabLayout() {
             fontWeight: '700',
           },
           headerShown: false,
-          href: canViewTasks && !isMobile && !isLite ? '/tasks' : null,
+          href: canViewTasks && !isMobile && !isSimple ? '/tasks' : null,
         }}
       />
       <Tabs.Screen
@@ -466,7 +472,7 @@ export default function TabLayout() {
           title: 'Finance',
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={TrendingUp} color={color} focused={focused} label="Stats" isMobile={isMobile} />,
           headerShown: false,
-          href: canViewFinance && !isMobile && !isTablet && !isLite ? '/finance' : null,
+          href: canViewFinance && !isMobile && !isTablet && !isSimple ? '/finance' : null,
         }}
       />
       <Tabs.Screen

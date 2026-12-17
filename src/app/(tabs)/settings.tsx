@@ -54,6 +54,8 @@ import { SearchClearButton } from '@/components/SearchClearButton';
 import { FYLL_LIME, FYLL_LIME_INK, MoneyText, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { isPickupTimeline } from '@/lib/fulfillment';
 import { FeaturesSettings, type FeatureRowKey } from '@/components/FeaturesSettings';
+import { ServicesMore } from '@/components/services/ServicesMore';
+import { useIsServices } from '@/lib/services-api';
 import { LiteMore } from '@/components/lite/LiteMore';
 import { LimeToggle } from '@/components/settings/LimeToggle';
 import { InternalSettingsHeader } from '@/components/settings/InternalSettingsHeader';
@@ -611,6 +613,7 @@ export default function SettingsScreen() {
   const appBuild = Application.nativeBuildVersion;
   const appVersionLabel = appBuild ? `Version ${appVersion} · Build ${appBuild}` : `Version ${appVersion}`;
   const { businessName, businessSlug, featureAccess, pickupSettings, isLite } = useBusinessSettings();
+  const isServices = useIsServices();
   const { section: sectionParam, menu: menuParam, panel: panelParam } = useLocalSearchParams<{ section?: SettingsSection; menu?: WebSettingsMenuKey; panel?: string }>();
   const normalizedSectionParam = normalizeSettingsSectionParam(sectionParam);
   const normalizedMenuParam = normalizeWebSettingsMenuParam(menuParam);
@@ -5788,6 +5791,21 @@ export default function SettingsScreen() {
         {renderOrderTimelineModal()}
         {renderShippingZoneModal()}
       </View>
+    );
+  }
+
+  // On computers a chosen setting opens in the page below; the list shows when none is chosen.
+  if (isServices && !(isWebDesktop && normalizedPanelParam)) {
+    return (
+      <ServicesMore
+        rows={[
+          { key: 'business', title: 'Your business', detail: 'Name, logo and WhatsApp number', Icon: Building2, onPress: () => openSettingsPanel('business-settings', '/business-settings?from=settings') },
+          { key: 'team', title: 'Team', detail: 'People who take bookings', Icon: Users, onPress: () => router.push('/team') },
+          { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
+          { key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') },
+          { key: 'log-out', title: 'Log out', detail: 'Sign out of this device', Icon: LogOut, onPress: handleLogout },
+        ]}
+      />
     );
   }
 

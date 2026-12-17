@@ -1,5 +1,6 @@
 export const BUSINESS_FEATURES = [
   { key: 'fyllOps', label: 'Fyll Ops (paid)', description: 'On: the full app. Off: this business stays on free Fyll Lite (bills, orders, customers) and cannot switch itself to Fyll Ops.', defaultEnabled: true },
+  { key: 'bookings', label: 'Fyll Services', description: 'On: the simple app for service businesses (bookings, customers, services). Everything else is hidden.', defaultEnabled: false },
   { key: 'storefront', label: 'Storefront', description: 'Public shop, storefront settings, cart, and checkout.', defaultEnabled: true },
   { key: 'socialCheckout', label: 'Social Checkout', description: 'Payment links, payment proof review, and bank-account checkout links.', defaultEnabled: true },
   { key: 'threads', label: 'Threads', description: 'Team conversations, order comments, case comments, and collaboration inbox.', defaultEnabled: true },

@@ -4,7 +4,7 @@ import { POLL_MS } from '@/lib/polling';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, Platform } from 'react-native';
 import { useGlobalSearchParams, usePathname, useRouter, useSegments } from 'expo-router';
-import { LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, Users, LogOut, FileText, Briefcase, MessageSquare, ChevronsLeft, ChevronsRight, TrendingUp, TrendingDown, ChevronDown, ChevronUp, Receipt, Truck, Calculator, Settings, ListTodo, User, Banknote, Boxes, Megaphone, Printer, RotateCcw, Wallet, Link2, ClipboardCheck, ClipboardList, Building2, AlertTriangle, Repeat, QrCode } from 'lucide-react-native';
+import { CalendarDays, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, Users, LogOut, FileText, Briefcase, MessageSquare, ChevronsLeft, ChevronsRight, TrendingUp, TrendingDown, ChevronDown, ChevronUp, Receipt, Truck, Calculator, Settings, ListTodo, User, Banknote, Boxes, Megaphone, Printer, RotateCcw, Wallet, Link2, ClipboardCheck, ClipboardList, Building2, AlertTriangle, Repeat, QrCode } from 'lucide-react-native';
 import { useThemeColors } from '@/lib/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import useAuthStore, { ROLE_PERMISSIONS } from '@/lib/state/auth-store';
@@ -22,6 +22,7 @@ import {
 } from '@/lib/finance-access';
 import { isBusinessFeatureEnabled, type BusinessFeatureKey } from '@/lib/feature-access';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
+import { useIsServices } from '@/lib/services-api';
 
 type PermissionKey = keyof typeof ROLE_PERMISSIONS['admin'];
 
@@ -79,6 +80,14 @@ const NAV_FEATURES: Partial<Record<string, BusinessFeatureKey>> = {
 const liteNavItems: NavItem[] = [
   { name: 'Bills', href: '/', icon: Receipt },
   { name: 'Orders', href: '/orders', icon: ShoppingCart },
+  { name: 'Customers', href: '/customers', icon: Users },
+  { name: 'More', href: '/settings', icon: MoreHorizontal },
+];
+
+// Fyll Services: the same four places as the phone app.
+const servicesNavItems: NavItem[] = [
+  { name: 'Bookings', href: '/', icon: CalendarDays },
+  { name: 'Services', href: '/services', icon: Briefcase },
   { name: 'Customers', href: '/customers', icon: Users },
   { name: 'More', href: '/settings', icon: MoreHorizontal },
 ];
@@ -171,6 +180,7 @@ export function DesktopSidebar() {
 
   const currentUser = useAuthStore((s) => s.currentUser);
   const { businessName, featureAccess, hasWooCommerceConnection, isLite } = useBusinessSettings();
+  const isServices = useIsServices();
   const expenseRequests = useFyllStore((s) => s.expenseRequests);
   const partnerJobIssues = useFyllStore((s) => s.partnerJobIssues);
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -425,7 +435,7 @@ export function DesktopSidebar() {
   };
 
   // Settings takes over the sidebar instead of sitting beside it.
-  if (isSettingsRoute && isInsideTabs) return <SettingsSidebar />;
+  if (isSettingsRoute && isInsideTabs && !isServices) return <SettingsSidebar />;
 
   return (
     <View
@@ -568,7 +578,7 @@ export function DesktopSidebar() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingVertical: 8 }}
       >
-        {(isLite ? liteNavItems : navItems).map((item) => {
+        {(isServices ? servicesNavItems : isLite ? liteNavItems : navItems).map((item) => {
           const feature = NAV_FEATURES[item.href];
           if (feature && !isBusinessFeatureEnabled(featureAccess, feature)) return null;
           // Check permission if required

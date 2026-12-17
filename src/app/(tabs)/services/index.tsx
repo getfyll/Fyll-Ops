@@ -10,6 +10,8 @@ import { useBreakpoint } from '@/lib/useBreakpoint';
 import { getActiveSplitCardStyle } from '@/lib/selection-style';
 import { normalizeProductType } from '@/lib/product-utils';
 import { DESKTOP_PAGE_HEADER_MIN_HEIGHT, usePageHeadingStyle } from '@/lib/page-heading';
+import { SimpleServices } from '@/components/services/SimpleServices';
+import { useIsServices } from '@/lib/services-api';
 import { SplitViewLayout } from '@/components/SplitViewLayout';
 import { ServiceDetailPanel } from '@/components/ServiceDetailPanel';
 import { getSettingsWebPanelStyles } from '@/lib/settings-web-panel';
@@ -24,7 +26,12 @@ import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 const SERVICE_TABLE_COLUMNS = { price: 110, added: 120, status: 120, trail: 28, gap: 16 } as const;
 
-export default function ServicesScreen() {
+// Fyll Services has its own short list and form; everyone else keeps the full page.
+export default function ServicesRoute() {
+  return useIsServices() ? <SimpleServices /> : <ServicesScreen />;
+}
+
+function ServicesScreen() {
   const buttonLabelStyle = useBricolageButtonLabel();
   const [bricolageLoaded] = useFonts({ BricolageGrotesque_700Bold });
   const colors = useThemeColors();

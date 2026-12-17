@@ -23,7 +23,7 @@ import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { getNavGlass } from '@/lib/nav-glass';
-import { Bell, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, Receipt, Users, X } from 'lucide-react-native';
+import { Bell, Briefcase, CalendarDays, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, Receipt, Users, X } from 'lucide-react-native';
 import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { useExpoPushRegistration } from '@/hooks/useExpoPushNotifications';
 import NetInfo from '@react-native-community/netinfo';
@@ -55,6 +55,7 @@ import { DesktopSidebar } from '@/components/DesktopSidebar';
 import { useBusinessNavItems } from '@/lib/useBusinessNavItems';
 import { usePartnerNavItems, type PartnerNavKey } from '@/lib/usePartnerNavItems';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
+import { useIsServices } from '@/lib/services-api';
 import { isBusinessFeatureEnabled, type BusinessFeatureKey } from '@/lib/feature-access';
 import { useBusinessDisabled } from '@/hooks/useBusinessDisabled';
 import { useMobileNavMetrics } from '@/lib/tab-bar-style';
@@ -138,6 +139,7 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
   const insets = useSafeAreaInsets();
   const businessNavItems = useBusinessNavItems('insights');
   const { isLite } = useBusinessSettings();
+  const isServices = useIsServices();
   const rawPartnerSection = Array.isArray(partnerSection) ? partnerSection[0] : partnerSection;
   const partnerNavKey: PartnerNavKey | null = pathname.startsWith('/insights/partner') ? 'reports'
     : pathname.startsWith('/partner-bills') ? 'bills'
@@ -188,7 +190,13 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
     },
   ];
   // Fyll Lite: Bills, Orders, Customers and More, the same as its tab bar.
-  const items = isLite ? [
+  // Fyll Services: Bookings, Services, Customers and More, the same as its tab bar.
+  const items = isServices ? [
+    { ...fullItems[0], label: 'Bookings', Icon: CalendarDays },
+    { key: 'services', label: 'Services', route: '/(tabs)/services' as const, Icon: Briefcase, active: pathname.startsWith('/services') },
+    { key: 'customers', label: 'Customers', route: '/(tabs)/customers' as const, Icon: Users, active: pathname.startsWith('/customer') },
+    { ...fullItems[4], active: !pathname.startsWith('/customer') && !pathname.startsWith('/services') && !fullItems[0].active },
+  ] : isLite ? [
     { ...fullItems[0], label: 'Bills', Icon: Receipt },
     fullItems[1],
     { key: 'customers', label: 'Customers', route: '/(tabs)/customers' as const, Icon: Users, active: pathname.startsWith('/customer') },
