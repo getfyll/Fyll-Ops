@@ -28,6 +28,8 @@ const MAIN_ONESIGNAL_CONFIGS = [
 const APP_BASE_URL = sanitizeEnvValue(Deno.env.get('APP_BASE_URL'))
 const PAYMENT_BASE_URL = sanitizeEnvValue(Deno.env.get('PAYMENT_BASE_URL')) || 'https://payment.fyll.app'
 const TRACKING_BASE_URL = 'https://track.fyll.app'
+// Public receipt pages (Fyll Pay). They open once the payment is confirmed.
+const RECEIPT_BASE_URL = 'https://pay.fyll.app/r'
 const ALLOWED_ORIGIN = sanitizeEnvValue(Deno.env.get('ALLOWED_ORIGIN')) || '*'
 const FYLL_WORDMARK_URL = APP_BASE_URL
   ? new URL('/fyll-wordmark-email.png', APP_BASE_URL).toString()
@@ -511,6 +513,7 @@ const renderPaymentConfirmedEmail = ({
   billNote,
   paymentLabel,
   ctaUrl,
+  receiptUrl,
 }: {
   status: 'submitted' | 'confirmed'
   brandName: string
@@ -521,6 +524,7 @@ const renderPaymentConfirmedEmail = ({
   billNote: string
   paymentLabel: string
   ctaUrl: string
+  receiptUrl?: string
 }) => {
   const safeBrandName = escapeHtml(brandName)
   const safeLogoUrl = brandLogoUrl ? escapeHtml(brandLogoUrl) : ''
@@ -649,6 +653,7 @@ const renderPaymentConfirmedEmail = ({
                       </tr>
                     </table>
                     <div style="margin:0 0 28px;text-align:center;font-size:13.5px;color:#6b6c63;line-height:1.45;">Or open <a href="${safeCtaUrl}" style="color:#5f6a00;font-weight:600;text-decoration:underline;word-break:break-all;">${displayUrl}</a></div>
+                    ${receiptUrl ? `<div style="margin:-12px 0 28px;text-align:center;font-size:14.5px;line-height:1.45;"><a href="${escapeHtml(receiptUrl)}" style="color:#1e1e1e;font-weight:600;text-decoration:underline;">View or download your receipt</a></div>` : ''}
 
                     <div style="font-size:12.5px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#6b6c63;margin-bottom:12px;">${detailsHeading}</div>
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 22px;border-collapse:collapse;">
@@ -853,6 +858,7 @@ const buildEmailContent = ({
   }
 
   if (type === 'payment_confirmed') {
+    const receiptUrl = `${RECEIPT_BASE_URL}/${encodeURIComponent(checkoutCode)}`
     return {
       subject: `Payment confirmed: ${amountLabel}`,
       html: renderPaymentConfirmedEmail({
@@ -865,6 +871,7 @@ const buildEmailContent = ({
         billNote,
         paymentLabel,
         ctaUrl: checkoutUrl,
+        receiptUrl,
       }),
       text: [
         `Hi ${firstName},`,
@@ -873,6 +880,7 @@ const buildEmailContent = ({
         `${businessName} will create and process your order next.`,
         '',
         `Payment reference: ${paymentLabel}`,
+        `Receipt: ${receiptUrl}`,
       ].join('\n'),
     }
   }
