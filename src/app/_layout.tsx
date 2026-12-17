@@ -56,6 +56,8 @@ import { useBusinessNavItems } from '@/lib/useBusinessNavItems';
 import { usePartnerNavItems, type PartnerNavKey } from '@/lib/usePartnerNavItems';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { useIsServices } from '@/lib/services-api';
+import { isOnServicesHost } from '@/lib/services-host';
+import { ServicesHostNotice } from '@/components/services/ServicesHostNotice';
 import { isBusinessFeatureEnabled, type BusinessFeatureKey } from '@/lib/feature-access';
 import { useBusinessDisabled } from '@/hooks/useBusinessDisabled';
 import { useMobileNavMetrics } from '@/lib/tab-bar-style';
@@ -379,6 +381,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
     || isPartnerPortalHost;
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { featureAccess, isLoading: isLoadingBusinessSettings } = useBusinessSettings();
+  const isServices = useIsServices();
   const isOfflineMode = useAuthStore((s) => s.isOfflineMode);
   const setOfflineMode = useAuthStore((s) => s.setOfflineMode);
   const syncWithSupabaseSession = useAuthStore((s) => s.syncWithSupabaseSession);
@@ -391,6 +394,8 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
   const bootstrapStartedRef = useRef(false);
   const isSwitchingBusiness = useBusinessSwitcherStore((s) => s.isSwitching);
   const isNavigationReady = isHydrated && !isBootstrappingApp && !isSwitchingBusiness;
+  const showServicesHostNotice = isNavigationReady && isOnServicesHost() && isAuthenticated && !inPublicRoute && !isServices
+    && !isLoadingBusinessSettings && !isOfflineMode && firstSegment !== 'switch-business';
   const showGlobalFloatingActions = Platform.OS === 'web'
     && isDesktop
     && isAuthenticated
@@ -662,7 +667,8 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
       if (segments[0] === 'platform-admin') {
         router.replace('/platform-admin-login');
       } else if (firstSegment === '') {
-        router.replace('/start');
+        // Fyll Services goes straight to its login; the start page is about Fyll Ops.
+        router.replace(isOnServicesHost() ? '/login' : '/start');
       } else {
         const isWooCommerceConnectRoute = firstSegment === 'woocommerce' && secondSegment === 'connect';
         // Pages that WhatsApp, push and email alerts link to: after signing in, open them instead of Home.
@@ -744,6 +750,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
             contentStyle: { backgroundColor: colors.bg.primary },
           }}
         >
+          <Stack.Screen name="dashboard" options={{ headerShown: false }} />
           <Stack.Screen name="start" options={{ headerShown: false }} />
           <Stack.Screen name="request-invite" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ headerShown: false }} />
@@ -848,8 +855,9 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
           <Stack.Screen name="supabase-check" options={{ headerShown: false }} />
         </Stack>
         <RootMobileBottomNav visible={showRootMobileBottomNav} variant={firstSegment === 'fyll-print' ? 'focus' : (firstSegment === 'partners' || firstSegment === 'partner-bills' || (firstSegment === 'insights' && secondSegment?.startsWith('partner'))) ? 'partners' : firstSegment === 'insights' ? 'business' : 'full'} />
-        {showGlobalFloatingActions ? <GlobalFloatingActions /> : null}
-        <WhatsNewModal state={whatsNew.state} onDismiss={whatsNew.dismiss} onUpdate={whatsNew.applyUpdate} />
+        {showServicesHostNotice ? <ServicesHostNotice /> : null}
+        {showGlobalFloatingActions && !isServices ? <GlobalFloatingActions /> : null}
+        <WhatsNewModal state={isServices && whatsNew.state?.mode !== 'update' ? null : whatsNew.state} onDismiss={whatsNew.dismiss} onUpdate={whatsNew.applyUpdate} />
         <PrinterSettingsSheet />
         <DirectPrintHost />
         <LaunchSplash ready />

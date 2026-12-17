@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, ImageBackground, KeyboardAvoidingView, Platfo
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts, BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
+import { isOnServicesHost } from '@/lib/services-host';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, usePaymentsPalette } from '@/components/payments/payments-ui';
 
 const fieldPhone = require('../../../assets/fyll-field-phone.jpg');
@@ -35,7 +36,7 @@ function Brand({ onField = false }: { onField?: boolean }) {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <Image source={wordmark} style={{ width: 52, height: 28, tintColor: light ? '#F4F4EF' : '#1E1E1E' }} resizeMode="contain" />
       <View style={{ width: 1, height: 20, backgroundColor: light ? 'rgba(255,255,255,0.3)' : 'rgba(17,17,17,0.25)' }} />
-      <Text style={{ color: light ? '#EEF2C4' : '#3A3B35', fontSize: 12, fontWeight: '600', letterSpacing: 2 }}>OPS</Text>
+      <Text style={{ color: light ? '#EEF2C4' : '#3A3B35', fontSize: 12, fontWeight: '600', letterSpacing: isOnServicesHost() ? 0 : 2 }}>{isOnServicesHost() ? 'services' : 'OPS'}</Text>
     </View>
   );
 }

@@ -73,9 +73,10 @@ const partnerBrandingScript = `
       return;
     }
 
-    if (hostname !== 'partner.fyll.app') return;
+    var isServices = hostname === 'services.fyll.app' || hostname === 'services.localhost';
+    if (hostname !== 'partner.fyll.app' && !isServices) return;
 
-    document.title = 'Fyll Partner';
+    document.title = isServices ? 'Fyll Services' : 'Fyll Partner';
 
     var setMeta = function (name, content) {
       var el = document.querySelector('meta[name="' + name + '"]');
@@ -86,7 +87,8 @@ const partnerBrandingScript = `
       }
       el.setAttribute('content', content);
     };
-    setMeta('apple-mobile-web-app-title', 'Fyll Partner');
+    setMeta('apple-mobile-web-app-title', isServices ? 'Fyll Services' : 'Fyll Partner');
+    if (isServices) return;
 
     var setLinkHref = function (selector, href) {
       var el = document.querySelector(selector);
@@ -117,7 +119,7 @@ const fyllSplashScript = `
 (function () {
   try {
     var host = window.location.hostname.replace(/^www\\./, '').toLowerCase();
-    var opsHost = host === 'dashboard.fyll.app' || host === 'fyll.app' || host === 'localhost' || host === '127.0.0.1' || /\\.vercel\\.app$/.test(host);
+    var opsHost = host === 'dashboard.fyll.app' || host === 'services.fyll.app' || host === 'services.localhost' || host === 'fyll.app' || host === 'localhost' || host === '127.0.0.1' || /\\.vercel\\.app$/.test(host);
     if (!opsHost) return;
     var parts = window.location.pathname.split('/').filter(Boolean);
     var first = parts[0] || '';

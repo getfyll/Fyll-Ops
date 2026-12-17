@@ -10,6 +10,7 @@ import { AuthField, AuthHeader, AuthNote, AuthPrimaryButton, AuthShell } from '@
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { supabase } from '@/lib/supabase';
 import { getFyllDashboardAppOrigin } from '@/lib/fyll-app-url';
+import { isOnServicesHost } from '@/lib/services-host';
 import { isPartnerPortalHostname } from '@/lib/partner-host';
 import PartnerLoginScreen from './partner-login';
 
@@ -42,6 +43,8 @@ export default function LoginScreen() {
     ? returnTo
     : '/(tabs)';
 
+  // services.fyll.app: same accounts, its own words. Sign-up creates a Fyll Ops business, so it is not offered there yet.
+  const onServices = isOnServicesHost();
   const [mode, setMode] = useState<AuthMode>('login');
   const [authHeroUri, setAuthHeroUri] = useState<string>(AUTH_HERO_LOCAL_URI);
   const [teamHeroUri, setTeamHeroUri] = useState<string>(AUTH_TEAM_HERO_LOCAL_URI);
@@ -85,13 +88,13 @@ export default function LoginScreen() {
   }, [inviteParam]);
 
   useEffect(() => {
-    if (signupParam === '1' || signupParam === 'true') {
+    if (!onServices && (signupParam === '1' || signupParam === 'true')) {
       setMode('signup');
     }
-  }, [signupParam]);
+  }, [onServices, signupParam]);
 
   useEffect(() => {
-    if (!accessParam || typeof accessParam !== 'string') return;
+    if (onServices || !accessParam || typeof accessParam !== 'string') return;
     const trimmed = accessParam.trim();
     if (!trimmed) return;
     setMode('signup');
@@ -99,7 +102,7 @@ export default function LoginScreen() {
     setSignupAccessCodeVerified(false);
     setSignupAccessCodeMessage('');
     setSignupError('');
-  }, [accessParam]);
+  }, [accessParam, onServices]);
 
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
@@ -385,8 +388,8 @@ export default function LoginScreen() {
             }
           },
           title: 'Welcome to the team.',
-          body: 'Join your workspace and start collaborating on orders, services, and cases.',
-          chips: ['Shared customers', 'Live order updates', 'Thread collaboration'],
+          body: onServices ? 'Join your workspace to see your bookings and customers.' : 'Join your workspace and start collaborating on orders, services, and cases.',
+          chips: onServices ? ['Bookings', 'Deposits', 'Customer details'] : ['Shared customers', 'Live order updates', 'Thread collaboration'],
         }}
       >
         {/* Back Button */}
@@ -763,12 +766,12 @@ export default function LoginScreen() {
             setAuthHeroUri(AUTH_HERO_FALLBACK_URI);
           }
         },
-        title: 'Run your ops with clarity.',
-        body: 'Inventory, orders, services, and cases — all in one focused workspace.',
-        chips: ['Realtime insights', 'Track services', 'Case management'],
+        title: onServices ? 'Your day, all booked in.' : 'Run your ops with clarity.',
+        body: onServices ? 'Bookings, deposits and everything you need to remember about each customer.' : 'Inventory, orders, services, and cases — all in one focused workspace.',
+        chips: onServices ? ['Bookings', 'Deposits', 'Customer details'] : ['Realtime insights', 'Track services', 'Case management'],
       }}
     >
-      <AuthHeader title="Log in to your business" subtitle="Orders, stock, payments and your team, in one place." />
+      <AuthHeader title="Log in to your business" subtitle={onServices ? 'Your bookings, services and customers, in one place.' : 'Orders, stock, payments and your team, in one place.'} />
 
       {/* Email Input */}
       <View className="mb-5">
@@ -844,7 +847,7 @@ export default function LoginScreen() {
         compact={!isWide}
         rows={[
           { label: 'Joining a team?', action: 'Use your invite code', onPress: () => { setMode('invite'); resetInviteForm(); } },
-          { label: 'Starting a business?', action: 'Use your founder access code', onPress: () => { setMode('signup'); resetSignupForm(); } },
+          ...(onServices ? [] : [{ label: 'Starting a business?', action: 'Use your founder access code', onPress: () => { setMode('signup'); resetSignupForm(); } }]),
         ]}
       />
     </AuthShell>

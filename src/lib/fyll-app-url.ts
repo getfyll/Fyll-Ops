@@ -1,3 +1,4 @@
+import { FYLL_SERVICES_ORIGIN, isOnServicesHost } from '@/lib/services-host';
 import { PLATFORM_ADMIN_HOSTNAME } from '@/lib/platform-admin-url';
 
 export const FYLL_PUBLIC_APP_ORIGIN = 'https://fyll.app';
@@ -44,5 +45,5 @@ export const buildFounderAccessLink = (inviteCode: string) => (
 );
 
 export const buildTeamInviteLink = (inviteCode: string) => (
-  `${getFyllDashboardAppOrigin()}/login?invite=${encodeURIComponent(inviteCode)}`
+  `${isOnServicesHost() ? FYLL_SERVICES_ORIGIN : getFyllDashboardAppOrigin()}/login?invite=${encodeURIComponent(inviteCode)}`
 );
