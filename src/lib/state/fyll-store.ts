@@ -481,6 +481,7 @@ export interface Order {
   fulfillmentStatus?: string;
   fulfillmentStartedAt?: string;
   fulfillmentTimelineDays?: number;
+  customReadyDays?: number; // Working days the seller picked when confirming payment; used instead of the order type's timeline
   fulfillmentOriginalEta?: string;
   fulfillmentEffectiveEta?: string;
   deliveryConfirmationStatus?: 'requested' | 'pending' | 'confirmed';

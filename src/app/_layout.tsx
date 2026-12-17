@@ -23,7 +23,7 @@ import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { getNavGlass } from '@/lib/nav-glass';
-import { Bell, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, X } from 'lucide-react-native';
+import { Bell, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, Receipt, Users, X } from 'lucide-react-native';
 import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { useExpoPushRegistration } from '@/hooks/useExpoPushNotifications';
 import NetInfo from '@react-native-community/netinfo';
@@ -137,6 +137,7 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const businessNavItems = useBusinessNavItems('insights');
+  const { isLite } = useBusinessSettings();
   const rawPartnerSection = Array.isArray(partnerSection) ? partnerSection[0] : partnerSection;
   const partnerNavKey: PartnerNavKey | null = pathname.startsWith('/insights/partner') ? 'reports'
     : pathname.startsWith('/partner-bills') ? 'bills'
@@ -149,7 +150,7 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
   const isLight = colors.text.primary !== '#FFFFFF';
   const navGlass = getNavGlass(isLight);
   const tabBarHeight = nav.barHeight;
-  const items = [
+  const fullItems = [
     {
       key: 'home',
       label: 'Home',
@@ -186,6 +187,13 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
       active: pathname.startsWith('/settings') || pathname.startsWith('/partners') || pathname.startsWith('/partner-bills') || pathname.startsWith('/finance') || pathname.startsWith('/case') || pathname.startsWith('/return') || pathname.startsWith('/team') || pathname.startsWith('/task'),
     },
   ];
+  // Fyll Lite: Bills, Orders, Customers and More, the same as its tab bar.
+  const items = isLite ? [
+    { ...fullItems[0], label: 'Bills', Icon: Receipt },
+    fullItems[1],
+    { key: 'customers', label: 'Customers', route: '/(tabs)/customers' as const, Icon: Users, active: pathname.startsWith('/customer') },
+    { ...fullItems[4], active: !pathname.startsWith('/customer') && !fullItems[0].active && !fullItems[1].active },
+  ] : fullItems;
 
   const glassStyle = {
     overflow: 'hidden' as const,

@@ -54,6 +54,7 @@ import { SearchClearButton } from '@/components/SearchClearButton';
 import { FYLL_LIME, FYLL_LIME_INK, MoneyText, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { isPickupTimeline } from '@/lib/fulfillment';
 import { FeaturesSettings, type FeatureRowKey } from '@/components/FeaturesSettings';
+import { LiteMore } from '@/components/lite/LiteMore';
 import { LimeToggle } from '@/components/settings/LimeToggle';
 import { InternalSettingsHeader } from '@/components/settings/InternalSettingsHeader';
 import { SettingsDetailHero } from '@/components/settings/InventorySettingsScaffold';
@@ -609,7 +610,7 @@ export default function SettingsScreen() {
   const appVersion = CURRENT_RELEASE.version;
   const appBuild = Application.nativeBuildVersion;
   const appVersionLabel = appBuild ? `Version ${appVersion} · Build ${appBuild}` : `Version ${appVersion}`;
-  const { businessName, businessSlug, featureAccess, pickupSettings } = useBusinessSettings();
+  const { businessName, businessSlug, featureAccess, pickupSettings, isLite } = useBusinessSettings();
   const { section: sectionParam, menu: menuParam, panel: panelParam } = useLocalSearchParams<{ section?: SettingsSection; menu?: WebSettingsMenuKey; panel?: string }>();
   const normalizedSectionParam = normalizeSettingsSectionParam(sectionParam);
   const normalizedMenuParam = normalizeWebSettingsMenuParam(menuParam);
@@ -5893,6 +5894,20 @@ export default function SettingsScreen() {
         </Modal>
         <MilestoneReplay visible={showMilestoneReplay} onClose={() => setShowMilestoneReplay(false)} />
       </View>
+    );
+  }
+
+  if (isLite) {
+    return (
+      <LiteMore
+        rows={[
+          { key: 'business', title: 'Your business', detail: 'Name, logo and WhatsApp number', Icon: Building2, onPress: () => openSettingsPanel('business-settings', '/business-settings?from=settings') },
+          { key: 'bank', title: 'Bank accounts', detail: 'Where customers pay you', Icon: Landmark, onPress: () => openSettingsPanel('payment-accounts', { pathname: '/payment-accounts', params: { from: 'settings' } }) },
+          { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
+          { key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') },
+          { key: 'log-out', title: 'Log out', detail: 'Sign out of this device', Icon: LogOut, onPress: handleLogout },
+        ]}
+      />
     );
   }
 

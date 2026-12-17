@@ -72,6 +72,7 @@ import { NeedsYouCard, NeedsYouCarousel, useDismissedNeeds, useVisibleNeeds } fr
 import { JumpToTiles, buildJumpToItems } from '@/components/home/JumpToRow';
 import { PaymentsCollectedCard } from '@/components/home/PaymentsCollectedCard';
 import { StorefrontCard } from '@/components/home/StorefrontCard';
+import { LiteHome } from '@/components/lite/LiteHome';
 import { MilestoneGate } from '@/components/milestones/MilestoneGate';
 import { OnboardingChecklistCard, type OnboardingStep } from '@/components/home/OnboardingChecklistCard';
 import { getEnabledFeatureSearchItems } from '@/lib/feature-search';
@@ -1300,7 +1301,12 @@ function RecentPartnerJobItem({ job, onPress, first = false }: RecentPartnerJobI
   );
 }
 
-export default function DashboardScreen() {
+export default function HomeScreen() {
+  const { isLite } = useBusinessSettings();
+  return isLite ? <LiteHome /> : <DashboardScreen />;
+}
+
+function DashboardScreen() {
   const router = useRouter();
   const colors = useThemeColors();
   const palette = usePaymentsPalette();

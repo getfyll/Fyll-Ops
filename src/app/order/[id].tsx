@@ -38,6 +38,7 @@ import { supabaseData } from '@/lib/supabase/data';
 import { formatAddressValue, normalizeDeliveryStateValue } from '@/lib/format-address';
 import { SearchClearButton } from '@/components/SearchClearButton';
 import { createWooCommerceOrderFromFyll, fetchWooCommerceOrder } from '@/lib/woocommerce';
+import { LiteOrder } from '@/components/lite/LiteOrder';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { formatPickupHours, isPickupOrder, normalizePickupSettings, orderStatusAppliesToOrder } from '@/lib/pickup';
@@ -192,7 +193,12 @@ const getOrderSourceDisplay = (order: Pick<Order, 'orderClassification' | 'sourc
   return parts.filter((part, index) => parts.indexOf(part) === index).join(' · ');
 };
 
-export default function OrderDetailScreen() {
+export default function OrderDetailRoute() {
+  const { isLite } = useBusinessSettings();
+  return isLite ? <LiteOrder /> : <OrderDetailScreen />;
+}
+
+function OrderDetailScreen() {
   const router = useRouter();
   const colors = useThemeColors();
   const isDark = colors.bg.primary === '#111111';

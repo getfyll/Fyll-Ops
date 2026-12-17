@@ -11,6 +11,7 @@ import useAuthStore from '@/lib/state/auth-store';
 import useFyllStore from '@/lib/state/fyll-store';
 import { getFyllPrintQueue } from '@/lib/fyll-print-queue';
 import { normalizeMerchantFeatureSwitches, type BusinessFeatureKey } from '@/lib/feature-access';
+import { AppModeCard } from '@/components/lite/AppModeCard';
 import { LimeToggle } from '@/components/settings/LimeToggle';
 
 export type FeatureRowKey = 'delivery' | 'returns' | 'fyllPrint' | 'tasks' | 'cases' | 'finance' | 'announcements';
@@ -191,6 +192,8 @@ export function FeaturesSettings({ onConfigure }: { onConfigure: (feature: Featu
           Customers now has its own place in the main menu. Importing contacts lives in Data → Import & export.
         </Text>
       </View>
+
+      <AppModeCard />
 
       <Modal transparent visible={Boolean(confirm)} animationType="fade" onRequestClose={() => setConfirm(null)}>
         <Pressable onPress={() => setConfirm(null)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>

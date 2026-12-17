@@ -26,6 +26,9 @@ import { buildSocialCheckoutUrl, getPaymentLinkOrigin } from '@/lib/tracking-url
 import { PaymentDetailSkeleton } from '@/components/SkeletonLoader';
 import { SearchClearButton } from '@/components/SearchClearButton';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, InitialsAvatar, MoneyText, SectionLabel, isHovered, usePaymentsPalette, type StatusTone, useMobileFont, BackButton } from '@/components/payments/payments-ui';
+import { QuickOrderCard } from '@/components/lite/QuickOrderCard';
+import { SendTrackingCard } from '@/components/lite/SendTrackingCard';
+import type { BillOrderResult } from '@/lib/order-from-bill';
 import { bankAccountSnapshot } from '@/lib/bank-account-regions';
 
 // Payment link detail: amount + status up top, then what to do next (review
@@ -96,7 +99,7 @@ export default function SocialCheckoutDetailScreen() {
   const palette = usePaymentsPalette();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useBreakpoint();
-  const { businessName, businessSlug } = useBusinessSettings();
+  const { businessName, businessSlug, isLite } = useBusinessSettings();
   const businessId = useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
   const currentUser = useAuthStore((s) => s.currentUser);
   const isAdmin = currentUser?.role === 'admin';
@@ -130,6 +133,9 @@ export default function SocialCheckoutDetailScreen() {
   const [moreAnchor, setMoreAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [showMoreActions, setShowMoreActions] = useState<boolean>(false);
+  // Full Fyll Ops: the bill-to-order card opens on request, and its tracking message shows once the order is made.
+  const [showQuickOrder, setShowQuickOrder] = useState<boolean>(false);
+  const [madeFromBill, setMadeFromBill] = useState<boolean>(false);
 
   useEffect(() => {
     if (!businessId || !id) return;
@@ -383,6 +389,13 @@ export default function SocialCheckoutDetailScreen() {
       queryClient.invalidateQueries({ queryKey: ['social-checkouts', businessId] }),
       queryClient.invalidateQueries({ queryKey: ['dashboard-social-checkouts', businessId] }),
     ]);
+  };
+
+  const handleOrderMade = async (result: BillOrderResult) => {
+    setDraft(result.draft);
+    setShowQuickOrder(false);
+    setMadeFromBill(true);
+    await refreshPaymentQueries();
   };
 
   const handleSaveEdit = async () => {
@@ -847,7 +860,56 @@ export default function SocialCheckoutDetailScreen() {
           </Pressable>
         </View>
       ) : null}
+      {draft.status === 'verified' ? (
+        <Pressable accessibilityRole="button" onPress={() => setShowQuickOrder(true)} style={(state) => outlineButton(state, 46)}>
+          <Text style={{ color: palette.text, fontSize: fs(14.5), fontWeight: '600' }}>Make it straight from the bill</Text>
+        </Pressable>
+      ) : null}
     </View>
+  );
+
+  const receiptRow = draft.proofImageUrl && draft.status === 'payment_submitted' ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="View payment receipt"
+      onPress={() => setShowProofLightbox(true)}
+      style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, backgroundColor: palette.inset, borderWidth: 1, borderColor: palette.hairline, opacity: state.pressed ? 0.8 : 1 })}
+    >
+      <Image source={{ uri: draft.proofImageUrl }} style={{ width: 52, height: 52, borderRadius: 10 }} resizeMode="cover" />
+      <Text style={{ flex: 1, color: palette.text, fontSize: 14, fontWeight: '600' }}>See the receipt</Text>
+      <ChevronRight size={16} color={palette.faint} strokeWidth={2.2} />
+    </Pressable>
+  ) : null;
+  const customerFirstName = draft.customerName?.trim().split(/\s+/)[0];
+  const trackingCard = linkedOrder ? <SendTrackingCard order={linkedOrder} onOpenOrder={openLinkedOrder} /> : null;
+
+  // Fyll Lite: one card that always shows the next step (confirm the money, or send the tracking link).
+  const canMakeOrder = !draft.convertedOrderId && draft.status !== 'rejected' && draft.status !== 'cancelled';
+  const liteSection = trackingCard ?? (canMakeOrder ? (
+    <QuickOrderCard
+      draft={draft}
+      title={draft.status === 'verified' ? 'Paid. When will it be ready?' : draft.status === 'payment_submitted' ? `${customerFirstName || 'Your customer'} says they paid` : 'Have they paid?'}
+      hint={draft.status === 'verified' ? 'Pick the days and we make the order from the bill.' : `Check that ${formatCurrency(draft.amount)} landed in your bank first. Then we make the order for you.`}
+      onDone={handleOrderMade}
+    >
+      {receiptRow}
+      {draft.status === 'payment_submitted' ? (
+        <Pressable accessibilityRole="button" disabled={isRejecting} onPress={handleRejectPayment} hitSlop={8} style={{ alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center' }}>
+          <Text style={{ color: palette.danger, fontSize: 14, fontWeight: '600' }}>{isRejecting ? 'Closing the bill' : 'The money never came'}</Text>
+        </Pressable>
+      ) : null}
+    </QuickOrderCard>
+  ) : orderSection);
+
+  const nextStepSection = isLite ? liteSection : (
+    <>
+      {reviewSection}
+      {markReceivedSection}
+      {showQuickOrder && canMakeOrder && draft.status === 'verified' ? (
+        <QuickOrderCard draft={draft} title="Make the order from the bill" hint="Each line becomes an item. Anything new is saved to your inventory." onDone={handleOrderMade} />
+      ) : orderSection}
+      {madeFromBill ? trackingCard : null}
+    </>
   );
 
   const customerSection = (
@@ -1126,7 +1188,7 @@ export default function SocialCheckoutDetailScreen() {
     { key: 'copy-message', label: 'Copy message', icon: MessageCircle, onPress: () => { void handleCopyCustomerMessage(); } },
     canEditLink && !isEditing ? { key: 'edit', label: 'Edit link', icon: Pencil, onPress: handleStartEdit } : null,
     draft.convertedOrderId ? { key: 'open-order', label: 'Open linked order', icon: ExternalLink, onPress: openLinkedOrder } : null,
-    draft.status === 'awaiting_payment' ? { key: 'mark-received', label: 'Mark as received', icon: Check, onPress: handleMarkReceived } : null,
+    draft.status === 'awaiting_payment' && !isLite ? { key: 'mark-received', label: 'Mark as received', icon: Check, onPress: handleMarkReceived } : null,
     canDeactivateLink ? { key: 'deactivate', label: 'Deactivate link', icon: Power, onPress: handleDeactivateLink, tone: 'warn' as const } : null,
     isAdmin ? { key: 'delete', label: 'Delete link', icon: Trash2, onPress: handleDeleteLink, tone: 'danger' as const } : null,
   ].filter((action): action is { key: string; label: string; icon: typeof Copy; onPress: () => void; tone?: 'warn' | 'danger' } => Boolean(action));
@@ -1180,13 +1242,11 @@ export default function SocialCheckoutDetailScreen() {
             <View style={{ flexDirection: 'row', gap: 20, alignItems: 'flex-start' }}>
               <View style={{ flex: 1.45, minWidth: 0, gap: contentGap }}>
                 {heroSection}
-                {reviewSection}
-                {markReceivedSection}
-                {orderSection}
+                {nextStepSection}
                 {billSection}
                 {linkSection}
                 {editSection}
-                {messageSection}
+                {isLite ? null : messageSection}
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: contentGap, paddingTop: 4 }}>
                 {customerSection}
@@ -1198,15 +1258,13 @@ export default function SocialCheckoutDetailScreen() {
           ) : (
             <View style={{ gap: contentGap }}>
               {heroSection}
-              {reviewSection}
-              {markReceivedSection}
-              {orderSection}
+              {nextStepSection}
               {customerSection}
               {proofSection}
               {billSection}
               {linkSection}
               {editSection}
-              {messageSection}
+              {isLite ? null : messageSection}
               {bankSection}
               {activitySection}
             </View>

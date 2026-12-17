@@ -75,6 +75,14 @@ const NAV_FEATURES: Partial<Record<string, BusinessFeatureKey>> = {
   '/finance': 'finance',
 };
 
+// Fyll Lite: the same four places as the phone app.
+const liteNavItems: NavItem[] = [
+  { name: 'Bills', href: '/', icon: Receipt },
+  { name: 'Orders', href: '/orders', icon: ShoppingCart },
+  { name: 'Customers', href: '/customers', icon: Users },
+  { name: 'More', href: '/settings', icon: MoreHorizontal },
+];
+
 const navItems: NavItem[] = [
   { name: 'Home', href: '/', icon: LayoutDashboard },
   { name: 'Inventory', href: '/inventory', icon: Package },
@@ -162,7 +170,7 @@ export function DesktopSidebar() {
   const isDark = colors.bg.primary === '#111111';
 
   const currentUser = useAuthStore((s) => s.currentUser);
-  const { businessName, featureAccess, hasWooCommerceConnection } = useBusinessSettings();
+  const { businessName, featureAccess, hasWooCommerceConnection, isLite } = useBusinessSettings();
   const expenseRequests = useFyllStore((s) => s.expenseRequests);
   const partnerJobIssues = useFyllStore((s) => s.partnerJobIssues);
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -560,7 +568,7 @@ export function DesktopSidebar() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingVertical: 8 }}
       >
-        {navItems.map((item) => {
+        {(isLite ? liteNavItems : navItems).map((item) => {
           const feature = NAV_FEATURES[item.href];
           if (feature && !isBusinessFeatureEnabled(featureAccess, feature)) return null;
           // Check permission if required

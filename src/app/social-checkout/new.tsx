@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, TextInput, Alert, ActivityIndicator, Platform, Share, ScrollView, Image, Linking, KeyboardAvoidingView, useWindowDimensions, type PressableStateCallbackType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, Check, ChevronDown, ChevronRight, Clock, Landmark, Plus, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -55,9 +55,11 @@ export default function NewSocialCheckoutScreen() {
   const [billNote, setBillNote] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
   const [amountEdited, setAmountEdited] = useState<boolean>(false);
-  const [showCustomer, setShowCustomer] = useState<boolean>(false);
-  const [customerName, setCustomerName] = useState<string>('');
-  const [customerPhone, setCustomerPhone] = useState<string>('');
+  // "New bill for Tola" opens this page with the customer already filled in.
+  const { customerName: presetName, customerPhone: presetPhone } = useLocalSearchParams<{ customerName?: string; customerPhone?: string }>();
+  const [showCustomer, setShowCustomer] = useState<boolean>(Boolean(presetName || presetPhone));
+  const [customerName, setCustomerName] = useState<string>(presetName ?? '');
+  const [customerPhone, setCustomerPhone] = useState<string>(presetPhone ?? '');
   const [isCreating, setIsCreating] = useState<boolean>(false);
   const [created, setCreated] = useState<{ code: string; url: string; expiresAtMs: number } | null>(null);
   const [linkCopied, setLinkCopied] = useState<boolean>(false);
@@ -404,7 +406,7 @@ export default function NewSocialCheckoutScreen() {
         </Pressable>
       </View>
       <View style={{ flexDirection: isDesktop ? 'row' : 'column', gap: 8 }}>
-        <TextInput accessibilityLabel="Customer name" placeholder="Name" placeholderTextColor={palette.faint} value={customerName} onChangeText={setCustomerName} onFocus={() => setFocusedField('name')} onBlur={() => setFocusedField(null)} autoFocus style={fieldStyle('name', { flex: isDesktop ? 1 : undefined })} selectionColor={palette.text} />
+        <TextInput accessibilityLabel="Customer name" placeholder="Name" placeholderTextColor={palette.faint} value={customerName} onChangeText={setCustomerName} onFocus={() => setFocusedField('name')} onBlur={() => setFocusedField(null)} autoFocus={!presetName && !presetPhone} style={fieldStyle('name', { flex: isDesktop ? 1 : undefined })} selectionColor={palette.text} />
         <TextInput accessibilityLabel="Customer phone" placeholder="Phone" placeholderTextColor={palette.faint} value={customerPhone} onChangeText={setCustomerPhone} onFocus={() => setFocusedField('phone')} onBlur={() => setFocusedField(null)} keyboardType="phone-pad" style={fieldStyle('phone', { flex: isDesktop ? 1 : undefined })} selectionColor={palette.text} />
       </View>
     </View>

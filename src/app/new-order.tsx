@@ -1455,7 +1455,9 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
       // copy, payment links) runs again.
       if (isEditing && editingOrder) {
         const editTimeline = resolveOrderTimeline({ orderTypeId, orderTypeName: editingOrder.orderTypeName, deliveryState: isServiceOrder || isPickup ? '' : deliveryState, fulfillmentMethod: isPickup ? 'pickup' : 'delivery' }, orderTimelineSettings);
-        const nextOriginalEta = addBusinessDays(new Date(orderDateValue), editTimeline.maxBusinessDays);
+        // Days the seller chose for this order stay put unless the order type itself is changed.
+        const editTimelineDays = editingOrder.customReadyDays && editTimeline.orderType.id === editingOrder.orderTypeId ? editingOrder.customReadyDays : editTimeline.maxBusinessDays;
+        const nextOriginalEta = addBusinessDays(new Date(orderDateValue), editTimelineDays);
         const keepRevisedEta = Boolean(
           editingOrder.fulfillmentEffectiveEta
           && editingOrder.fulfillmentOriginalEta
@@ -1501,7 +1503,8 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
           totalAmount,
           prescription: customerPrescription,
           fulfillmentStartedAt: orderDateValue.toISOString(),
-          fulfillmentTimelineDays: editTimeline.maxBusinessDays,
+          fulfillmentTimelineDays: editTimelineDays,
+          customReadyDays: editTimelineDays === editingOrder.customReadyDays ? editingOrder.customReadyDays : undefined,
           fulfillmentOriginalEta: nextOriginalEta.toISOString(),
           fulfillmentEffectiveEta: keepRevisedEta ? editingOrder.fulfillmentEffectiveEta : nextOriginalEta.toISOString(),
           orderDate: orderDateValue.toISOString(),

@@ -1,3 +1,5 @@
+import { LiteOrders } from '@/components/lite/LiteOrders';
+import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { formatPersonName } from '@/lib/display-format';
 import { isPickupOrder } from '@/lib/pickup';
 import { POLL_MS } from '@/lib/polling';
@@ -443,7 +445,12 @@ function OrderRowWeb({
   );
 }
 
-export default function OrdersScreen() {
+export default function OrdersTab() {
+  const { isLite } = useBusinessSettings();
+  return isLite ? <LiteOrders /> : <OrdersScreen />;
+}
+
+function OrdersScreen() {
   const [bricolageLoaded] = useFonts({ BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold });
   const router = useRouter();
   const colors = useThemeColors();

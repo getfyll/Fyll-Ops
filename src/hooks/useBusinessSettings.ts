@@ -15,6 +15,7 @@ import {
   type BusinessFeatureAccess,
   type MerchantFeatureSwitches,
 } from '@/lib/feature-access';
+import { normalizeAppMode, resolveAppMode, type AppMode } from '@/lib/app-mode';
 
 export interface BusinessSettings {
   companyName: string;
@@ -38,6 +39,7 @@ export interface BusinessSettings {
   woocommerceAutoLinkOrders: boolean;
   featureAccess: BusinessFeatureAccess; // Fyll's own switches (never overwritten by the merchant layer)
   enabledFeatures: MerchantFeatureSwitches; // what the business owner switched off for their team
+  appMode: AppMode; // businesses.data.appMode: Fyll Lite or the full Fyll Ops
 }
 
 interface BusinessSettingsResult {
@@ -66,6 +68,8 @@ interface BusinessSettingsResult {
   featureAccess: BusinessFeatureAccess; // effective: Fyll's switch AND the merchant's switch
   platformFeatureAccess: BusinessFeatureAccess;
   enabledFeatures: MerchantFeatureSwitches;
+  appMode: AppMode;
+  isLite: boolean;
   isLoading: boolean;
   updateBusinessName: (name: string) => Promise<{ success: boolean; error?: string }>;
   updateBusinessLogo: (logoUri: string | null) => Promise<void>;
@@ -101,6 +105,7 @@ const DEFAULT_SETTINGS: BusinessSettings = {
   woocommerceAutoLinkOrders: false,
   featureAccess: DEFAULT_BUSINESS_FEATURE_ACCESS,
   enabledFeatures: {},
+  appMode: 'full',
 };
 
 const normalizeTimestamp = (value: unknown): string | null => {
@@ -234,6 +239,7 @@ const fetchBusinessSettings = async (
           woocommerceAutoLinkOrders: normalizeBoolean(data?.woocommerceAutoLinkOrders),
           featureAccess: normalizeBusinessFeatureAccess(data?.featureAccess),
           enabledFeatures: normalizeMerchantFeatureSwitches(data?.enabledFeatures),
+          appMode: normalizeAppMode(data?.appMode),
         };
 
         await persistSettingsCache(businessId, remoteSettings);
@@ -254,6 +260,7 @@ const fetchBusinessSettings = async (
         businessSlug: resolveBusinessSlug(parsed.businessSlug, businessName, parsed.companyName ?? ''),
         featureAccess: normalizeBusinessFeatureAccess(parsed.featureAccess),
         enabledFeatures: normalizeMerchantFeatureSwitches(parsed.enabledFeatures),
+        appMode: normalizeAppMode(parsed.appMode),
       };
     }
 
@@ -270,6 +277,7 @@ const fetchBusinessSettings = async (
           businessSlug: resolveBusinessSlug(parsed.businessSlug, businessName, parsed.companyName ?? ''),
           featureAccess: normalizeBusinessFeatureAccess(parsed.featureAccess),
           enabledFeatures: normalizeMerchantFeatureSwitches(parsed.enabledFeatures),
+          appMode: normalizeAppMode(parsed.appMode),
         };
       }
     }
@@ -278,6 +286,16 @@ const fetchBusinessSettings = async (
   } catch (err) {
     console.log('Failed to load business settings:', err);
     return DEFAULT_SETTINGS;
+  }
+};
+
+const readRememberedAppMode = async (businessId: string | null | undefined): Promise<AppMode> => {
+  try {
+    const stored = await AsyncStorage.getItem(getSettingsKey(businessId));
+    const parsed = stored ? (JSON.parse(stored) as Partial<BusinessSettings>) : null;
+    return resolveAppMode(parsed?.appMode, parsed?.featureAccess);
+  } catch {
+    return 'full';
   }
 };
 
@@ -306,7 +324,15 @@ export function useBusinessSettings(): BusinessSettingsResult {
     queryKey,
     queryFn: () => fetchBusinessSettings(businessId, isOfflineMode),
   });
+  // Until the settings arrive, go by the mode saved on this device, so a Fyll Lite seller never sees the full app flash past.
+  const { data: rememberedMode } = useQuery({
+    queryKey: ['businessAppModeHint', businessId ?? 'none'],
+    enabled: Boolean(businessId) && !data,
+    staleTime: Infinity,
+    queryFn: () => readRememberedAppMode(businessId),
+  });
   const settings = data ?? DEFAULT_SETTINGS;
+  const appMode = data ? resolveAppMode(data.appMode, data.featureAccess) : rememberedMode ?? 'full';
   if (data) setActiveCurrency(normalizeCurrency(data.currency));
 
   const setSettings = useCallback((next: BusinessSettings) => {
@@ -364,6 +390,7 @@ export function useBusinessSettings(): BusinessSettingsResult {
               woocommerceAutoLinkOrders: normalizeBoolean(data?.woocommerceAutoLinkOrders),
               featureAccess: normalizeBusinessFeatureAccess(data?.featureAccess),
               enabledFeatures: normalizeMerchantFeatureSwitches(data?.enabledFeatures),
+              appMode: normalizeAppMode(data?.appMode),
             };
 
             setSettings(updatedSettings);
@@ -634,6 +661,8 @@ export function useBusinessSettings(): BusinessSettingsResult {
       featureAccess: applyMerchantFeatureSwitches(normalizeBusinessFeatureAccess(settings.featureAccess), settings.enabledFeatures),
       platformFeatureAccess: normalizeBusinessFeatureAccess(settings.featureAccess),
       enabledFeatures: settings.enabledFeatures ?? {},
+      appMode,
+      isLite: appMode === 'lite',
       hasWooCommerceConnection: Boolean(
         settings.woocommerceStoreUrl.trim()
         && settings.woocommerceConsumerKey.trim()

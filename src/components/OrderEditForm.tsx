@@ -832,7 +832,9 @@ export function OrderEditForm({ orderId, showHeader = true, onClose }: OrderEdit
         orderTimelineSettings
       );
       const fulfillmentStartedAt = orderDateValue.toISOString();
-      const nextOriginalEta = addBusinessDays(new Date(orderDateValue), resolvedTimeline.maxBusinessDays);
+      // Days the seller chose for this order stay put unless the order type itself is changed.
+      const timelineDays = order.customReadyDays && resolvedTimeline.orderType.id === order.orderTypeId ? order.customReadyDays : resolvedTimeline.maxBusinessDays;
+      const nextOriginalEta = addBusinessDays(new Date(orderDateValue), timelineDays);
       const preserveRevisedEta = Boolean(
         order.fulfillmentEffectiveEta &&
         order.fulfillmentOriginalEta &&
@@ -884,7 +886,8 @@ export function OrderEditForm({ orderId, showHeader = true, onClose }: OrderEdit
       subtotal,
         totalAmount,
         fulfillmentStartedAt,
-        fulfillmentTimelineDays: resolvedTimeline.maxBusinessDays,
+        fulfillmentTimelineDays: timelineDays,
+        customReadyDays: timelineDays === order.customReadyDays ? order.customReadyDays : undefined,
         fulfillmentOriginalEta: nextOriginalEta.toISOString(),
         fulfillmentEffectiveEta: nextEffectiveEta,
         orderDate: orderDateValue.toISOString(),
