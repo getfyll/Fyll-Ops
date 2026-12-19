@@ -1305,9 +1305,9 @@ function RecentPartnerJobItem({ job, onPress, first = false }: RecentPartnerJobI
 
 export default function HomeScreen() {
   const { isLite } = useBusinessSettings();
-  return isLite ? <LiteHome /> : <DashboardScreen />;
   const isServices = useIsServices();
   if (isServices) return <BookingsHome />;
+  return isLite ? <LiteHome /> : <DashboardScreen />;
 }
 
 function DashboardScreen() {
