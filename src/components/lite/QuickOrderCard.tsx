@@ -13,12 +13,14 @@ import { ReadyDaysPicker } from '@/components/lite/ReadyDaysPicker';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 // One step from "they say they paid" to an order: pick (or type) how many days, see the date, tap once.
-export function QuickOrderCard({ draft, title, hint, onDone, children }: {
+export function QuickOrderCard({ draft, title, hint, onDone, children, notReceived }: {
   draft: SocialCheckoutDraft;
   title: string;
   hint: string;
   onDone: (result: BillOrderResult) => void | Promise<void>;
   children?: React.ReactNode;
+  /** Shown left of the main button: the customer says they paid but the money never came. */
+  notReceived?: { onPress: () => void; isPending: boolean };
 }) {
   const palette = usePaymentsPalette();
   const buttonLabel = useBricolageButtonLabel();
@@ -62,12 +64,24 @@ export function QuickOrderCard({ draft, title, hint, onDone, children }: {
         </View>
       ) : null}
 
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+      {notReceived ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={notReceived.isPending || createOrder.isPending}
+          onPress={notReceived.onPress}
+          style={(state) => ({ flex: 1, height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.dangerBorder, backgroundColor: isHovered(state) || state.pressed ? palette.dangerBg : 'transparent' })}
+        >
+          {notReceived.isPending ? <ActivityIndicator size="small" color={palette.danger} /> : <Text style={[{ color: palette.danger, fontSize: 16 }, buttonLabel]}>Not received</Text>}
+        </Pressable>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: !canSubmit, busy: createOrder.isPending }}
         disabled={!canSubmit}
         onPress={() => { if (days !== null) createOrder.mutate(days); }}
         style={(state) => ({
+          flex: notReceived ? 1.6 : undefined,
           height: 52,
           borderRadius: 999,
           flexDirection: 'row',
@@ -80,9 +94,10 @@ export function QuickOrderCard({ draft, title, hint, onDone, children }: {
       >
         {createOrder.isPending ? <ActivityIndicator size="small" color={FYLL_LIME_INK} /> : <Check size={17} color={days === null ? palette.faint : FYLL_LIME_INK} strokeWidth={2.6} />}
         <Text style={[{ color: days === null ? palette.faint : FYLL_LIME_INK, fontSize: 16 }, buttonLabel]}>
-          {createOrder.isPending ? 'Making the order' : alreadyVerified ? 'Create order' : 'Money received'}
+          {createOrder.isPending ? 'Making the order' : alreadyVerified ? 'Create order' : 'Payment received'}
         </Text>
       </Pressable>
+      </View>
     </View>
   );
 }

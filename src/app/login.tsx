@@ -847,7 +847,7 @@ export default function LoginScreen() {
         compact={!isWide}
         rows={[
           { label: 'Joining a team?', action: 'Use your invite code', onPress: () => { setMode('invite'); resetInviteForm(); } },
-          ...(onServices ? [] : [{ label: 'Starting a business?', action: 'Use your founder access code', onPress: () => { setMode('signup'); resetSignupForm(); } }]),
+          ...(onServices ? [] : [{ label: 'New to Fyll?', action: 'Get started free', onPress: () => router.push('/get-started' as never) }]),
         ]}
       />
     </AuthShell>

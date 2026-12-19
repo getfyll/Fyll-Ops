@@ -4,7 +4,7 @@ export default {
     slug: "fyll",
     owner: "fyllapps-team",
     scheme: "fyll",
-    version: "2.0.1",
+    version: "2.0.2",
     orientation: "portrait",
     userInterfaceStyle: "automatic",
     newArchEnabled: true,

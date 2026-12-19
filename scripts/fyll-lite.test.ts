@@ -106,3 +106,33 @@ describe('receipt picture', () => {
     expect(receiptFileName(spec)).toBe('Mint-Eyewear-receipt-FR-84MR57DGEY.png');
   });
 });
+
+describe('get started', () => {
+  const { normalizeNigerianPhone, isNigerianMobile } = require('../src/lib/nigerian-phone');
+  test('reads WhatsApp numbers typed any way', () => {
+    expect(normalizeNigerianPhone('0803 555 0142')).toBe('+2348035550142');
+    expect(normalizeNigerianPhone('803 555 0142')).toBe('+2348035550142');
+    expect(normalizeNigerianPhone('+234 803 555 0142')).toBe('+2348035550142');
+    expect(isNigerianMobile('803 555 0142')).toBe(true);
+    expect(isNigerianMobile('3001717571')).toBe(false);
+  });
+});
+
+describe('lite products', () => {
+  const { buildLiteProducts, soldLabel } = require('../src/lib/lite-products');
+  const product = (id: string, name: string, price: number, extra = {}) => ({ id, name, variants: [{ sellingPrice: price }], ...extra });
+  test('most sold first, cancelled orders and services left out', () => {
+    const list = buildLiteProducts(
+      [product('a', 'Lip balm', 3000), product('b', 'Face serum 30ml', 8500), product('c', 'Facial', 15000, { productType: 'service' })],
+      [
+        { status: 'Delivered', orderDate: '2026-12-10', items: [{ productId: 'b', quantity: 2 }, { productId: 'a', quantity: 1 }] },
+        { status: 'Processing', orderDate: '2026-12-14', items: [{ productId: 'b', quantity: 1 }] },
+        { status: 'Cancelled', orderDate: '2026-12-15', items: [{ productId: 'a', quantity: 5 }] },
+      ],
+    );
+    expect(list.map((p: { name: string; timesSold: number }) => `${p.name}:${p.timesSold}`)).toEqual(['Face serum 30ml:3', 'Lip balm:1']);
+    expect(soldLabel(0)).toBe('Not sold yet');
+    expect(soldLabel(1)).toBe('Sold once');
+    expect(soldLabel(14)).toBe('Sold 14×');
+  });
+});

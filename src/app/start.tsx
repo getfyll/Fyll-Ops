@@ -64,7 +64,7 @@ export default function StartScreen() {
 
       <View style={{ marginTop: 22, gap: 12 }}>
         <Text style={{ color: palette.faint, fontSize: 12, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase' }}>New to Fyll?</Text>
-        <OptionRow icon={UserPlus} title="Sign up" hint="Create your business with an access code" onPress={() => router.push('/login?signup=1')} />
+        <OptionRow icon={UserPlus} title="Get started free" hint="Make your first bill in about two minutes" onPress={() => router.push('/get-started' as never)} />
         <OptionRow icon={Mail} title="Request an invitation" hint="Tell us about your business and we'll be in touch" onPress={() => router.push('/request-invite')} />
       </View>
     </AuthShell>

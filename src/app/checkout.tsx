@@ -1,12 +1,11 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { View, Text as NativeText, Pressable, TextInput, ActivityIndicator, Image, Platform, ScrollView, Share, Linking, useColorScheme, useWindowDimensions, type TextProps, type PressableStateCallbackType } from 'react-native';
+import { View, Text as NativeText, Modal, Pressable, TextInput, ActivityIndicator, Image, Platform, ScrollView, Share, Linking, useColorScheme, useWindowDimensions, type TextProps, type PressableStateCallbackType } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useFonts, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
 import { PublicSans_600SemiBold } from '@expo-google-fonts/public-sans';
@@ -29,11 +28,9 @@ import { getPickupStatesForCountry } from '@/lib/pickup-locations';
 //
 // Styled as Fyll Pay ("fyll | Pay"), the same window Fyll Store checkout uses:
 // your details -> bank card + receipt -> "Confirming your payment".
-// Phone: one centred column. Web: a compact two-pane dialog over the Field (single column while confirming).
+// Phone: one centred column. Web: a compact two-pane dialog on a plain page (single column while confirming).
 // The page is Fyll's, not the store's: it always uses Fyll lime, and follows the shopper's Fyll theme.
 
-const fyllFieldDesktop = require('../../assets/fyll-field-desktop.jpg');
-const fyllFieldPhone = require('../../assets/fyll-field-phone.jpg');
 // Same dark-ink wordmark as Fyll Store's pay modal; tinted light in dark mode.
 const FYLL_WORDMARK = require('../../assets/fyllfyll wordmark.png');
 const WORDMARK_RATIO = 344 / 195;
@@ -58,7 +55,7 @@ const LIGHT = {
   spin: '#9AA616', spinTrack: 'rgba(154,166,22,0.18)', ringTrack: 'rgba(213,224,87,0.3)',
   error: '#DC2626', wordmarkTint: '#1E1E1E', iconDisc: '#FFFFFF',
   link: '#5F6A00', noteBg: '#F4F4EF', sideNoteBg: '#EFEFE8', fieldLabel: '#55564E',
-  backdrop: ['rgba(20,20,20,0.1)', 'rgba(20,20,20,0.3)', '#141414'] as [string, string, string],
+  page: '#EEEEE8',
 };
 type Palette = typeof LIGHT;
 const DARK: Palette = {
@@ -74,7 +71,7 @@ const DARK: Palette = {
   spin: '#D5E057', spinTrack: 'rgba(213,224,87,0.18)', ringTrack: 'rgba(213,224,87,0.16)',
   error: '#F87171', wordmarkTint: '#F4F4EF', iconDisc: '#2A2C25',
   link: '#D5E057', noteBg: 'rgba(255,255,255,0.06)', sideNoteBg: 'rgba(255,255,255,0.06)', fieldLabel: '#B9BAB0',
-  backdrop: ['rgba(10,10,9,0.45)', 'rgba(10,10,9,0.6)', '#0E0E0D'],
+  page: '#0E0E0D',
 };
 
 const PaletteContext = createContext<Palette>(LIGHT);
@@ -117,8 +114,8 @@ const WEB_TRANSITION = Platform.OS === 'web'
   ? ({ transitionProperty: 'background-color, border-color, transform, opacity', transitionDuration: '160ms', transitionTimingFunction: 'ease-out' } as object)
   : null;
 const DIALOG_SHADOW = Platform.OS === 'web'
-  ? ({ boxShadow: '0 30px 80px rgba(0,0,0,0.32)' } as object)
-  : { shadowColor: '#000000', shadowOffset: { width: 0, height: 18 }, shadowOpacity: 0.28, shadowRadius: 30, elevation: 18 };
+  ? ({ boxShadow: '0 20px 60px rgba(20,20,20,0.10)' } as object)
+  : { shadowColor: '#000000', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, shadowRadius: 24, elevation: 8 };
 
 // react-native-web reports mouse hover on Pressable state; native never sets it.
 const isHovered = (state: PressableStateCallbackType) => (state as PressableStateCallbackType & { hovered?: boolean }).hovered === true;
@@ -494,14 +491,12 @@ function ConfirmStep({ state, n, title, detail, first = false }: { state: 'done'
 // Layout: the page, a single-column sheet, and the two-pane web dialog
 // ---------------------------------------------------------------------------
 
-// The Field fades to near-black behind the sheet (darker in dark mode). Phone: the sheet is a
+// A plain warm off-white page (near-black in dark mode), matching Fyll Pay. Phone: the sheet is a
 // rounded card filling the screen. Web: the dialog sits in the middle.
 function PayFrame({ wide, children }: { wide: boolean; children: React.ReactNode }) {
   const C = useC();
   return (
-    <View style={{ flex: 1, backgroundColor: C.backdrop[2] }}>
-      <Image source={wide ? fyllFieldDesktop : fyllFieldPhone} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />
-      <LinearGradient colors={C.backdrop} locations={[0, 0.45, 1]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+    <View style={{ flex: 1, backgroundColor: C.page }}>
       <SafeAreaView
         style={wide
           ? { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 24 }
@@ -670,7 +665,7 @@ export default function PublicSocialCheckoutScreen() {
   // default serif. A font error just falls back to system type.
   const fontsSettled = fontsLoaded || fontError != null;
   const palette = useShopperTheme() === 'dark' ? DARK : LIGHT;
-  const { width } = useWindowDimensions();
+  const { width, height: windowHeight } = useWindowDimensions();
   const wide = width >= 768;
 
   const params = useLocalSearchParams<{ code?: string | string[] }>();
@@ -686,6 +681,15 @@ export default function PublicSocialCheckoutScreen() {
   const [deliveryPostcode, setDeliveryPostcode] = useState<string>('');
   const [stateSearchQuery, setStateSearchQuery] = useState<string>('');
   const [showStatePicker, setShowStatePicker] = useState<boolean>(false);
+  // The state list floats in its own layer so the dialog's edge can't cut it off.
+  const stateRowRef = useRef<View>(null);
+  const [stateAnchor, setStateAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const openStatePicker = () => {
+    const node = stateRowRef.current;
+    if (!node) { setShowStatePicker(true); return; }
+    node.measureInWindow((x, y, w, h) => { setStateAnchor({ x, y, width: w, height: h }); setShowStatePicker(true); });
+  };
+  const closeStatePicker = () => { setShowStatePicker(false); setStateSearchQuery(''); };
   // Details already saved on this link (the customer came back): shown as a short summary until they change them.
   const [hasSavedDetails, setHasSavedDetails] = useState<boolean>(false);
   const [editingDetails, setEditingDetails] = useState<boolean>(false);
@@ -1083,8 +1087,17 @@ export default function PublicSocialCheckoutScreen() {
   const detailsStep = step === 'bill' && wide ? 'details' : step;
   const showSavedSummary = hasSavedDetails && !editingDetails;
 
+  const PICKER_HEIGHT = 260;
+  const openUp = stateAnchor ? stateAnchor.y + stateAnchor.height + 6 + PICKER_HEIGHT > windowHeight - 12 && stateAnchor.y - 6 - PICKER_HEIGHT > 12 : false;
   const statePicker = showStatePicker ? (
-    <View style={{ borderRadius: 16, padding: 8, backgroundColor: C.surface, borderWidth: 1, borderColor: C.inputBorder, maxHeight: 240 }}>
+    <Modal transparent visible animationType="none" onRequestClose={closeStatePicker}>
+    <Pressable accessibilityLabel="Close state list" onPress={closeStatePicker} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+    <View style={[
+      { position: 'absolute', borderRadius: 16, padding: 8, backgroundColor: C.surface, borderWidth: 1, borderColor: C.inputBorder, maxHeight: PICKER_HEIGHT, boxShadow: '0 12px 32px rgba(0,0,0,0.16)' } as object,
+      stateAnchor
+        ? { left: stateAnchor.x, width: stateAnchor.width, ...(openUp ? { bottom: windowHeight - stateAnchor.y + 6 } : { top: stateAnchor.y + stateAnchor.height + 6 }) }
+        : { left: 20, right: 20, top: 120 },
+    ]}>
       <View style={{ height: 40, borderRadius: 12, paddingHorizontal: 12, marginBottom: 6, flexDirection: 'row', alignItems: 'center', backgroundColor: C.timer }}>
         <TextInput
           value={stateSearchQuery}
@@ -1100,7 +1113,7 @@ export default function PublicSocialCheckoutScreen() {
         {filteredStates.map((state) => (
           <Pressable
             key={state}
-            onPress={() => { setDeliveryState(state); setStateSearchQuery(''); setShowStatePicker(false); }}
+            onPress={() => { setDeliveryState(state); closeStatePicker(); }}
             style={(pressState) => ({ paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: state === deliveryState ? C.selected : pressState.pressed || isHovered(pressState) ? C.removeBg : 'transparent' })}
           >
             <T w={state === deliveryState ? '600' : '400'} style={{ color: C.ink, fontSize: 15 }}>{state}</T>
@@ -1109,6 +1122,7 @@ export default function PublicSocialCheckoutScreen() {
         {filteredStates.length === 0 ? <T style={{ color: C.label, fontSize: 14, paddingHorizontal: 12, paddingVertical: 14 }}>No state found</T> : null}
       </ScrollView>
     </View>
+    </Modal>
   ) : null;
 
   const stateField = deliveryStates.length > 0 ? (
@@ -1117,7 +1131,7 @@ export default function PublicSocialCheckoutScreen() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Select your state in ${deliveryCountry.name}`}
-        onPress={() => setShowStatePicker((value) => !value)}
+        onPress={() => { if (showStatePicker) closeStatePicker(); else openStatePicker(); }}
         style={(state) => [
           { height: wide ? 42 : 44, borderRadius: wide ? 13 : 14, borderWidth: 1, borderColor: showStatePicker ? C.focus : isHovered(state) ? C.label : C.inputBorder, backgroundColor: C.surface, paddingLeft: 12, paddingRight: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
           showStatePicker ? FOCUS_RING : null,
@@ -1153,7 +1167,9 @@ export default function PublicSocialCheckoutScreen() {
         hint={wide ? undefined : 'For your confirmation and payment updates.'}
       />
       <PayInput label="Delivery address" value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="House number, street, area" autoComplete="street-address" />
-      {pair(stateField, <PayInput label="Postcode" value={deliveryPostcode} onChangeText={setDeliveryPostcode} placeholder="Optional" autoComplete="postal-code" />)}
+      <View ref={stateRowRef} collapsable={false}>
+        {pair(stateField, <PayInput label="Postcode" value={deliveryPostcode} onChangeText={setDeliveryPostcode} placeholder="Optional" autoComplete="postal-code" />)}
+      </View>
       {statePicker}
     </View>
   );

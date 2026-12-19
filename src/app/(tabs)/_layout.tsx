@@ -48,7 +48,8 @@ function TabBarIcon({
 }) {
   const nav = useMobileNavMetrics();
   if (isMobile) {
-    // Active tab: Fyll lime pill with dark icon and label.
+    // Active tab: Fyll lime pill with a dark icon. Icons only on phones: labels were cut off ("Custo…"). The
+    // tab's name is still read out by screen readers.
     const tint = focused ? FYLL_LIME_INK : color;
     return (
       <View style={{ width: nav.isLarge ? 66 : 50, height: nav.isLarge ? 64 : 50, alignItems: 'center', justifyContent: 'center' }}>
@@ -69,18 +70,6 @@ function TabBarIcon({
         <View style={{ transform: [{ translateY: offsetY }] }}>
           <Icon size={nav.iconSize} color={tint} strokeWidth={focused ? 2.5 : 2} />
         </View>
-        <Text
-          numberOfLines={1}
-          style={{
-            color: tint,
-            fontSize: nav.labelSize,
-            lineHeight: nav.labelLineHeight + 1,
-            fontWeight: focused ? '700' : '600',
-            marginTop: 1,
-          }}
-        >
-          {label}
-        </Text>
       </View>
     );
   }

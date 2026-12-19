@@ -32,7 +32,7 @@ export function LiteOrders() {
             rows={rows}
             isLoading={Boolean(businessId) && !isOfflineMode && !hasOrders && orders.length === 0}
             emptyTitle="No orders yet"
-            emptyHint="When a bill is paid, tap Money received and the order shows here."
+            emptyHint="When a bill is paid, tap Payment received and the order shows here."
             onOpen={(id) => router.push(`/order/${id}` as never)}
           />
         </ScrollView>

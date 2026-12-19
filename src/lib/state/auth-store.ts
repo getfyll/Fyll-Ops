@@ -107,7 +107,8 @@ interface AuthStore {
 
   // Actions
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  signup: (input: { businessName: string; name: string; email: string; password: string; accessCode: string }) => Promise<{ success: boolean; error?: string }>;
+  /** accessCode is optional: founder links carry one; free Fyll Lite sign-ups (Get started) have none. */
+  signup: (input: { businessName: string; name: string; email: string; password: string; accessCode?: string }) => Promise<{ success: boolean; error?: string }>;
   signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
   syncWithSupabaseSession: () => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
@@ -601,14 +602,7 @@ const useAuthStore = create<AuthStore>()(
         try {
           set({ isAuthLoading: true });
 
-          const normalizedAccessCode = accessCode.trim().toUpperCase();
-          if (!normalizedAccessCode) {
-            set({ isAuthLoading: false });
-            return {
-              success: false,
-              error: 'Access code is required.',
-            };
-          }
+          const normalizedAccessCode = (accessCode ?? '').trim().toUpperCase();
 
           const normalizedEmail = email.trim().toLowerCase();
           const { data: existingProfile } = await supabase
@@ -631,23 +625,26 @@ const useAuthStore = create<AuthStore>()(
             message?: string | null;
           };
 
-          const { data: validationData, error: validationError } = await supabase
-            .rpc('validate_access_code', {
-              access_code_input: normalizedAccessCode,
-            });
+          // A code, when given, must still be valid; without one this is a free sign-up.
+          if (normalizedAccessCode) {
+            const { data: validationData, error: validationError } = await supabase
+              .rpc('validate_access_code', {
+                access_code_input: normalizedAccessCode,
+              });
 
-          if (validationError) {
-            throw validationError;
-          }
+            if (validationError) {
+              throw validationError;
+            }
 
-          const validationRow = (Array.isArray(validationData) ? validationData[0] : validationData) as AccessCodeValidationResult | null;
-          const isAccessCodeValid = validationRow?.is_valid ?? validationRow?.valid ?? false;
-          if (!isAccessCodeValid) {
-            set({ isAuthLoading: false });
-            return {
-              success: false,
-              error: validationRow?.message ?? 'Invalid or inactive access code.',
-            };
+            const validationRow = (Array.isArray(validationData) ? validationData[0] : validationData) as AccessCodeValidationResult | null;
+            const isAccessCodeValid = validationRow?.is_valid ?? validationRow?.valid ?? false;
+            if (!isAccessCodeValid) {
+              set({ isAuthLoading: false });
+              return {
+                success: false,
+                error: validationRow?.message ?? 'Invalid or inactive access code.',
+              };
+            }
           }
 
           const { data: signupData, error: signupError } = await supabase.auth.signUp({
@@ -694,7 +691,7 @@ const useAuthStore = create<AuthStore>()(
             };
           }
 
-          try {
+          if (normalizedAccessCode) try {
             const { error: redeemAccessCodeError } = await supabase.rpc('redeem_access_code', {
               access_code_input: normalizedAccessCode,
               email_input: normalizedEmail,
@@ -708,7 +705,7 @@ const useAuthStore = create<AuthStore>()(
             console.warn('Access code redemption logging failed (non-fatal):', redeemError);
           }
 
-          try {
+          if (normalizedAccessCode) try {
             const { error: founderReferralRedeemError } = await supabase.rpc('mark_founder_referral_invite_redeemed', {
               access_code_input: normalizedAccessCode,
               joined_business_id_input: businessId,

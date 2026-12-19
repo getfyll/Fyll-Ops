@@ -853,19 +853,33 @@ export default function SocialCheckoutDetailScreen() {
     </View>
   );
 
-  const receiptRow = draft.proofImageUrl && draft.status === 'payment_submitted' ? (
+  const receiptRow = draft.status === 'payment_submitted' && !draft.proofImageUrl ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, backgroundColor: palette.inset, borderWidth: 1, borderColor: palette.hairline }}>
+      <View style={{ width: 56, height: 56, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: palette.outline }}>
+        <FileText size={20} color={palette.faint} strokeWidth={2} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '600' }}>No receipt uploaded</Text>
+        <Text style={{ color: palette.faint, fontSize: fs(12.5), marginTop: 2 }}>They may have sent it on WhatsApp. Check your bank before you confirm.</Text>
+      </View>
+    </View>
+  ) : draft.proofImageUrl && draft.status === 'payment_submitted' ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="View payment receipt"
       onPress={() => setShowProofLightbox(true)}
       style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, backgroundColor: palette.inset, borderWidth: 1, borderColor: palette.hairline, opacity: state.pressed ? 0.8 : 1 })}
     >
-      <Image source={{ uri: draft.proofImageUrl }} style={{ width: 52, height: 52, borderRadius: 10 }} resizeMode="cover" />
-      <Text style={{ flex: 1, color: palette.text, fontSize: 14, fontWeight: '600' }}>See the receipt</Text>
+      <Image source={{ uri: draft.proofImageUrl }} style={{ width: 56, height: 56, borderRadius: 10 }} resizeMode="cover" />
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '600' }}>Payment receipt</Text>
+        <Text style={{ color: palette.faint, fontSize: fs(12.5), marginTop: 2 }}>{draft.submittedAt ? `Uploaded ${formatShortTimestamp(draft.submittedAt)} · tap to view` : 'Tap to view full size'}</Text>
+      </View>
       <ChevronRight size={16} color={palette.faint} strokeWidth={2.2} />
     </Pressable>
   ) : null;
   const customerFirstName = draft.customerName?.trim().split(/\s+/)[0];
+  const paymentRef = /^SC-/i.test(draft.id) ? draft.id : `SC-${draft.id}`;
   const trackingCard = linkedOrder ? <SendTrackingCard order={linkedOrder} onOpenOrder={openLinkedOrder} /> : null;
 
   // Fyll Lite: one card that always shows the next step (confirm the money, or send the tracking link).
@@ -876,13 +890,9 @@ export default function SocialCheckoutDetailScreen() {
       title={draft.status === 'verified' ? 'Paid. When will it be ready?' : draft.status === 'payment_submitted' ? `${customerFirstName || 'Your customer'} says they paid` : 'Have they paid?'}
       hint={draft.status === 'verified' ? 'Pick the days and we make the order from the bill.' : `Check that ${formatCurrency(draft.amount)} landed in your bank first. Then we make the order for you.`}
       onDone={handleOrderMade}
+      notReceived={draft.status === 'payment_submitted' ? { onPress: handleRejectPayment, isPending: isRejecting } : undefined}
     >
       {receiptRow}
-      {draft.status === 'payment_submitted' ? (
-        <Pressable accessibilityRole="button" disabled={isRejecting} onPress={handleRejectPayment} hitSlop={8} style={{ alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center' }}>
-          <Text style={{ color: palette.danger, fontSize: 14, fontWeight: '600' }}>{isRejecting ? 'Closing the bill' : 'The money never came'}</Text>
-        </Pressable>
-      ) : null}
     </QuickOrderCard>
   ) : orderSection);
 
@@ -1204,8 +1214,8 @@ export default function SocialCheckoutDetailScreen() {
           <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/payments' as never))} palette={palette} label="Back to payments" />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ color: palette.text, fontSize: 18, fontWeight: '600' }}>Payment</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Copy payment reference" onPress={() => { void Clipboard.setStringAsync(`SC-${draft.id}`); setRefCopied(true); setTimeout(() => setRefCopied(false), 1600); }} style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', maxWidth: '100%', opacity: state.pressed ? 0.6 : 1 })}>
-              <Text style={{ color: palette.faint, fontSize: 12.5, letterSpacing: 0.3, flexShrink: 1 }} numberOfLines={1}>SC-{draft.id}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Copy payment reference" onPress={() => { void Clipboard.setStringAsync(paymentRef); setRefCopied(true); setTimeout(() => setRefCopied(false), 1600); }} style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', maxWidth: '100%', opacity: state.pressed ? 0.6 : 1 })}>
+              <Text style={{ color: palette.faint, fontSize: 12.5, letterSpacing: 0.3, flexShrink: 1 }} numberOfLines={1}>{paymentRef}</Text>
               {refCopied ? <Check size={12} color={palette.text} strokeWidth={2.6} /> : <Copy size={12} color={palette.faint} strokeWidth={2.2} />}
             </Pressable>
           </View>
