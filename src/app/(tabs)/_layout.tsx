@@ -374,6 +374,22 @@ export default function TabLayout() {
           headerShown: false,
         }}
       />
+      {/* Fyll Lite on phones: a round + between Orders and Customers for a new bill. */}
+      <Tabs.Screen
+        name="new-bill"
+        listeners={{ tabPress: (event) => { event.preventDefault(); router.push('/social-checkout/new' as never); } }}
+        options={{
+          title: 'New bill',
+          tabBarAccessibilityLabel: 'New bill',
+          tabBarIcon: () => (
+            <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: FYLL_LIME }}>
+              <Plus size={24} color={FYLL_LIME_INK} strokeWidth={2.6} />
+            </View>
+          ),
+          headerShown: false,
+          href: isLite && !isDesktop ? undefined : null,
+        }}
+      />
       <Tabs.Screen
         name="inventory"
         options={{

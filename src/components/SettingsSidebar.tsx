@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Bell, Boxes, Building2, CreditCard, FileText, LayoutGrid, Link2, Package, Shield, ShoppingCart, Sun, Upload, UserCircle, Users } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { MoneyText, usePaymentsPalette } from '@/components/payments/payments-ui';
-import { FyllLogo } from '@/components/FyllLogo';
+import { FyllProductLockup } from '@/components/FyllLogo';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { useThemeColors } from '@/lib/theme';
 import { isBusinessFeatureEnabled } from '@/lib/feature-access';
@@ -77,7 +77,7 @@ export function SettingsSidebar() {
     >
       {/* Same logo header as the main sidebar */}
       <View style={{ paddingHorizontal: 18, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border.light, marginBottom: 8, flexDirection: 'row', alignItems: 'center' }}>
-        <FyllLogo color={colors.text.primary} />
+        <FyllProductLockup label="OPS" color={colors.text.primary} mutedColor={colors.text.secondary} dividerColor={colors.border.medium} />
       </View>
 
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 8 }}>

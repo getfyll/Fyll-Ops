@@ -28,11 +28,14 @@ import { SearchClearButton } from '@/components/SearchClearButton';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, InitialsAvatar, MoneyText, SectionLabel, isHovered, usePaymentsPalette, type StatusTone, useMobileFont, BackButton } from '@/components/payments/payments-ui';
 import { QuickOrderCard } from '@/components/lite/QuickOrderCard';
 import { SendTrackingCard } from '@/components/lite/SendTrackingCard';
-import type { BillOrderResult } from '@/lib/order-from-bill';
+import { buildOrderTrackingMessage, type BillOrderResult } from '@/lib/order-from-bill';
 import { bankAccountSnapshot } from '@/lib/bank-account-regions';
 import { readBill } from '@/lib/bill-draft';
 import { splitBillNote } from '@/lib/social-checkout-bill';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
+import { ActivityCard, formatShortTimestamp } from '@/components/ActivityCard';
+import { SendReceiptCard } from '@/components/payments/SendReceiptCard';
+import { buildReceiptSpec } from '@/lib/receipt-image';
 
 // Payment link detail: amount + status up top, then what to do next (review
 // the receipt, create or link the order), the bill, the link/message to send,
@@ -77,23 +80,6 @@ function confirmDestructiveAction(title: string, message: string, actionLabel: s
   );
 }
 
-// "Today, 16:25" / "Yesterday, 09:10" / "29 Sept, 16:25" (year added when not this year).
-function formatShortTimestamp(iso?: string) {
-  if (!iso) return 'Date unavailable';
-  const date = new Date(iso);
-  if (!Number.isFinite(date.getTime())) return 'Date unavailable';
-  const now = new Date();
-  const startOfDay = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
-  const dayDiff = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
-  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  if (dayDiff === 0) return `Today, ${time}`;
-  if (dayDiff === 1) return `Yesterday, ${time}`;
-  const day = date.toLocaleDateString('en-GB', date.getFullYear() === now.getFullYear()
-    ? { day: 'numeric', month: 'short' }
-    : { day: 'numeric', month: 'short', year: 'numeric' });
-  return `${day}, ${time}`;
-}
-
 export default function SocialCheckoutDetailScreen() {
   const fs = useMobileFont();
   const router = useRouter();
@@ -102,7 +88,7 @@ export default function SocialCheckoutDetailScreen() {
   const palette = usePaymentsPalette();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useBreakpoint();
-  const { businessName, businessSlug, isLite } = useBusinessSettings();
+  const { businessName, businessSlug, businessLogo, isLite } = useBusinessSettings();
   const { currencySymbol } = useBusinessCurrency();
   const businessId = useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
   const currentUser = useAuthStore((s) => s.currentUser);
@@ -900,6 +886,31 @@ export default function SocialCheckoutDetailScreen() {
     </QuickOrderCard>
   ) : orderSection);
 
+  // Once the money is confirmed: the receipt picture (Fyll Pay's design) to send, with a thank-you and the
+  // tracking link once there is an order. Web only for now, while the iPhone app is in review.
+  const receiptSection = draft.status === 'verified' && Platform.OS === 'web' ? (
+    <SendReceiptCard
+      spec={buildReceiptSpec({
+        code: draft.id,
+        amount: draft.amount,
+        businessName,
+        logoUrl: businessLogo,
+        customerName: draft.customerName,
+        paidAt: draft.reviewedAt ?? draft.submittedAt ?? draft.createdAt,
+        bankName: draft.bankAccount.bankName,
+        accountNumber: draft.bankAccount.accountNumber,
+        orderNumber: linkedOrder?.orderNumber ?? null,
+        billNote: draft.billNote,
+        currencySymbol,
+      })}
+      message={linkedOrder
+        ? buildOrderTrackingMessage(linkedOrder, { businessName, businessSlug })
+        : `Payment received, thank you!\nHere is your receipt from ${businessName || 'us'}.`}
+      phone={draft.customerPhone}
+      formatMoney={formatCurrency}
+    />
+  ) : null;
+
   const nextStepSection = isLite ? liteSection : (
     <>
       {reviewSection}
@@ -1171,28 +1182,7 @@ export default function SocialCheckoutDetailScreen() {
     </Pressable>
   ) : null;
 
-  const activitySection = (
-    <View style={{ ...cardStyle, padding: 16 }}>
-      <View style={{ paddingBottom: 12 }}>
-        <SectionLabel palette={palette}>Activity</SectionLabel>
-      </View>
-      {activityEntries.map((entry, index) => {
-        const isLatest = index === activityEntries.length - 1;
-        return (
-          <View key={entry.id} style={{ flexDirection: 'row', gap: 12 }}>
-            <View style={{ width: 12, alignItems: 'center' }}>
-              <View style={{ width: 9, height: 9, borderRadius: 4.5, marginTop: 5, backgroundColor: isLatest ? palette.text : palette.isDark ? '#5D5E56' : '#CFCFCF' }} />
-              {!isLatest ? <View style={{ width: 1.5, flex: 1, marginVertical: 4, backgroundColor: palette.hairline }} /> : null}
-            </View>
-            <View style={{ flex: 1, gap: 2, paddingBottom: isLatest ? 0 : 14 }}>
-              <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '500' }}>{entry.action}</Text>
-              <Text style={{ color: palette.faint, fontSize: fs(12.5) }}>{entry.actor} · {formatShortTimestamp(entry.createdAt)}</Text>
-            </View>
-          </View>
-        );
-      })}
-    </View>
-  );
+  const activitySection = <ActivityCard entries={activityEntries} />;
 
   const moreActions = [
     publicLink ? { key: 'copy-link', label: 'Copy link', icon: Copy, onPress: () => { void handleCopyPublicLink(); } } : null,
@@ -1210,7 +1200,7 @@ export default function SocialCheckoutDetailScreen() {
     <View className="flex-1 flex-row" style={{ backgroundColor: palette.page }}>
       {isDesktop ? <DesktopSidebar /> : null}
       <SafeAreaView className="flex-1" edges={['top']}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: isDesktop ? 20 : 16, paddingTop: isDesktop ? 18 : 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: palette.hairline }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: isDesktop ? 20 : 16, paddingTop: isDesktop ? 18 : 14, paddingBottom: 10 }}>
           <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/payments' as never))} palette={palette} label="Back to payments" />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ color: palette.text, fontSize: 18, fontWeight: '600' }}>Payment</Text>
@@ -1259,6 +1249,7 @@ export default function SocialCheckoutDetailScreen() {
                 {editSection}
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: contentGap, paddingTop: 4 }}>
+                {receiptSection}
                 {customerSection}
                 {proofSection}
                 {activitySection}
@@ -1268,6 +1259,7 @@ export default function SocialCheckoutDetailScreen() {
             <View style={{ gap: contentGap }}>
               {heroSection}
               {nextStepSection}
+              {receiptSection}
               {customerSection}
               {proofSection}
               {billSection}

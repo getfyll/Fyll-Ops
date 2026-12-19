@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CalendarDays, Check, ChevronRight, MessageCircle, Phone, Plus, Share2, Truck, User, type LucideIcon } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
+import { ActivityCard } from '@/components/ActivityCard';
 import { useLiteTableText } from '@/components/lite/LiteRowList';
 import { ReadyDaysPicker } from '@/components/lite/ReadyDaysPicker';
 import { BackButton, FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
@@ -209,6 +210,12 @@ export function LiteOrder() {
               {order.customerPhone ? actionRow('call', Phone, firstName ? `Call ${firstName}` : 'Call customer', order.customerPhone, () => { void Linking.openURL(`tel:${order.customerPhone}`); }, !address) : null}
             </View>
           ) : null}
+
+          <ActivityCard
+            entries={(order.activityLog ?? []).length > 0
+              ? (order.activityLog ?? []).map((entry, index) => ({ id: `${index}-${entry.date}`, action: entry.action, actor: entry.staffName || 'Staff', createdAt: entry.date }))
+              : [{ id: 'created', action: 'Order created', actor: order.createdBy || 'Staff', createdAt: order.createdAt || order.orderDate }]}
+          />
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 24 }}>
             {stepIndex > 0 ? (

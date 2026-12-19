@@ -4,8 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { AppModeCard } from '@/components/lite/AppModeCard';
 import { useLitePageStyle } from '@/components/lite/LiteRowList';
-import { isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { FYLL_LIME, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { usePageHeadingStyle } from '@/lib/page-heading';
+import useFyllStore, { type ThemeMode } from '@/lib/state/fyll-store';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 
 export type LiteMoreRow = { key: string; title: string; detail: string; Icon: LucideIcon; onPress: () => void };
@@ -39,9 +40,47 @@ export function LiteMore({ rows }: { rows: LiteMoreRow[] }) {
               </Pressable>
             ))}
           </View>
+          <AppearanceCard />
           <AppModeCard />
         </ScrollView>
       </SafeAreaView>
+    </View>
+  );
+}
+
+const THEME_OPTIONS: { mode: ThemeMode; label: string }[] = [
+  { mode: 'system', label: 'Auto' },
+  { mode: 'light', label: 'Light' },
+  { mode: 'dark', label: 'Dark' },
+];
+
+// Light or dark, or follow the phone: the same setting as Fyll Ops, as one pill switch.
+function AppearanceCard() {
+  const palette = usePaymentsPalette();
+  const themeMode = useFyllStore((s) => s.themeMode);
+  const setThemeMode = useFyllStore((s) => s.setThemeMode);
+  return (
+    <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, padding: 18, gap: 12 }}>
+      <View style={{ gap: 2 }}>
+        <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }}>Appearance</Text>
+        <Text style={{ color: palette.muted, fontSize: 13 }}>Auto follows your phone's setting.</Text>
+      </View>
+      <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: palette.softFill }}>
+        {THEME_OPTIONS.map((option) => {
+          const selected = themeMode === option.mode;
+          return (
+            <Pressable
+              key={option.mode}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => setThemeMode(option.mode)}
+              style={{ flex: 1, height: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? FYLL_LIME : 'transparent' }}
+            >
+              <Text style={{ color: selected ? FYLL_LIME_INK : palette.textSoft, fontSize: 14, fontWeight: '600' }}>{option.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }

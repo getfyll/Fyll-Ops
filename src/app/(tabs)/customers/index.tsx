@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { View, Text, ScrollView, Pressable, TextInput, Modal, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useGlobalSearchParams, useLocalSearchParams, useRouter } from 'expo-router';
-import { Plus, Search, X, Check, ChevronDown, ChevronRight, ChevronLeft, ArrowDownAZ, ArrowUpAZ, Clock, MapPin, Users } from 'lucide-react-native';
+import { Plus, Search, X, Check, ChevronDown, ChevronRight, ArrowDownAZ, ArrowUpAZ, Clock, MapPin, Users } from 'lucide-react-native';
 import useFyllStore, { Customer, formatCurrency, NIGERIA_STATES, Order } from '@/lib/state/fyll-store';
 import useAuthStore from '@/lib/state/auth-store';
 import { useThemeColors } from '@/lib/theme';
@@ -18,7 +18,7 @@ import { LiteRows } from '@/components/lite/LiteRowList';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import type { LiteRow } from '@/lib/lite-rows';
 import { EmptyState } from '@/components/EmptyState';
-import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { BackButton, FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { FilterPill, MenuPill } from '@/components/inventory/inventory-ui';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
@@ -465,21 +465,7 @@ export default function CustomersScreen() {
         <View style={{ width: '100%', maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760, alignSelf: isWebDesktop ? 'flex-start' : 'center', paddingHorizontal: isWebDesktop ? 28 : 16, paddingTop: isWebDesktop ? 36 : 14, paddingBottom: isWebDesktop ? 6 : 0 }}>
           <View style={{ flexDirection: 'row', alignItems: isWebDesktop ? 'flex-end' : 'center', gap: 12 }}>
             {openedFromSettings ? (
-              <Pressable
-                onPress={handleBackToSettings}
-                className="active:opacity-70"
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 999,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: palette.outline,
-                }}
-              >
-                <ChevronLeft size={20} color={palette.text} strokeWidth={2} />
-              </Pressable>
+              <BackButton onPress={handleBackToSettings} palette={palette} label="Back to settings" />
             ) : null}
 
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>

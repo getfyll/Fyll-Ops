@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, Platform, Linking, Modal, Alert, KeyboardAvoidingView, ScrollView, TextInput } from 'react-native';
-import { ArrowLeft, User as UserIcon, Phone, Mail, MapPin, Edit2, Trash2, ShoppingCart, Calendar, X, ChevronDown, Check, FileText, AlertTriangle, ChevronRight } from 'lucide-react-native';
+import { User as UserIcon, Phone, Mail, MapPin, Edit2, Trash2, ShoppingCart, Calendar, X, ChevronDown, Check, FileText, AlertTriangle, ChevronRight } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import useFyllStore, { Customer, formatCurrency, NIGERIA_STATES, CASE_STATUS_COLORS, CASE_PRIORITY_COLORS } from '@/lib/state/fyll-store';
 import useAuthStore from '@/lib/state/auth-store';
@@ -11,7 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useIsServices } from '@/lib/services-api';
 import { CustomerRecordsCard } from '@/components/services/CustomerRecordsCard';
-import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { BackButton, FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 
 interface CustomerDetailPanelProps {
   customerId: string;
@@ -226,22 +226,9 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }}>
               {onClose && (
-                <Pressable
-                  onPress={onClose}
-                  className="active:opacity-70"
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 999,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginRight: 12,
-                    borderWidth: 1,
-                    borderColor: palette.outline,
-                  }}
-                >
-                  <ArrowLeft size={20} color={palette.text} strokeWidth={2} />
-                </Pressable>
+                <View style={{ marginRight: 12 }}>
+                  <BackButton onPress={onClose} palette={palette} label="Back to customers" />
+                </View>
               )}
               <View
                 style={{
@@ -624,21 +611,9 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
 
       {isMobile && onClose && (
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 12 }}>
-          <Pressable
-            onPress={onClose}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 999,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginRight: 12,
-              borderWidth: 1,
-              borderColor: palette.outline,
-            }}
-          >
-            <ArrowLeft size={18} color={palette.text} strokeWidth={2} />
-          </Pressable>
+          <View style={{ marginRight: 12 }}>
+            <BackButton onPress={onClose} palette={palette} label="Back to customers" />
+          </View>
           <Text
             style={{ color: palette.text, fontSize: 16, fontWeight: '600', flex: 1 }}
             numberOfLines={1}

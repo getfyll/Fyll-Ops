@@ -1,5 +1,21 @@
 import React from 'react';
+import { Image, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
+
+// The thick Fyll wordmark, the same file the sign-in page uses.
+const FYLL_WORDMARK = require('../../assets/fyll-wordmark-thick-light.png');
+
+// "fyll | OPS": the sign-in page's lockup, used at the top of every sidebar so they all match.
+export function FyllProductLockup({ label, color, mutedColor, dividerColor }: { label: string; color: string; mutedColor: string; dividerColor: string }) {
+  const isCaps = label === label.toUpperCase();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Image source={FYLL_WORDMARK} style={{ width: 52, height: 28, tintColor: color }} resizeMode="contain" />
+      <View style={{ width: 1, height: 20, backgroundColor: dividerColor }} />
+      <Text style={{ color: mutedColor, fontSize: 12, fontWeight: '600', letterSpacing: isCaps ? 2 : 0 }}>{label}</Text>
+    </View>
+  );
+}
 
 // The Fyll wordmark exactly as the main sidebar draws it, so every sidebar shows the same logo.
 export function FyllLogo({ color, width = 92, height = 30 }: { color: string; width?: number; height?: number }) {

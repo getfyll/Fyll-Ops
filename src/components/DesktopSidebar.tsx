@@ -2,7 +2,7 @@ import { usePaymentsPalette } from '@/components/payments/payments-ui';
 import { useFyllPrintQueueCount } from '@/lib/useFyllPrintQueueCount';
 import { POLL_MS } from '@/lib/polling';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, Platform, Image } from 'react-native';
+import { View, Text, Pressable, ScrollView, Platform } from 'react-native';
 import { useGlobalSearchParams, usePathname, useRouter, useSegments } from 'expo-router';
 import { CalendarDays, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, Users, LogOut, FileText, Briefcase, MessageSquare, ChevronsLeft, ChevronsRight, TrendingUp, TrendingDown, ChevronDown, ChevronUp, Receipt, Truck, Calculator, Settings, ListTodo, User, Banknote, Boxes, Megaphone, Printer, RotateCcw, Wallet, Link2, ClipboardCheck, ClipboardList, Building2, AlertTriangle, Repeat, QrCode } from 'lucide-react-native';
 import { useThemeColors } from '@/lib/theme';
@@ -23,8 +23,7 @@ import { isBusinessFeatureEnabled, type BusinessFeatureKey } from '@/lib/feature
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { useIsServices } from '@/lib/services-api';
 
-// The thick Fyll wordmark, the same file the sign-in page uses.
-const FYLL_WORDMARK = require('../../assets/fyll-wordmark-thick-light.png');
+import { FyllProductLockup } from '@/components/FyllLogo';
 
 type PermissionKey = keyof typeof ROLE_PERMISSIONS['admin'];
 
@@ -465,14 +464,12 @@ export function DesktopSidebar() {
         }}
       >
         {!isCollapsed ? (
-          // The same lockup as the sign-in page: the wordmark, a thin divider, then the product name.
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Image source={FYLL_WORDMARK} style={{ width: 52, height: 28, tintColor: colors.text.primary }} resizeMode="contain" />
-            <View style={{ width: 1, height: 20, backgroundColor: colors.border.medium }} />
-            <Text style={{ color: colors.text.secondary, fontSize: 12, fontWeight: '600', letterSpacing: isServices ? 0 : 2 }}>
-              {isServices ? 'services' : isLite ? 'LITE' : 'OPS'}
-            </Text>
-          </View>
+          <FyllProductLockup
+            label={isServices ? 'services' : isLite ? 'LITE' : 'OPS'}
+            color={colors.text.primary}
+            mutedColor={colors.text.secondary}
+            dividerColor={colors.border.medium}
+          />
         ) : (
           <View
             style={{

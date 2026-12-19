@@ -75,3 +75,34 @@ describe('New bill note', () => {
     expect(composeBillNote('Shoe 20000', { mode: 'pickup', area: '', fee: 0 })).toBe('Shoe 20000\nPickup');
   });
 });
+
+describe('receipt picture', () => {
+  const { receiptLines, buildReceiptSpec, formatReceiptDate, receiptFileName } = require('../src/lib/receipt-image');
+
+  test('splits a pickup bill into its items, with Pickup as a label', () => {
+    const note = 'Duke black 17,000\nPrescription add on: blue light plus antiglare plus photochromic 25,000\nPickup';
+    expect(receiptLines(note, 42000, '₦')).toEqual([
+      { label: 'Duke black', amount: 17000 },
+      { label: 'Prescription add on: blue light plus antiglare plus photochromic', amount: 25000 },
+      { label: 'Pickup', amount: null },
+    ]);
+  });
+
+  test('keeps delivery and quantities, and falls back to one line when it does not add up', () => {
+    expect(receiptLines('2x Book 4,000\nDelivery Lekki 3,000', 11000, '₦')).toEqual([
+      { label: 'Book × 2', amount: 8000 },
+      { label: 'Delivery · Lekki', amount: 3000 },
+    ]);
+    expect(receiptLines('Book 4,000', 9000, '₦')).toEqual([{ label: 'Book 4,000', amount: 9000 }]);
+    expect(receiptLines('', 9000, '₦')).toEqual([{ label: 'Payment', amount: 9000 }]);
+  });
+
+  test('shows only the last 4 digits and Lagos time', () => {
+    const spec = buildReceiptSpec({ code: '84mr57dgey', amount: 42000, businessName: 'Mint Eyewear', bankName: 'Kuda Bank', accountNumber: '3001717571', paidAt: '2026-12-19T11:22:00Z', currencySymbol: '₦' });
+    expect(spec.method).toBe('Bank transfer to Kuda Bank ·· 7571');
+    expect(spec.receiptNo).toBe('FR-84MR57DGEY');
+    expect(spec.paidBy).toBe('Customer');
+    expect(formatReceiptDate('2026-12-19T11:22:00Z')).toBe('19 Dec 2026 · 12:22pm');
+    expect(receiptFileName(spec)).toBe('Mint-Eyewear-receipt-FR-84MR57DGEY.png');
+  });
+});

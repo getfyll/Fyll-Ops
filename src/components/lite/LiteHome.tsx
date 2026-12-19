@@ -56,7 +56,7 @@ export function LiteHome() {
             {businessName ? <Text style={{ color: palette.muted, fontSize: 14 }} numberOfLines={1}>{businessName}</Text> : null}
           </View>
 
-          <View style={{ borderRadius: 26, backgroundColor: '#1E1E1E', padding: isDesktop ? 24 : 20, gap: 16, flexDirection: isDesktop ? 'row' : 'column', alignItems: isDesktop ? 'center' : 'stretch', justifyContent: 'space-between' }}>
+          <View style={{ borderRadius: 26, backgroundColor: palette.isDark ? '#262622' : '#1E1E1E', borderWidth: palette.isDark ? 1 : 0, borderColor: palette.border, padding: isDesktop ? 24 : 20, gap: 16, flexDirection: isDesktop ? 'row' : 'column', alignItems: isDesktop ? 'center' : 'stretch', justifyContent: 'space-between' }}>
             <View style={{ gap: 2 }}>
               <Text style={{ color: '#C9CABF', fontSize: 14 }}>Received this week</Text>
               <MoneyText style={{ color: '#FFFFFF', fontSize: 34, lineHeight: 42 }} numberOfLines={1} adjustsFontSizeToFit>{drafts ? formatMoney(received) : '…'}</MoneyText>
