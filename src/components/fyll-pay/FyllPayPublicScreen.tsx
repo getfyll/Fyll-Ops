@@ -1,3 +1,4 @@
+import { FyllProductLockup } from '@/components/FyllLogo';
 import React, { useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, Image, ScrollView, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,7 +33,6 @@ const C = {
 };
 const fieldPhone = require('../../../assets/fyll-field-phone.jpg');
 const fieldDesktop = require('../../../assets/fyll-field-desktop.jpg');
-const wordmarkLight = require('../../../assets/fyll-wordmark-thick-light.png');
 const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
 const glassBlur = Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)' } as object) : null;
 
@@ -317,10 +317,7 @@ export default function FyllPayPublicScreen() {
       <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, width: '100%', maxWidth: 480, alignSelf: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 18 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Image source={wordmarkLight} resizeMode="contain" style={{ height: 24, width: 24 * (900 / 493), tintColor: '#F7F8EA' }} accessibilityLabel="Fyll" />
-              <Text style={{ color: C.white, fontSize: 14, fontWeight: '700', paddingLeft: 10, borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.45)' }}>Pay</Text>
-            </View>
+            <FyllProductLockup label="Pay" dark size={18} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(20,22,10,0.35)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' }}>
               <Lock size={12} color={C.white} strokeWidth={2.4} />
               <Text style={{ color: C.white, fontSize: 12, fontWeight: '600' }}>Secured by Fyll</Text>

@@ -55,6 +55,60 @@
   ],
   "redirects": [
     {
+      "source": "/:slug((?!(?:q|checkout)\\b)[a-z0-9]+)/pay",
+      "has": [
+        {
+          "type": "host",
+          "value": "payment.fyll.app"
+        },
+        {
+          "type": "query",
+          "key": "amount",
+          "value": "(?<amount>[0-9]+).*"
+        }
+      ],
+      "destination": "https://pay.fyll.app/pay/:slug?a=:amount",
+      "permanent": false
+    },
+    {
+      "source": "/:slug((?!(?:q|checkout)\\b)[a-z0-9]+)/pay",
+      "has": [
+        {
+          "type": "host",
+          "value": "payment.fyll.app"
+        }
+      ],
+      "destination": "https://pay.fyll.app/pay/:slug",
+      "permanent": false
+    },
+    {
+      "source": "/:slug((?!(?:q|checkout)\\b)[a-z0-9]+)",
+      "has": [
+        {
+          "type": "host",
+          "value": "payment.fyll.app"
+        },
+        {
+          "type": "query",
+          "key": "amount",
+          "value": "(?<amount>[0-9]+).*"
+        }
+      ],
+      "destination": "https://pay.fyll.app/pay/:slug?a=:amount",
+      "permanent": false
+    },
+    {
+      "source": "/:slug((?!(?:q|checkout)\\b)[a-z0-9]+)",
+      "has": [
+        {
+          "type": "host",
+          "value": "payment.fyll.app"
+        }
+      ],
+      "destination": "https://pay.fyll.app/pay/:slug",
+      "permanent": false
+    },
+    {
       "source": "/",
       "has": [
         {

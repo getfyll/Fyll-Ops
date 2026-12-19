@@ -6,7 +6,7 @@ import type { ReceiptSpec } from '@/lib/receipt-image';
 // 32 side padding, 52 store logo, 92 QR, ink fyll | Pay at the bottom). 390 wide, drawn at 3x: 1170 px.
 // Fixed colours: the paper stays white in dark mode.
 
-const wordmarkAsset = require('../../assets/fyll-wordmark-thick-light.png');
+const wordmarkAsset = require('../../assets/fyll-ink.png');
 
 const WIDTH = 390;
 const SCALE = 3;
@@ -73,20 +73,6 @@ const roundedRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: num
   ctx.arcTo(x, y + h, x, y, r);
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
-};
-
-// The white wordmark file, recoloured to ink.
-const inkWordmark = (image: HTMLImageElement, width: number, height: number) => {
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(width * SCALE);
-  canvas.height = Math.round(height * SCALE);
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  ctx.globalCompositeOperation = 'source-in';
-  ctx.fillStyle = INK;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  return canvas;
 };
 
 const drawQr = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number, size: number) => {
@@ -271,17 +257,16 @@ export async function drawReceiptImage(spec: ReceiptSpec, formatMoney: (value: n
 
   // fyll | Pay, ink, centred. Proportions from Fyll Pay's Logo for height h.
   const h = 18;
-  const markW = wordmark ? (h * wordmark.width) / wordmark.height : 1.765 * h;
+  const markW = 1.765 * h;
   const gap = 0.42 * h;
   ctx.font = `500 ${1.12 * h}px ${sans(500)}`;
   const payW = ctx.measureText('Pay').width;
   const lockupW = markW + gap + 1 + gap + payW;
   let x = center - lockupW / 2;
-  const tinted = wordmark ? inkWordmark(wordmark, markW, h) : null;
-  if (tinted) ctx.drawImage(tinted, x, y, markW, h);
+  if (wordmark) ctx.drawImage(wordmark, x, y, markW, h);
   x += markW + gap;
   ctx.fillStyle = LOGO_RULE;
-  ctx.fillRect(x, y + 1, 1, h - 2);
+  ctx.fillRect(x, y, 1, h);
   x += 1 + gap;
   ctx.fillStyle = LABEL;
   ctx.textAlign = 'left';

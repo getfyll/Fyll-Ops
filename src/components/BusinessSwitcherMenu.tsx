@@ -86,7 +86,7 @@ export function BusinessSwitcherMenu({ businessName, modeName, isCollapsed, onLo
       style={(state) => ({ minHeight: 48, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: isHovered(state) || state.pressed ? palette.softFill : 'transparent' })}
     >
       <Icon size={18} color={tone === 'lime' ? palette.limeOnSurface : palette.muted} strokeWidth={2.2} />
-      <Text style={{ flex: 1, color: tone === 'lime' ? palette.text : palette.muted, fontSize: 15, fontWeight: '500' }}>{label}</Text>
+      <Text style={{ flex: 1, color: tone === 'lime' ? palette.text : palette.muted, fontSize: 14, fontWeight: '500' }}>{label}</Text>
     </Pressable>
   );
 
@@ -165,8 +165,8 @@ export function BusinessSwitcherMenu({ businessName, modeName, isCollapsed, onLo
                     {entry.name.trim() ? <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>{entry.name.trim()[0].toUpperCase()}</Text> : <Building2 size={16} color={palette.text} strokeWidth={2} />}
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }} numberOfLines={1}>{entry.name || 'Business'}</Text>
-                    <Text style={{ color: palette.muted, fontSize: 13, marginTop: 1 }} numberOfLines={1}>
+                    <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }} numberOfLines={1}>{entry.name || 'Business'}</Text>
+                    <Text style={{ color: palette.muted, fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>
                       {active ? `Open in ${modeName}` : entry.canQuickSwitch ? 'Switch and open' : 'Sign in to switch'}
                     </Text>
                   </View>

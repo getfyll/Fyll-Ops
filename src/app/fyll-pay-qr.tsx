@@ -1,3 +1,4 @@
+import { FyllMark } from '@/components/FyllLogo';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Platform, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,7 +19,7 @@ import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { DESKTOP_PAGE_HEADER_MIN_HEIGHT, usePageHeadingStyle } from '@/lib/page-heading';
 import { getPaymentLinkOrigin } from '@/lib/tracking-url';
-import { FYLL_PAYMENT_ORIGIN } from '@/lib/tracking-host';
+import { FYLL_PAY_ORIGIN, FYLL_PAYMENT_ORIGIN } from '@/lib/tracking-host';
 import { buildFyllPayPath } from '@/lib/supabase/fyll-pay-public';
 import { fetchSocialCheckoutDrafts, getSocialCheckoutQueryKey } from '@/lib/social-checkout-query';
 import { buildQrMatrix, qrSvgString } from '@/lib/qr';
@@ -32,7 +33,9 @@ import { BackButton, FYLL_LIME, FYLL_LIME_INK, getInitials, isHovered, usePaymen
 // show a different account by editing a link. Layout follows the "Fyll Pay QR (redesign)" mockup:
 // settings on the left, the counter card preview and its actions on the right.
 
-const wordmark = require('../../assets/fyll-wordmark-thick-light.png');
+// The original fyll artwork: light on the colour (Field) card, ink on the plain one.
+const fyllLight = require('../../assets/fyll-light.png');
+const fyllInk = require('../../assets/fyll-ink.png');
 const fieldPrint = require('../../assets/fyll-field-phone.jpg');
 const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
 
@@ -95,6 +98,11 @@ export default function FyllPayQrScreen() {
   const url = useMemo(() => {
     if (!businessSlug) return '';
     const origin = getPaymentLinkOrigin();
+    // Live QR codes open Fyll Pay: pay.fyll.app/pay/<slug>, with ?a= for a fixed amount.
+    if (origin === FYLL_PAYMENT_ORIGIN) {
+      const slug = businessSlug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+      return `${FYLL_PAY_ORIGIN}/pay/${slug}${fixedAmount > 0 ? `?a=${Math.round(fixedAmount)}` : ''}`;
+    }
     return `${origin}${buildFyllPayPath(businessSlug, fixedAmount > 0 ? fixedAmount : null, { onPaymentHost: origin === FYLL_PAYMENT_ORIGIN })}`;
   }, [businessSlug, fixedAmount]);
   const displayUrl = url.replace(/^https?:\/\//, '');
@@ -207,7 +215,7 @@ export default function FyllPayQrScreen() {
     try {
       const [fieldDataUrl, wordmarkDataUrl] = await Promise.all([
         style === 'colour' ? loadAssetDataUrl(fieldPrint, 'image/jpeg').catch(() => null) : Promise.resolve(null),
-        loadAssetDataUrl(wordmark, 'image/png').catch(() => null),
+        loadAssetDataUrl(style === 'colour' ? fyllLight : fyllInk, 'image/png').catch(() => null),
       ]);
       const html = buildCounterCardHtml({
         size,
@@ -380,7 +388,7 @@ export default function FyllPayQrScreen() {
           {mode === 'fixed' && fixedAmount > 0 ? <Text style={{ color: '#141414', fontSize: 15, fontWeight: '700' }}>{amountLabel}</Text> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
             <Text style={{ color: '#8B8E82', fontSize: 9.5 }}>Powered by</Text>
-            <Image source={wordmark} resizeMode="contain" style={{ height: 8, width: 8 * (900 / 493), tintColor: '#8B8E82' }} accessibilityLabel="Fyll" />
+            <FyllMark dark={false} size={9} opacity={0.7} />
           </View>
         </View>
         <Text selectable style={{ color: palette.muted, fontSize: 12 }}>{displayUrl}</Text>

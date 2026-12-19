@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { FyllProductLockup } from '@/components/FyllLogo';
 import { ActivityIndicator, Image, ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,7 +8,6 @@ import { isOnServicesHost } from '@/lib/services-host';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, usePaymentsPalette } from '@/components/payments/payments-ui';
 
 const fieldPhone = require('../../../assets/fyll-field-phone.jpg');
-const wordmark = require('../../../assets/fyll-wordmark-thick-light.png');
 
 export type AuthHero = {
   uri: string;
@@ -28,17 +28,10 @@ export const useAuthButtonFont = () => {
     : ({ fontWeight: '600' } as const);
 };
 
-// The wordmark with a small product tag, like "fyll | OPS".
+// The Fyll product logo, like "fyll | Ops".
 function Brand({ onField = false }: { onField?: boolean }) {
   const palette = usePaymentsPalette();
-  const light = onField || palette.isDark;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Image source={wordmark} style={{ width: 52, height: 28, tintColor: light ? '#F4F4EF' : '#1E1E1E' }} resizeMode="contain" />
-      <View style={{ width: 1, height: 20, backgroundColor: light ? 'rgba(255,255,255,0.3)' : 'rgba(17,17,17,0.25)' }} />
-      <Text style={{ color: light ? '#EEF2C4' : '#3A3B35', fontSize: 12, fontWeight: '600', letterSpacing: isOnServicesHost() ? 0 : 2 }}>{isOnServicesHost() ? 'services' : 'OPS'}</Text>
-    </View>
-  );
+  return <FyllProductLockup label={isOnServicesHost() ? 'Services' : 'Ops'} dark={onField || palette.isDark} size={20} />;
 }
 
 // Shared layout for sign in, invite code and founder sign-up. Wide screens: a flat form panel on

@@ -2,19 +2,26 @@ import React from 'react';
 import { Image, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
-// The thick Fyll wordmark, the same file the sign-in page uses.
-const FYLL_WORDMARK = require('../../assets/fyll-wordmark-thick-light.png');
+// The original "fyll" artwork, the same files Fyll Pay uses (never redraw it as text).
+const FYLL_INK = require('../../assets/fyll-ink.png');
+const FYLL_LIGHT = require('../../assets/fyll-light.png');
 
-// "fyll | OPS": the sign-in page's lockup, used at the top of every sidebar so they all match.
-export function FyllProductLockup({ label, color, mutedColor, dividerColor }: { label: string; color: string; mutedColor: string; dividerColor: string }) {
-  const isCaps = label === label.toUpperCase();
+// "fyll | Lite", "fyll | Ops", "fyll | Services": the Fyll product logo, built like Fyll Pay's.
+// size is the height of the fyll artwork; every other part is derived from it.
+export function FyllProductLockup({ label, dark, size = 18 }: { label: string; dark: boolean; size?: number }) {
+  const font = size * 1.12;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Image source={FYLL_WORDMARK} style={{ width: 52, height: 28, tintColor: color }} resizeMode="contain" />
-      <View style={{ width: 1, height: 20, backgroundColor: dividerColor }} />
-      <Text style={{ color: mutedColor, fontSize: 12, fontWeight: '600', letterSpacing: isCaps ? 2 : 0 }}>{label}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Math.round(size * 0.42) }} accessibilityLabel={`fyll ${label}`}>
+      <Image source={dark ? FYLL_LIGHT : FYLL_INK} style={{ height: size, width: size * 1.765 }} resizeMode="contain" />
+      <View style={{ width: 1, height: size, backgroundColor: dark ? 'rgba(255,255,255,0.28)' : '#D7D9CF' }} />
+      <Text style={{ fontFamily: 'PublicSans_500Medium', fontSize: font, lineHeight: Math.round(font * 1.3), letterSpacing: -font * 0.02, color: dark ? 'rgba(255,255,255,0.62)' : '#6B6C63', transform: [{ translateY: -size * 0.01 }] }}>{label}</Text>
     </View>
   );
+}
+
+// The fyll artwork alone (for a small footer mark). size is its height.
+export function FyllMark({ dark, size = 14, opacity = 1 }: { dark: boolean; size?: number; opacity?: number }) {
+  return <Image source={dark ? FYLL_LIGHT : FYLL_INK} accessibilityLabel="fyll" style={{ height: size, width: size * 1.765, opacity }} resizeMode="contain" />;
 }
 
 // The Fyll wordmark exactly as the main sidebar draws it, so every sidebar shows the same logo.

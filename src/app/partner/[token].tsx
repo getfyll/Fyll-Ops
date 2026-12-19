@@ -155,7 +155,7 @@ const isJobInSimplePeriod = (job: PartnerPortalJob, period: SimplePeriod) => {
 
 type PortalSection = 'home' | 'jobs' | 'bills' | 'issues' | 'insights' | 'account';
 
-const fyllWordmarkPng = require('../../../assets/fyll-wordmark-thick-light.png');
+import { FyllMark, FyllProductLockup } from '@/components/FyllLogo';
 
 // "Today" / "Yesterday" / "Mon, 26 Oct" heading for a day group, plus the day key used to detect a new day.
 const getDayGroup = (value?: string | null) => {
@@ -2175,7 +2175,7 @@ export default function PartnerPortalScreen() {
       )}
 
       <View style={{ alignItems: 'center', marginTop: 32 }}>
-        <Image source={fyllWordmarkPng} accessibilityLabel="Fyll" resizeMode="contain" style={{ width: 16 * (900 / 493), height: 16, tintColor: palette.faint }} />
+        <FyllMark dark={palette.isDark} size={14} opacity={0.6} />
       </View>
     </View>
   );
@@ -3462,8 +3462,7 @@ export default function PartnerPortalScreen() {
           }}
         >
           <View style={{ paddingHorizontal: 18, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: palette.hairline, marginBottom: 8 }}>
-            <Image source={fyllWordmarkPng} accessibilityLabel="Fyll" resizeMode="contain" style={{ width: 26 * (900 / 493), height: 26, tintColor: palette.text }} />
-            <Text style={{ color: palette.faint, fontSize: 11, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 6 }}>Partner portal</Text>
+            <FyllProductLockup label="Partners" dark={palette.isDark} size={18} />
           </View>
 
           <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 8 }}>

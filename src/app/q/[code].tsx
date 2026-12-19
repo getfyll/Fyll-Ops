@@ -1,3 +1,4 @@
+import { FyllMark, FyllProductLockup } from '@/components/FyllLogo';
 import React, { createContext, useContext, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, ScrollView, Text as NativeText, TextInput, View, useWindowDimensions, type TextProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,7 +23,6 @@ import { getBankAccountTransferFields } from '@/lib/bank-account-regions';
 
 const fieldPhone = require('../../../assets/fyll-field-phone.jpg');
 const fieldDesktop = require('../../../assets/fyll-field-desktop.jpg');
-const wordmark = require('../../../assets/fyll-wordmark-thick-light.png');
 
 // Two looks. Phones get the light design (Field header, white cards). On the web (wide screens) the
 // page matches the Fyll payment page instead: the Field fills the top of the screen and everything
@@ -328,7 +328,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingHorizontal: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={{ width: '100%', maxWidth: 480, flexGrow: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 22, paddingHorizontal: 8 }}>
-                <Image source={wordmark} accessibilityLabel="Fyll" resizeMode="contain" style={{ width: 28 * (900 / 493), height: 28, tintColor: '#F7F8EA' }} />
+                <FyllProductLockup label="Pay" dark size={18} />
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(20,20,20,0.35)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' }}>
                   <Lock size={12} color="#EEF2C4" strokeWidth={2.4} />
                   <T weight="semi" style={{ color: '#EEF2C4', fontSize: 12 }}>Secured by fyll</T>
@@ -338,7 +338,7 @@ function Frame({ children }: { children: React.ReactNode }) {
               <View style={{ marginTop: 'auto', paddingTop: 40, paddingHorizontal: 8, paddingBottom: 28, alignItems: 'center', gap: 6 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <T style={{ color: 'rgba(244,244,239,0.72)', fontSize: 13 }}>Powered by</T>
-                  <Image source={wordmark} accessibilityLabel="Fyll" resizeMode="contain" style={{ width: 13 * (900 / 493), height: 13, tintColor: C.lime }} />
+                  <FyllMark dark size={12} />
                 </View>
               </View>
             </View>

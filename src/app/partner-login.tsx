@@ -8,7 +8,7 @@ import { useAuthButtonFont } from '@/components/auth/AuthShell';
 import { supabase } from '@/lib/supabase';
 import { acceptPartnerInvite, lookupPartnerPortalByAuth } from '@/lib/supabase/partner-portal';
 
-const fyllWordmarkPng = require('../../assets/fyll-wordmark-thick-light.png');
+import { FyllProductLockup } from '@/components/FyllLogo';
 
 export default function PartnerLoginScreen() {
   const buttonFont = useAuthButtonFont();
@@ -84,7 +84,7 @@ export default function PartnerLoginScreen() {
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
           <View style={{ width: '100%', maxWidth: 400 }}>
             <View style={{ alignItems: 'flex-start', marginBottom: 32 }}>
-              <Image source={fyllWordmarkPng} accessibilityLabel="Fyll" resizeMode="contain" style={{ width: 30 * (900 / 493), height: 30, tintColor: palette.text }} />
+              <FyllProductLockup label="Partners" dark={palette.isDark} size={22} />
               <View style={{ marginTop: 28, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: palette.nudgeBg, borderWidth: 1, borderColor: palette.nudgeBorder }}>
                 <Text style={{ color: palette.limeOnSurface, fontSize: 11, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase' }}>Partner portal</Text>
               </View>

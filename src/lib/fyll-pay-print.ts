@@ -84,10 +84,11 @@ body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;-webkit-pri
 ${colour ? `.page:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,20,20,.45) 0%,rgba(20,20,20,.08) 30%,rgba(20,20,20,.15) 62%,rgba(20,20,20,.82) 100%)}` : `.page:before{content:"";position:absolute;inset:${mm(7)};border:${mm(0.8)} solid #141414;border-radius:${mm(9)}}`}
 .page>*{position:relative}
 .top{display:flex;align-items:center;justify-content:space-between}
-.brand{display:flex;align-items:center;gap:${mm(3)}}
-.wm{height:${mm(9)};width:auto;${colour ? '' : 'filter:invert(1) brightness(.1);'}}
+.brand{display:flex;align-items:center;gap:${mm(3.8)}}
+.wm{height:${mm(9)};width:${mm(9 * 1.765)}}
 .wm-text{font-size:${pt(24)}}
-.pay{font-size:${pt(14)};font-weight:700;padding-left:${mm(3)};border-left:${mm(0.4)} solid ${colour ? 'rgba(255,255,255,.5)' : '#141414'}}
+.rule{width:1px;height:${mm(9)};background:${colour ? 'rgba(255,255,255,.28)' : '#D7D9CF'}}
+.pay{font-size:${mm(10.1)};font-weight:500;letter-spacing:-.02em;line-height:1;color:${colour ? 'rgba(255,255,255,.62)' : '#6B6C63'}}
 .chip{font-size:${pt(10)};font-weight:600;padding:${mm(1.8)} ${mm(4)};border-radius:99px;border:${mm(0.35)} solid ${colour ? 'rgba(255,255,255,.45)' : '#141414'};${colour ? 'background:rgba(20,22,10,.35);' : ''}}
 .middle{flex:1;display:flex;flex-direction:column;justify-content:center;padding:${mm(6)} 0}
 .head{display:flex;flex-direction:column;align-items:center;gap:${mm(3)};text-align:center}
@@ -108,11 +109,11 @@ ${colour ? `.page:before{content:"";position:absolute;inset:0;background:linear-
   ${colour ? 'background:rgba(34,36,26,.62);border:0.3mm solid rgba(255,255,255,.18);' : 'border:0.35mm solid #141414;'}}
 .n{flex:none;width:${mm(6.5)};height:${mm(6.5)};border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:${pt(9.5)};font-weight:800;${colour ? 'background:#d5e057;color:#141414;' : 'background:#141414;color:#fff;'}}
 .foot{margin-top:${mm(6)};display:flex;justify-content:space-between;align-items:center;font-size:${pt(8)};${colour ? 'color:rgba(255,255,255,.75);' : 'color:#55574e;'}}
-.foot .wm{height:${mm(3.2)};${colour ? 'opacity:.8;' : ''}}
+.foot .wm{height:${mm(3.2)};width:${mm(3.2 * 1.765)};${colour ? 'opacity:.8;' : ''}}
 .foot span:last-child{display:flex;align-items:center;gap:${mm(1.5)}}
 </style></head><body>
 <div class="page">
-  <div class="top"><span class="brand">${wordmark}<span class="pay">Pay</span></span><span class="chip">Pay by bank transfer</span></div>
+  <div class="top"><span class="brand">${wordmark}<span class="rule"></span><span class="pay">Pay</span></span><span class="chip">Pay by bank transfer</span></div>
   <div class="middle">
   <div class="head"><h1 class="display">${esc(businessName)}</h1></div>
   <div class="card">

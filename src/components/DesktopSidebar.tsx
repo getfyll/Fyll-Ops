@@ -465,12 +465,7 @@ export function DesktopSidebar() {
         }}
       >
         {!isCollapsed ? (
-          <FyllProductLockup
-            label={isServices ? 'services' : isLite ? 'LITE' : 'OPS'}
-            color={colors.text.primary}
-            mutedColor={colors.text.secondary}
-            dividerColor={colors.border.medium}
-          />
+          <FyllProductLockup label={isServices ? 'Services' : isLite ? 'Lite' : 'Ops'} dark={isDark} />
         ) : (
           <View
             style={{

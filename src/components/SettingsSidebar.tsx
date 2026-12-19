@@ -77,7 +77,7 @@ export function SettingsSidebar() {
     >
       {/* Same logo header as the main sidebar */}
       <View style={{ paddingHorizontal: 18, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border.light, marginBottom: 8, flexDirection: 'row', alignItems: 'center' }}>
-        <FyllProductLockup label="OPS" color={colors.text.primary} mutedColor={colors.text.secondary} dividerColor={colors.border.medium} />
+        <FyllProductLockup label="Ops" dark={colors.bg.primary === '#111111'} />
       </View>
 
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 8 }}>
