@@ -9,7 +9,7 @@ import { BlurView } from 'expo-blur';
 import { FocusBottomNav } from '@/components/FocusBottomNav';
 import { useBusinessNavItems } from '@/lib/useBusinessNavItems';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, CalendarDays, Receipt, Users, Briefcase, MessageSquare, TrendingUp, ListTodo, Wallet } from 'lucide-react-native';
+import { LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, CalendarDays, Plus, Receipt, Users, Briefcase, MessageSquare, TrendingUp, ListTodo, Wallet } from 'lucide-react-native';
 import { useThemeColors } from '@/lib/theme';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { DesktopSidebar } from '@/components/DesktopSidebar';
@@ -327,9 +327,34 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: isServices ? 'Bookings' : isLite ? 'Bills' : 'Home',
-          tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={isServices ? CalendarDays : isLite ? Receipt : LayoutDashboard} color={color} focused={focused} label={isServices ? 'Bookings' : isLite ? 'Bills' : 'Home'} isMobile={isMobile} />,
+          title: isLite ? 'Bills' : 'Home',
+          tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={isLite ? Receipt : LayoutDashboard} color={color} focused={focused} label={isLite ? 'Bills' : 'Home'} isMobile={isMobile} />,
           headerShown: false,
+        }}
+      />
+      {/* Fyll Services: Bookings, then a round + for a new booking. Hidden for everyone else. */}
+      <Tabs.Screen
+        name="bookings"
+        options={{
+          title: 'Bookings',
+          tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={CalendarDays} color={color} focused={focused} label="Bookings" isMobile={isMobile} />,
+          headerShown: false,
+          href: isServices ? undefined : null,
+        }}
+      />
+      <Tabs.Screen
+        name="new-booking"
+        listeners={{ tabPress: (event) => { event.preventDefault(); router.push('/(tabs)/bookings?new=1' as never); } }}
+        options={{
+          title: 'New booking',
+          tabBarAccessibilityLabel: 'New booking',
+          tabBarIcon: () => (
+            <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: FYLL_LIME }}>
+              <Plus size={24} color={FYLL_LIME_INK} strokeWidth={2.6} />
+            </View>
+          ),
+          headerShown: false,
+          href: isServices && !isDesktop ? undefined : null,
         }}
       />
       <Tabs.Screen
@@ -365,7 +390,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={Briefcase} color={color} focused={focused} label="Services" isMobile={isMobile} />,
           headerShown: false,
           // Keep Services out of bottom nav on phone + tablet; desktop uses sidebar.
-          href: !isServices && (isMobile || isTablet || isLite) ? null : undefined,
+          href: isMobile || isTablet || isLite ? null : undefined,
         }}
       />
       <Tabs.Screen

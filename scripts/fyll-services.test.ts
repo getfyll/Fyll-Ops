@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   addDays, addPayment, bookingDepositDue, bookingDue, bookingLabel, findClashes, formatDuration, formatTime, freeSlots, layoutColumn, nextBookingStep,
-  parseDurationMinutes, summarizeDay, toDateKey, type Booking,
+  bookingProgress, needsAttention, nextUp, parseDurationMinutes, summarizeDay, toDateKey, type Booking,
 } from '../src/lib/bookings';
 import { isOverAYearOld, makeRecordKind, recordKinds, saveVersion, showValue, valueChange, type CustomerRecord } from '../src/lib/customer-records';
 
@@ -41,7 +41,7 @@ describe('bookings', () => {
 
   test('cancelled bookings keep money received but owe nothing', () => {
     const paid = addPayment(booking({ id: 'b2' }), { kind: 'deposit', amount: 10000, method: 'Transfer' });
-    expect(summarizeDay([booking(), { ...paid, status: 'cancelled' }])).toEqual({ count: 1, paid: 10000, due: 35000 });
+    expect(summarizeDay([booking(), { ...paid, status: 'cancelled' }])).toEqual({ count: 1, booked: 35000, paid: 10000, due: 35000, waiting: 1 });
     expect(bookingLabel({ ...paid, status: 'cancelled' }).label).toBe('Cancelled');
   });
 
@@ -60,6 +60,19 @@ describe('bookings', () => {
     expect(today[0]).toBe(660);
     expect(today.includes(600)).toBe(false);
     expect(freeSlots([], { date: '2026-12-18', staffName: 'Kemi', durationMinutes: 60 }, now)[0]).toBe(480);
+  });
+
+  test('home: next up and what needs you', () => {
+    const now = new Date(2026, 11, 17, 11, 5);
+    const done = { ...addPayment(booking({ id: 'd' }), { kind: 'deposit', amount: 10000, method: 'Cash' }), status: 'done' as const };
+    const later = booking({ id: 'l', startMinutes: 900, depositAmount: 0 });
+    const past = booking({ id: 'p', startMinutes: 540, durationMinutes: 60, depositAmount: 0 });
+    const here = booking({ id: 'h', startMinutes: 480, status: 'in_progress' });
+    expect(nextUp([past, later], now)?.id).toBe('l');
+    expect(nextUp([past, later, here], now)?.id).toBe('h');
+    expect(nextUp([booking({ date: '2026-12-18' })], now)).toBeNull();
+    expect(needsAttention([done, later, booking({ id: 'old', date: '2026-12-01' }), booking({ id: 'soon', date: '2026-12-20' })], now).map((b) => b.id)).toEqual(['d', 'soon']);
+    expect([booking(), later, here, done, { ...done, payments: [{ id: 'x', kind: 'balance' as const, amount: 35000, method: 'Cash' as const, at: '' }] }].map(bookingProgress)).toEqual([1, 2, 3, 3, 4]);
   });
 
   test('overlapping bookings sit side by side', () => {

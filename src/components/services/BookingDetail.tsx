@@ -6,7 +6,7 @@ import { Chip, ErrorLine, Group, ServicesButton, SheetBody, TextButton } from '@
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import {
-  BOOKING_PAYMENT_METHODS, addPayment, bookingDepositDue, bookingDue, bookingLabel, bookingPaid, formatTime, formatTimeRange, fromDateKey, nextBookingStep,
+  BOOKING_PAYMENT_METHODS, addPayment, bookingProgress, bookingDepositDue, bookingDue, bookingLabel, bookingPaid, formatTime, formatTimeRange, fromDateKey, nextBookingStep,
   type Booking, type BookingPaymentMethod,
 } from '@/lib/bookings';
 import { openWhatsApp } from '@/lib/open-whatsapp';
@@ -91,6 +91,20 @@ export function BookingDetail({ booking, onClose, onEdit, onOpenCustomer }: { bo
         <Text style={{ color: palette.text, fontSize: 16 }}>{day}</Text>
         <Text style={{ color: palette.muted, fontSize: 14 }}>{formatTimeRange(booking)}{booking.staffName ? ` with ${booking.staffName}` : ''}</Text>
       </View>
+
+      {closed ? null : (
+        <View accessibilityLabel={`Step ${bookingProgress(booking)} of 4`} style={{ flexDirection: 'row', gap: 6 }}>
+          {['Booked', 'Deposit', 'Checked in', 'Paid'].map((name, index) => {
+            const reached = index < bookingProgress(booking);
+            return (
+              <View key={name} style={{ flex: 1, gap: 6 }}>
+                <View style={{ height: 5, borderRadius: 9, backgroundColor: reached ? palette.limeOnSurface : palette.outline }} />
+                <Text style={{ color: reached ? palette.text : palette.faint, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{name}</Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
 
       <Pressable
         accessibilityRole="button"

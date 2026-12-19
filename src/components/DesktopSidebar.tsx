@@ -84,9 +84,10 @@ const liteNavItems: NavItem[] = [
   { name: 'More', href: '/settings', icon: MoreHorizontal },
 ];
 
-// Fyll Services: the same four places as the phone app.
+// Fyll Services: Home and the calendar, then services, customers and settings.
 const servicesNavItems: NavItem[] = [
-  { name: 'Bookings', href: '/', icon: CalendarDays },
+  { name: 'Home', href: '/', icon: LayoutDashboard },
+  { name: 'Calendar', href: '/bookings', icon: CalendarDays },
   { name: 'Services', href: '/services', icon: Briefcase },
   { name: 'Customers', href: '/customers', icon: Users },
   { name: 'More', href: '/settings', icon: MoreHorizontal },

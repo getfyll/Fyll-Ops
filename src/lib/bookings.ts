@@ -97,13 +97,15 @@ export const bookingDepositDue = (booking: Pick<Booking, 'payments' | 'price' | 
 
 const isLive = (booking: Pick<Booking, 'status'>) => booking.status !== 'cancelled' && booking.status !== 'no_show';
 
-/** A day's totals. Cancelled and missed bookings keep what was paid but never add to what is still owed. */
+/** A day's totals. Cancelled and missed bookings keep what was paid but never add to what is booked or still owed. */
 export const summarizeDay = (bookings: Booking[]) => {
   const live = bookings.filter(isLive);
   return {
     count: live.length,
+    booked: live.reduce((sum, booking) => sum + booking.price, 0),
     paid: bookings.reduce((sum, booking) => sum + bookingPaid(booking), 0),
     due: live.reduce((sum, booking) => sum + bookingDue(booking), 0),
+    waiting: live.filter((booking) => booking.status === 'booked' && bookingDepositDue(booking) > 0).length,
   };
 };
 
@@ -135,6 +137,34 @@ export const bookingLabel = (booking: Booking): { label: string; tone: BookingTo
   if (booking.status === 'in_progress') return { label: 'Here now', tone: 'review' };
   if (bookingDepositDue(booking) > 0) return { label: 'Deposit needed', tone: 'awaiting' };
   return { label: bookingPaid(booking) > 0 ? 'Deposit paid' : 'Booked', tone: 'verified' };
+};
+
+/** How far a booking has got, for the four-step bar: booked, deposit, checked in, paid. */
+export const bookingProgress = (booking: Booking) => {
+  if (booking.status === 'done') return bookingDue(booking) > 0 ? 3 : 4;
+  if (booking.status === 'in_progress') return 3;
+  if (booking.status === 'booked') return bookingDepositDue(booking) > 0 ? 1 : 2;
+  return 0;
+};
+
+/** The next booking today that has not finished: the one in progress, else the next one to start. */
+export const nextUp = (bookings: Booking[], now = new Date()) => {
+  const today = toDateKey(now);
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const open = sortBookings(bookings.filter((booking) => booking.date === today && (booking.status === 'in_progress' || booking.status === 'booked')));
+  return open.find((booking) => booking.status === 'in_progress')
+    ?? open.find((booking) => booking.startMinutes + booking.durationMinutes > minutes)
+    ?? open[0]
+    ?? null;
+};
+
+/** What needs the owner: deposits still to come for bookings ahead, and balances owed on finished ones. */
+export const needsAttention = (bookings: Booking[], now = new Date()) => {
+  const today = toDateKey(now);
+  return [...bookings]
+    .filter((booking) => (booking.status === 'booked' && booking.date >= today && bookingDepositDue(booking) > 0)
+      || (booking.status === 'done' && bookingDue(booking) > 0))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.startMinutes - b.startMinutes);
 };
 
 // ---- Fitting bookings into the day

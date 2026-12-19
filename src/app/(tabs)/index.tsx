@@ -72,7 +72,7 @@ import { NeedsYouCard, NeedsYouCarousel, useDismissedNeeds, useVisibleNeeds } fr
 import { JumpToTiles, buildJumpToItems } from '@/components/home/JumpToRow';
 import { PaymentsCollectedCard } from '@/components/home/PaymentsCollectedCard';
 import { StorefrontCard } from '@/components/home/StorefrontCard';
-import { BookingsHome } from '@/components/services/BookingsHome';
+import { ServicesHome } from '@/components/services/ServicesHome';
 import { useIsServices } from '@/lib/services-api';
 import { LiteHome } from '@/components/lite/LiteHome';
 import { MilestoneGate } from '@/components/milestones/MilestoneGate';
@@ -1306,7 +1306,7 @@ function RecentPartnerJobItem({ job, onPress, first = false }: RecentPartnerJobI
 export default function HomeScreen() {
   const { isLite } = useBusinessSettings();
   const isServices = useIsServices();
-  if (isServices) return <BookingsHome />;
+  if (isServices) return <ServicesHome />;
   return isLite ? <LiteHome /> : <DashboardScreen />;
 }
 

@@ -23,7 +23,7 @@ import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { getNavGlass } from '@/lib/nav-glass';
-import { Bell, Briefcase, CalendarDays, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, Receipt, Users, X } from 'lucide-react-native';
+import { Bell, CalendarDays, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, Receipt, Users, X } from 'lucide-react-native';
 import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { useExpoPushRegistration } from '@/hooks/useExpoPushNotifications';
 import NetInfo from '@react-native-community/netinfo';
@@ -192,12 +192,12 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
     },
   ];
   // Fyll Lite: Bills, Orders, Customers and More, the same as its tab bar.
-  // Fyll Services: Bookings, Services, Customers and More, the same as its tab bar.
+  // Fyll Services: Home, Bookings, Customers and More, the same as its tab bar.
   const items = isServices ? [
-    { ...fullItems[0], label: 'Bookings', Icon: CalendarDays },
-    { key: 'services', label: 'Services', route: '/(tabs)/services' as const, Icon: Briefcase, active: pathname.startsWith('/services') },
+    fullItems[0],
+    { key: 'bookings', label: 'Bookings', route: '/(tabs)/bookings' as const, Icon: CalendarDays, active: pathname.startsWith('/bookings') },
     { key: 'customers', label: 'Customers', route: '/(tabs)/customers' as const, Icon: Users, active: pathname.startsWith('/customer') },
-    { ...fullItems[4], active: !pathname.startsWith('/customer') && !pathname.startsWith('/services') && !fullItems[0].active },
+    { ...fullItems[4], active: !pathname.startsWith('/customer') && !pathname.startsWith('/bookings') && !fullItems[0].active },
   ] : isLite ? [
     { ...fullItems[0], label: 'Bills', Icon: Receipt },
     fullItems[1],
