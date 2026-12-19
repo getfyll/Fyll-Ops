@@ -16,7 +16,8 @@ export type LiteMoreRow = { key: string; title: string; detail: string; Icon: Lu
 export function LiteMore({ rows }: { rows: LiteMoreRow[] }) {
   const palette = usePaymentsPalette();
   const pageStyle = useLitePageStyle();
-  const headingStyle = usePageHeadingStyle(useBreakpoint().isMobile);
+  const { isMobile, isDesktop } = useBreakpoint();
+  const headingStyle = usePageHeadingStyle(isMobile);
   return (
     <View style={{ flex: 1, backgroundColor: palette.page }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -44,7 +45,7 @@ export function LiteMore({ rows }: { rows: LiteMoreRow[] }) {
           <AppearanceCard />
           <AppModeCard />
           <View style={{ paddingTop: 16, paddingBottom: 8 }}>
-            <LegalFooter product="Lite" dark={palette.isDark} color={palette.faint} hoverColor={palette.muted} />
+            <LegalFooter align={isDesktop ? 'left' : 'center'} product="Lite" dark={palette.isDark} color={palette.faint} hoverColor={palette.muted} />
           </View>
         </ScrollView>
       </SafeAreaView>

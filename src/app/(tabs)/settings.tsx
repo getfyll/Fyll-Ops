@@ -6698,7 +6698,7 @@ export default function SettingsScreen() {
           </View>
 
           <View style={{ marginTop: 28 }}>
-            <LegalFooter product={isServices ? 'Services' : 'Ops'} dark={settingsPalette.isDark} color={settingsPalette.faint} hoverColor={settingsPalette.muted} />
+            <LegalFooter align="center" product={isServices ? 'Services' : 'Ops'} dark={settingsPalette.isDark} color={settingsPalette.faint} hoverColor={settingsPalette.muted} />
           </View>
 
           <View className="h-8" />
