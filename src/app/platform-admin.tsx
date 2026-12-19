@@ -1,3 +1,4 @@
+import { isReservedHandle } from '@/lib/reserved-handles';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -623,6 +624,10 @@ export default function PlatformAdminScreen() {
     const currentCompanyName = selectedBusiness.company_name || selectedBusiness.business_name;
     if (!nextBusinessName || !nextCompanyName || !nextHandle) {
       setBusinessNameError('Business name, company name, and public username are required.');
+      return;
+    }
+    if (isReservedHandle(nextHandle)) {
+      setBusinessNameError(`"${nextHandle}" is used by Fyll's own pages. Pick another public username.`);
       return;
     }
     if (nextBusinessName.length > 80 || nextCompanyName.length > 120) {

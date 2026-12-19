@@ -1,3 +1,4 @@
+import { safeHandle } from '@/lib/reserved-handles';
 import { workspaceGeneration, isWorkspaceTransitioning } from '@/lib/workspace-transition';
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -746,7 +747,7 @@ const useAuthStore = create<AuthStore>()(
             const businessSettings = {
               companyName: businessName.trim(),
               businessName: businessName.trim(),
-              businessSlug: slugifyBusinessName(businessName.trim()),
+              businessSlug: safeHandle(slugifyBusinessName(businessName.trim())),
               businessNameLastUpdatedAt: null,
               businessLogo: null,
               businessPhone: '',

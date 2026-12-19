@@ -1262,10 +1262,38 @@ serve(async (req) => {
     const checkoutRow = await getCheckout(admin, businessId, checkoutCode)
     if (!checkoutRow?.data) return jsonResponse(404, { error: 'Payment link not found.' })
 
-    const checkout = checkoutRow.data
+    let checkout = checkoutRow.data
+
+    // Tell the seller's team first: email is optional on bills, so this must not wait on it.
+    // Once per bill (an older bill whose email already went out was notified then).
+    let teamNotification: unknown = null
+    if (
+      type === 'payment_submitted'
+      && !toTrimmedString(checkout.paymentSubmittedTeamNotifiedAt)
+      && !toTrimmedString(checkout.paymentSubmittedEmailSentAt)
+    ) {
+      try {
+        teamNotification = await notifyTeamPaymentSubmitted({
+          admin,
+          businessId,
+          checkoutCode,
+          customerName: toTrimmedString(checkout.customerName),
+          amountLabel: formatCurrency(Number(checkout.amount) || 0),
+        })
+        const notifiedAt = new Date().toISOString()
+        checkout = { ...checkout, paymentSubmittedTeamNotifiedAt: notifiedAt }
+        await updateCheckoutData(admin, checkoutRow, checkout)
+      } catch (notificationError) {
+        console.warn(
+          'Social checkout team notification failed:',
+          notificationError instanceof Error ? notificationError.message : String(notificationError),
+        )
+      }
+    }
+
     const customerEmail = toTrimmedString(checkout.customerEmail).toLowerCase()
     if (!customerEmail || !customerEmail.includes('@')) {
-      return jsonResponse(200, { skipped: true, reason: 'missing-customer-email' })
+      return jsonResponse(200, { skipped: true, reason: 'missing-customer-email', teamNotification })
     }
 
     const businessRow = await getBusiness(admin, businessId)
@@ -1345,24 +1373,6 @@ serve(async (req) => {
       fromName: buildSenderName(businessName),
       ...emailContent,
     })
-
-    let teamNotification: unknown = null
-    if (type === 'payment_submitted') {
-      try {
-        teamNotification = await notifyTeamPaymentSubmitted({
-          admin,
-          businessId,
-          checkoutCode,
-          customerName: toTrimmedString(checkout.customerName),
-          amountLabel: formatCurrency(Number(checkout.amount) || 0),
-        })
-      } catch (notificationError) {
-        console.warn(
-          'Social checkout team notification failed:',
-          notificationError instanceof Error ? notificationError.message : String(notificationError),
-        )
-      }
-    }
 
     const nowIso = new Date().toISOString()
     await updateCheckoutData(admin, checkoutRow, {
