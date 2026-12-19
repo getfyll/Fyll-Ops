@@ -1,5 +1,6 @@
 import { addBusinessDays, getFulfillmentEffectiveEta, getFulfillmentStartedAt, getOrderFulfillmentStage, getPublicTrackingStep } from '@/lib/fulfillment';
 import { isAwaitingDeliveryStatusName, resolveOrderTrackingStage } from '@/lib/order-status';
+import type { LiteRow } from '@/lib/lite-rows';
 import type { Order, OrderStatus } from '@/lib/state/fyll-store';
 
 // Fyll Lite follows an order in three steps. They sit on top of the business's own order statuses, so the customer's
@@ -49,19 +50,30 @@ export const buildReadyDateUpdate = (order: Order, daysFromToday: number, now = 
   return { fulfillmentTimelineDays: timelineDays, customReadyDays: timelineDays, fulfillmentOriginalEta: iso, fulfillmentEffectiveEta: iso };
 };
 
-export type LiteOrderGroup = { key: LiteStep | 'cancelled'; title: string; orders: Order[] };
-const MAX_FINISHED = 20;
+const ROW_STATUS: Record<LiteStep | 'cancelled', Pick<LiteRow, 'label' | 'tone'>> = {
+  processing: { label: 'Getting ready', tone: 'blue' },
+  'out-for-delivery': { label: 'On the way', tone: 'teal' },
+  delivered: { label: 'Delivered', tone: 'verified' },
+  cancelled: { label: 'Cancelled', tone: 'closed' },
+};
 
-export const groupLiteOrders = (orders: Order[], statuses: OrderStatus[]): LiteOrderGroup[] => {
-  const groups: Record<LiteStep | 'cancelled', Order[]> = { processing: [], 'out-for-delivery': [], delivered: [], cancelled: [] };
-  orders.forEach((order) => groups[getLiteStep(order, statuses)].push(order));
-  const etaMs = (order: Order) => getFulfillmentEffectiveEta(order).getTime() || 0;
-  const updatedMs = (order: Order) => new Date(order.updatedAt ?? order.createdAt).getTime() || 0;
-  const newestFirst = (a: Order, b: Order) => updatedMs(b) - updatedMs(a);
-  return ([
-    { key: 'processing', title: 'To get ready', orders: groups.processing.sort((a, b) => etaMs(a) - etaMs(b)) },
-    { key: 'out-for-delivery', title: 'On the way', orders: groups['out-for-delivery'].sort(newestFirst) },
-    { key: 'delivered', title: 'Delivered', orders: groups.delivered.sort(newestFirst).slice(0, MAX_FINISHED) },
-    { key: 'cancelled', title: 'Cancelled', orders: groups.cancelled.sort(newestFirst).slice(0, MAX_FINISHED) },
-  ] as LiteOrderGroup[]).filter((group) => group.orders.length > 0);
+/** One plain line per order, the same shape as a bill. Late means still being made after the date the customer was given. */
+export const buildLiteOrderRows = (orders: Order[], statuses: OrderStatus[], now = new Date()): LiteRow[] => {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return orders.map((order) => {
+    const step = getLiteStep(order, statuses);
+    const eta = getFulfillmentEffectiveEta(order);
+    const isLate = step === 'processing' && eta < today;
+    const count = order.items.reduce((sum, item) => sum + item.quantity, 0) + (order.services?.length ?? 0);
+    const items = count === 1 ? '1 item' : `${count} items`;
+    return {
+      id: order.id,
+      name: order.customerName || 'Customer',
+      amount: order.totalAmount,
+      detail: items,
+      ...(isLate ? { label: 'Late', tone: 'rejected' as const } : ROW_STATUS[step]),
+      needsAction: false,
+      createdAtMs: new Date(order.orderDate || order.createdAt).getTime() || 0,
+    };
+  });
 };

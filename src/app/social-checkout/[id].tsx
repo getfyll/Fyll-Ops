@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Pressable, Image, Modal, ActivityIndicator, Platform, Alert, TextInput, Linking, type PressableStateCallbackType } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { AlertTriangle, Check, ChevronRight, Clock, Copy, ExternalLink, FileText, Landmark, Link2, Mail, MapPin, MessageCircle, MoreHorizontal, Package, Pencil, Phone, Power, Save, Trash2, X } from 'lucide-react-native';
+import { AlertTriangle, Check, ChevronRight, Clock, Copy, ExternalLink, FileText, Landmark, Mail, MapPin, MessageCircle, MoreHorizontal, Package, Pencil, Phone, Power, Save, Trash2, X } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
@@ -30,6 +30,9 @@ import { QuickOrderCard } from '@/components/lite/QuickOrderCard';
 import { SendTrackingCard } from '@/components/lite/SendTrackingCard';
 import type { BillOrderResult } from '@/lib/order-from-bill';
 import { bankAccountSnapshot } from '@/lib/bank-account-regions';
+import { readBill } from '@/lib/bill-draft';
+import { splitBillNote } from '@/lib/social-checkout-bill';
+import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 
 // Payment link detail: amount + status up top, then what to do next (review
 // the receipt, create or link the order), the bill, the link/message to send,
@@ -100,6 +103,7 @@ export default function SocialCheckoutDetailScreen() {
   const insets = useSafeAreaInsets();
   const { isDesktop } = useBreakpoint();
   const { businessName, businessSlug, isLite } = useBusinessSettings();
+  const { currencySymbol } = useBusinessCurrency();
   const businessId = useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
   const currentUser = useAuthStore((s) => s.currentUser);
   const isAdmin = currentUser?.role === 'admin';
@@ -605,7 +609,6 @@ export default function SocialCheckoutDetailScreen() {
   const canEditLink = isAdmin && effectiveStatus !== 'expired' && draft.status !== 'cancelled' && draft.status !== 'rejected';
   const isInactive = effectiveStatus === 'cancelled' || effectiveStatus === 'expired' || effectiveStatus === 'rejected';
   const displayLink = publicLink || `fyll.app/checkout?code=${draft.id}`;
-  const customerMessage = buildCustomerPaymentMessage();
   const activityEntries = [
     {
       id: `created-${draft.id}`,
@@ -710,10 +713,6 @@ export default function SocialCheckoutDetailScreen() {
         <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: toneStyle.bg }}>
           <StatusIcon size={12} color={toneStyle.ink} strokeWidth={2.8} />
           <Text style={{ color: toneStyle.ink, fontSize: fs(12.5), fontWeight: '600' }}>{STATUS_LABEL[effectiveStatus]}</Text>
-        </View>
-        <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: palette.softFill }}>
-          <Link2 size={12} color={palette.textSoft} strokeWidth={2.2} />
-          <Text style={{ color: palette.textSoft, fontSize: fs(12.5), fontWeight: '600' }}>Payment link</Text>
         </View>
         <Text style={{ color: palette.faint, fontSize: fs(12.5) }}>{formatShortTimestamp(draft.createdAt)}</Text>
       </View>
@@ -949,6 +948,9 @@ export default function SocialCheckoutDetailScreen() {
     </View>
   );
 
+  const billRead = readBill(draft.billNote ?? '', currencySymbol);
+  const billExtraNote = splitBillNote(billRead.body, currencySymbol).note;
+
   const billSection = (
     <View style={{ ...cardStyle, padding: 16, gap: 12 }}>
       <SectionLabel palette={palette}>Bill</SectionLabel>
@@ -973,6 +975,29 @@ export default function SocialCheckoutDetailScreen() {
             </View>
           ) : null}
         </>
+      ) : billRead.items.length > 0 ? (
+        // The bill read the same way as the New bill screen: priced lines, then delivery, then anything else written.
+        <>
+          {billRead.items.map((line, index) => (
+            <View key={`${line.name}-${index}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+              <Text style={{ flex: 1, color: palette.text, fontSize: fs(15) }}>
+                {line.qty ? <Text style={{ color: palette.faint }}>{line.qty}× </Text> : null}{line.name}
+              </Text>
+              <Text style={{ color: palette.text, fontSize: fs(15), fontWeight: '600', fontVariant: ['tabular-nums'] }}>{formatCurrency(line.amount)}</Text>
+            </View>
+          ))}
+          {billRead.deliveryMode ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+              <Text style={{ flex: 1, color: palette.muted, fontSize: fs(15) }} numberOfLines={1}>
+                {billRead.deliveryMode === 'pickup' ? 'Pickup' : billRead.deliveryArea ? `Delivery · ${billRead.deliveryArea}` : 'Delivery'}
+              </Text>
+              {billRead.deliveryMode === 'delivery' && billRead.deliveryFee > 0 ? (
+                <Text style={{ color: palette.muted, fontSize: fs(15), fontVariant: ['tabular-nums'] }}>{formatCurrency(billRead.deliveryFee)}</Text>
+              ) : null}
+            </View>
+          ) : null}
+          {billExtraNote ? <Text style={{ color: palette.faint, fontSize: fs(13.5), lineHeight: 20 }} selectable>{billExtraNote}</Text> : null}
+        </>
       ) : (
         <Text style={{ color: draft.billNote?.trim() ? palette.text : palette.faint, fontSize: fs(15), lineHeight: 22 }} selectable>
           {draft.billNote?.trim() || 'No bill details added.'}
@@ -982,6 +1007,12 @@ export default function SocialCheckoutDetailScreen() {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Text style={{ color: palette.text, fontSize: fs(16), fontWeight: '600' }}>Total</Text>
         <Text style={{ color: palette.text, fontSize: fs(16), fontWeight: '600', fontVariant: ['tabular-nums'] }}>{formatCurrency(draft.amount)}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: palette.hairline }}>
+        <Landmark size={14} color={palette.faint} strokeWidth={2} />
+        <Text style={{ flex: 1, color: palette.muted, fontSize: fs(13) }} numberOfLines={1} selectable>
+          Paid into {draft.bankAccount.bankName} · {draft.bankAccount.accountNumber}
+        </Text>
       </View>
     </View>
   );
@@ -1122,13 +1153,6 @@ export default function SocialCheckoutDetailScreen() {
     </View>
   ) : null;
 
-  const messageSection = (
-    <View style={{ ...cardStyle, padding: 16, gap: 10 }}>
-      <SectionLabel palette={palette}>Message preview</SectionLabel>
-      <Text style={{ color: palette.textSoft, fontSize: fs(14), lineHeight: 21.5 }} selectable>{customerMessage}</Text>
-    </View>
-  );
-
   const proofSection = draft.proofImageUrl && draft.status !== 'payment_submitted' ? (
     <Pressable
       accessibilityRole="button"
@@ -1146,19 +1170,6 @@ export default function SocialCheckoutDetailScreen() {
       <ChevronRight size={16} color={palette.faint} strokeWidth={2.2} />
     </Pressable>
   ) : null;
-
-  const bankSection = (
-    <View style={{ ...cardStyle, padding: 16, gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Landmark size={14} color={palette.faint} strokeWidth={2} />
-        <SectionLabel palette={palette}>Paid into</SectionLabel>
-      </View>
-      <View style={{ gap: 2 }}>
-        <Text style={{ color: palette.text, fontSize: fs(15), fontWeight: '600' }} numberOfLines={1}>{draft.bankAccount.bankName}</Text>
-        <Text style={{ color: palette.muted, fontSize: fs(13.5) }} numberOfLines={1} selectable>{draft.bankAccount.accountName} · {draft.bankAccount.accountNumber}</Text>
-      </View>
-    </View>
-  );
 
   const activitySection = (
     <View style={{ ...cardStyle, padding: 16 }}>
@@ -1204,8 +1215,8 @@ export default function SocialCheckoutDetailScreen() {
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ color: palette.text, fontSize: 18, fontWeight: '600' }}>Payment</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Copy payment reference" onPress={() => { void Clipboard.setStringAsync(`SC-${draft.id}`); setRefCopied(true); setTimeout(() => setRefCopied(false), 1600); }} style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', maxWidth: '100%', opacity: state.pressed ? 0.6 : 1 })}>
-              <Text style={{ color: palette.faint, fontSize: 16, letterSpacing: 0.3, flexShrink: 1 }} numberOfLines={1}>SC-{draft.id}</Text>
-              {refCopied ? <Check size={14} color={palette.text} strokeWidth={2.6} /> : <Copy size={14} color={palette.faint} strokeWidth={2.2} />}
+              <Text style={{ color: palette.faint, fontSize: 12.5, letterSpacing: 0.3, flexShrink: 1 }} numberOfLines={1}>SC-{draft.id}</Text>
+              {refCopied ? <Check size={12} color={palette.text} strokeWidth={2.6} /> : <Copy size={12} color={palette.faint} strokeWidth={2.2} />}
             </Pressable>
           </View>
           <Pressable
@@ -1246,12 +1257,10 @@ export default function SocialCheckoutDetailScreen() {
                 {billSection}
                 {linkSection}
                 {editSection}
-                {isLite ? null : messageSection}
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: contentGap, paddingTop: 4 }}>
                 {customerSection}
                 {proofSection}
-                {bankSection}
                 {activitySection}
               </View>
             </View>
@@ -1264,8 +1273,6 @@ export default function SocialCheckoutDetailScreen() {
               {billSection}
               {linkSection}
               {editSection}
-              {isLite ? null : messageSection}
-              {bankSection}
               {activitySection}
             </View>
           )}
@@ -1277,7 +1284,7 @@ export default function SocialCheckoutDetailScreen() {
               onPress={(event) => event.stopPropagation?.()}
               style={!moreAnchor
                 ? { width: isDesktop ? 380 : '90%', backgroundColor: palette.card, borderRadius: 24, borderWidth: 1, borderColor: palette.border, paddingTop: 10, paddingHorizontal: 12, paddingBottom: 12 }
-                : { position: 'absolute', width: 230, top: moreAnchor.y + moreAnchor.height + 4, left: Math.max(12, moreAnchor.x + moreAnchor.width - 230), backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}
+                : { position: 'absolute', width: 230, top: moreAnchor.y + moreAnchor.height + 4, left: Math.max(12, moreAnchor.x + moreAnchor.width - 230), backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 6, ...(Platform.OS === 'web' ? ({ boxShadow: '0 8px 16px rgba(0,0,0,0.08)' } as object) : { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }) }}
             >
               {moreActions.map((action) => {
                 const Icon = action.icon;

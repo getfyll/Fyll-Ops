@@ -3,7 +3,7 @@ import { useFyllPrintQueueCount } from '@/lib/useFyllPrintQueueCount';
 import { View, Text, Pressable, ScrollView, TextInput, Alert, Switch, Platform, Modal, Dimensions, ActivityIndicator, type GestureResponderEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Briefcase, Trash2, Edit2, Check, X, ChevronRight, ChevronUp, ChevronDown, ArrowLeft, Package, ShoppingCart, Tag, RotateCcw, Info, CreditCard, Truck, Wrench, Users, Moon, Sun, Laptop, LogOut, Shield, Building2, AlertTriangle, UserCircle, Upload, FileText, BarChart3, TrendingUp, Zap, Search, Sparkles, ListTodo, Bell, BellOff, Boxes, Clock3, Plus, MoreVertical, Megaphone, Printer, Copy, Link2, Landmark, Store, Mail, LayoutGrid, Award, MessageCircle } from 'lucide-react-native';
+import { Briefcase, Trash2, Edit2, Check, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ArrowLeft, Package, ShoppingCart, Tag, RotateCcw, Info, CreditCard, Truck, Wrench, Users, Moon, Sun, Laptop, LogOut, Shield, Building2, AlertTriangle, UserCircle, Upload, FileText, BarChart3, TrendingUp, Zap, Search, Sparkles, ListTodo, Bell, BellOff, Boxes, Clock3, Plus, MoreVertical, Megaphone, Printer, Copy, Link2, Landmark, Store, Mail, LayoutGrid, Award, MessageCircle } from 'lucide-react-native';
 import { MilestoneReplay } from '@/components/milestones/MilestoneReplay';
 import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
@@ -5490,6 +5490,14 @@ export default function SettingsScreen() {
   const renderWebSettingsTopBar = () => {
     const navItem = getSettingsNavItem(activeWebInlinePanel ? PANEL_NAV_KEY[activeWebInlinePanel] : activeSection ? SETTINGS_SECTION_MENU_MAP[activeSection] : activeWebSettingsMenu);
     const palette = settingsPalette;
+    if (isLite) {
+      return (
+        <Pressable accessibilityRole="button" onPress={() => router.setParams({ panel: undefined, menu: undefined, section: undefined })} className="active:opacity-70" style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 44, marginBottom: 12 }}>
+          <ChevronLeft size={18} color={palette.textSoft} strokeWidth={2.2} />
+          <Text style={{ color: palette.textSoft, fontSize: 15, fontWeight: '600' }}>More</Text>
+        </Pressable>
+      );
+    }
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 24, marginBottom: 28, zIndex: 20 }}>
         <Text style={{ color: palette.faint, fontSize: 13 }}>
@@ -5810,6 +5818,20 @@ export default function SettingsScreen() {
     );
   }
 
+  if (isLite && !(isWebDesktop && normalizedPanelParam)) {
+    return (
+      <LiteMore
+        rows={[
+          { key: 'business', title: 'Your business', detail: 'Name, logo and WhatsApp number', Icon: Building2, onPress: () => openSettingsPanel('business-settings', '/business-settings?from=settings') },
+          { key: 'bank', title: 'Bank accounts', detail: 'Where customers pay you', Icon: Landmark, onPress: () => openSettingsPanel('payment-accounts', { pathname: '/payment-accounts', params: { from: 'settings' } }) },
+          { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
+          { key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') },
+          { key: 'log-out', title: 'Log out', detail: 'Sign out of this device', Icon: LogOut, onPress: handleLogout },
+        ]}
+      />
+    );
+  }
+
   if (isWebDesktop) {
     return (
       <View className="flex-1" style={{ backgroundColor: colors.bg.primary }}>
@@ -5913,20 +5935,6 @@ export default function SettingsScreen() {
         </Modal>
         <MilestoneReplay visible={showMilestoneReplay} onClose={() => setShowMilestoneReplay(false)} />
       </View>
-    );
-  }
-
-  if (isLite) {
-    return (
-      <LiteMore
-        rows={[
-          { key: 'business', title: 'Your business', detail: 'Name, logo and WhatsApp number', Icon: Building2, onPress: () => openSettingsPanel('business-settings', '/business-settings?from=settings') },
-          { key: 'bank', title: 'Bank accounts', detail: 'Where customers pay you', Icon: Landmark, onPress: () => openSettingsPanel('payment-accounts', { pathname: '/payment-accounts', params: { from: 'settings' } }) },
-          { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
-          { key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') },
-          { key: 'log-out', title: 'Log out', detail: 'Sign out of this device', Icon: LogOut, onPress: handleLogout },
-        ]}
-      />
     );
   }
 

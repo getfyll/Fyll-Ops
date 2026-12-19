@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, TextInput, Alert, ActivityIndicator, Platform, Share, ScrollView, Image, Linking, KeyboardAvoidingView, useWindowDimensions, type PressableStateCallbackType } from 'react-native';
+import { View, Text, Pressable, TextInput, Alert, ActivityIndicator, Platform, Share, ScrollView, ImageBackground, Linking, KeyboardAvoidingView, useWindowDimensions, type PressableStateCallbackType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, Check, ChevronDown, ChevronRight, Clock, Landmark, Plus, X } from 'lucide-react-native';
+import { ArrowUpRight, Check, ChevronDown, ChevronRight, Clock, Plus, Sparkles, User, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
 import useAuthStore from '@/lib/state/auth-store';
@@ -18,11 +18,14 @@ import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePay
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { bankAccountSnapshot } from '@/lib/bank-account-regions';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
-import { parseBill } from '@/lib/social-checkout-bill';
+import { composeBillNote, readBill, readMoney, type DeliveryMode } from '@/lib/bill-draft';
 
 // New payment link, presented over Payments: a centred dialog on desktop and
 // a bottom sheet on phones. Staff paste the bill they sent in the DM, we add
 // it up, and the right-hand preview shows exactly what the customer gets.
+
+// Fyll Field, the official texture used behind the Fyll Pay card.
+const FYLL_FIELD = require('../../../assets/fyll-field-phone.jpg');
 
 const noWebOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
 
@@ -46,20 +49,28 @@ export default function NewSocialCheckoutScreen() {
   const { isDesktop } = useBreakpoint();
   const businessId = useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
   const currentUser = useAuthStore((s) => s.currentUser);
-  const { businessName, businessSlug, businessLogo } = useBusinessSettings();
+  const { businessName, businessSlug } = useBusinessSettings();
   const { currencySymbol, formatMoney } = useBusinessCurrency();
 
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const [showAccountPicker, setShowAccountPicker] = useState<boolean>(false);
-  const [billNote, setBillNote] = useState<string>('');
+  const [billText, setBillText] = useState<string>('');
+  const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('delivery');
+  const [deliveryArea, setDeliveryArea] = useState<string>('');
+  const [deliveryFee, setDeliveryFee] = useState<string>('');
+  // Fields Fyll filled from the note keep following it until the seller types in them.
+  const [deliveryTouched, setDeliveryTouched] = useState<boolean>(false);
   const [amount, setAmount] = useState<string>('');
   const [amountEdited, setAmountEdited] = useState<boolean>(false);
   // "New bill for Tola" opens this page with the customer already filled in.
   const { customerName: presetName, customerPhone: presetPhone } = useLocalSearchParams<{ customerName?: string; customerPhone?: string }>();
-  const [showCustomer, setShowCustomer] = useState<boolean>(Boolean(presetName || presetPhone));
   const [customerName, setCustomerName] = useState<string>(presetName ?? '');
   const [customerPhone, setCustomerPhone] = useState<string>(presetPhone ?? '');
+  const [nameTouched, setNameTouched] = useState<boolean>(Boolean(presetName));
+  const [phoneTouched, setPhoneTouched] = useState<boolean>(Boolean(presetPhone));
+  // Folded into one line so the page stays short; Fyll fills it from the bill anyway.
+  const [showCustomerFields, setShowCustomerFields] = useState<boolean>(false);
   const [isCreating, setIsCreating] = useState<boolean>(false);
   const [created, setCreated] = useState<{ code: string; url: string; expiresAtMs: number } | null>(null);
   const [linkCopied, setLinkCopied] = useState<boolean>(false);
@@ -76,8 +87,24 @@ export default function NewSocialCheckoutScreen() {
     });
   }, [businessId]);
 
-  const billLines = useMemo(() => parseBill(billNote, currencySymbol), [billNote, currencySymbol]);
-  const billTotal = billLines.reduce((sum, line) => sum + line.amount, 0);
+  const readNote = useMemo(() => readBill(billText, currencySymbol), [billText, currencySymbol]);
+  const deliverySum = deliveryMode === 'delivery' ? readMoney(deliveryFee) : 0;
+  const billNote = composeBillNote(readNote.body, { mode: deliveryMode, area: deliveryArea, fee: deliverySum });
+  const itemsSum = readNote.itemsTotal;
+  const billTotal = itemsSum + deliverySum;
+  const hasPricedItem = readNote.items.length > 0;
+  const nameFound = !nameTouched && Boolean(readNote.customerName);
+  const phoneFound = !phoneTouched && Boolean(readNote.customerPhone);
+  const deliveryFound = !deliveryTouched && readNote.deliveryMode !== null;
+
+  useEffect(() => { if (!nameTouched) setCustomerName(readNote.customerName); }, [nameTouched, readNote.customerName]);
+  useEffect(() => { if (!phoneTouched) setCustomerPhone(readNote.customerPhone); }, [phoneTouched, readNote.customerPhone]);
+  useEffect(() => {
+    if (deliveryTouched) return;
+    setDeliveryMode(readNote.deliveryMode ?? 'delivery');
+    setDeliveryArea(readNote.deliveryArea);
+    setDeliveryFee(readNote.deliveryFee > 0 ? String(readNote.deliveryFee) : '');
+  }, [deliveryTouched, readNote.deliveryMode, readNote.deliveryArea, readNote.deliveryFee]);
 
   // The total follows the bill until staff type their own figure.
   useEffect(() => {
@@ -87,15 +114,14 @@ export default function NewSocialCheckoutScreen() {
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId) ?? null;
   const parsedAmount = parseFloat(amount.replace(/,/g, '')) || 0;
   const isFormValid = parsedAmount > 0 && !!selectedAccount;
-  const storeName = businessName?.trim() || 'us';
-  const itemCount = billLines.filter((line) => line.qty !== null).reduce((sum, line) => sum + (line.qty ?? 0), 0);
+  const adjustment = amountEdited ? parsedAmount - billTotal : 0;
 
   // Same wording staff have always sent; the preview below renders this exact text.
   const buildPaymentMessage = (link: string) => [
     'Kindly make payment using the below information.',
     '',
     'Bill',
-    billNote.trim() || 'No bill details provided.',
+    billNote || 'No bill details provided.',
     '',
     `Amount: ${formatMoney(parsedAmount)}`,
     '',
@@ -112,12 +138,18 @@ export default function NewSocialCheckoutScreen() {
 
   const resetForm = () => {
     setCreated(null);
-    setBillNote('');
+    setBillText('');
+    setDeliveryMode('delivery');
+    setDeliveryArea('');
+    setDeliveryFee('');
+    setDeliveryTouched(false);
+    setNameTouched(false);
+    setPhoneTouched(false);
+    setShowCustomerFields(false);
     setAmount('');
     setAmountEdited(false);
     setCustomerName('');
     setCustomerPhone('');
-    setShowCustomer(false);
     setLinkCopied(false);
     setMessageCopied(false);
   };
@@ -136,7 +168,7 @@ export default function NewSocialCheckoutScreen() {
         id: code,
         businessId,
         status: 'awaiting_payment',
-        billNote: billNote.trim(),
+        billNote,
         amount: parsedAmount,
         bankAccount: bankAccountSnapshot(selectedAccount),
         createdBy: currentUser?.name ?? 'Staff',
@@ -210,7 +242,7 @@ export default function NewSocialCheckoutScreen() {
       paddingHorizontal: 14,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: focusedField === key ? (palette.isDark ? 'rgba(213,224,87,0.6)' : '#111111') : palette.border,
+      borderColor: focusedField === key ? FYLL_LIME : palette.border,
       backgroundColor: palette.inputBg,
       color: palette.text,
       fontSize: isDesktop ? 14.5 : 15,
@@ -242,76 +274,153 @@ export default function NewSocialCheckoutScreen() {
     opacity: state.pressed && enabled ? 0.85 : 1,
   });
 
-  const label = (text: string, hint?: string) => (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
-      <Text style={{ color: palette.textSoft, fontSize: 13, fontWeight: '600' }}>{text}</Text>
-      {hint ? <Text style={{ color: palette.faint, fontSize: 12.5, flexShrink: 1, textAlign: 'right' }} numberOfLines={1}>{hint}</Text> : null}
+
+  const sectionTitle = (text: string, right?: React.ReactNode) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, minHeight: 22 }}>
+      <Text style={{ color: palette.muted, fontSize: 12, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase' }}>{text}</Text>
+      {right}
     </View>
   );
-
-  const messageBubble = (
-    <Text style={{ color: palette.textSoft, fontSize: 13.5, lineHeight: 21 }} selectable>
-      {buildPaymentMessage(created ? created.url : 'Your link appears here once created')}
-    </Text>
-  );
-
-  const billSection = (
-    <View style={{ gap: 8 }}>
-      {label('Order bill', isDesktop ? 'Paste the bill you sent in the DM' : undefined)}
+  const moneyField = (key: string, value: string, onChange: (text: string) => void, label: string, width: number) => (
+    <View style={{ width, flexDirection: 'row', alignItems: 'center', gap: 4, height: 46, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: focusedField === key ? FYLL_LIME : palette.border, backgroundColor: palette.inputBg }}>
+      <Text style={{ color: palette.faint, fontSize: 15 }}>{currencySymbol}</Text>
       <TextInput
-        accessibilityLabel="Order bill"
-        placeholder={'2x Gold hoop earrings  8,500\n1x Silver chain 18"  6,000\nDelivery Lekki  5,000'}
+        accessibilityLabel={label}
+        value={focusedField === key ? value : readMoney(value) > 0 ? formatPlain(readMoney(value)) : ''}
+        onChangeText={(text) => onChange(text.replace(/[^\d.]/g, ''))}
+        onFocus={() => setFocusedField(key)}
+        onBlur={() => setFocusedField(null)}
+        placeholder="0"
         placeholderTextColor={palette.faint}
-        value={billNote}
-        onChangeText={setBillNote}
+        keyboardType="decimal-pad"
+        style={[{ flex: 1, minWidth: 0, height: '100%', color: palette.text, fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'] }, noWebOutline]}
+        selectionColor={palette.text}
+      />
+    </View>
+  );
+  const foundTag = (show: boolean) => (show ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <Sparkles size={12} color={palette.limeOnSurface} strokeWidth={2.2} />
+      <Text style={{ color: palette.limeOnSurface, fontSize: 12, fontWeight: '600' }}>Found in the bill</Text>
+    </View>
+  ) : null);
+
+  const noteSection = (
+    <View style={[{ gap: 10 }, isDesktop ? { flex: 1 } : null]}>
+      {sectionTitle('The bill')}
+      <TextInput
+        accessibilityLabel="The bill"
+        autoFocus={isDesktop}
+        placeholder={'Type or paste the bill, the way you send it in the chat.\n\nTola Ade 0803 123 4567\n2x Gold hoop earrings 8,500\nSilver chain 6,000\nDelivery Lekki 5,000'}
+        placeholderTextColor={palette.faint}
+        value={billText}
+        onChangeText={setBillText}
         onFocus={() => setFocusedField('bill')}
         onBlur={() => setFocusedField(null)}
         multiline
         textAlignVertical="top"
-        style={fieldStyle('bill', { minHeight: 96, paddingTop: 12, paddingBottom: 12, lineHeight: 23 })}
+        style={[{ minHeight: isDesktop ? 180 : 200, flex: isDesktop ? 1 : undefined, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: focusedField === 'bill' ? FYLL_LIME : palette.border, backgroundColor: palette.isDark ? '#1B1B1B' : '#FFFDF6', color: palette.text, fontSize: 15, lineHeight: 24 }, noWebOutline]}
         selectionColor={palette.text}
       />
-      {!isDesktop ? <Text style={{ color: palette.faint, fontSize: 12.5 }}>Paste the bill you sent in the DM. We add it up.</Text> : null}
-      <View style={{ borderRadius: 12, borderWidth: 1, borderColor: palette.hairline, overflow: 'hidden' }}>
-        {billLines.map((line, index) => (
-          <View key={`${line.name}-${index}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: palette.hairline }}>
-            <Text style={{ minWidth: 24, color: palette.faint, fontSize: 14 }}>{line.qty ? `${line.qty}×` : ''}</Text>
-            <Text style={{ flex: 1, color: palette.textSoft, fontSize: 14 }} numberOfLines={1}>{line.name}</Text>
-            <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{formatCurrency(line.amount)}</Text>
-          </View>
-        ))}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: palette.isDark ? '#1B1B1B' : '#FAFAF8' }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>Total</Text>
-            {isDesktop ? (
-              <Text style={{ color: palette.faint, fontSize: 12.5 }}>
-                {billLines.length > 0 && !amountEdited ? 'Added up from the bill. Tap to change.' : amountEdited && billLines.length > 0 ? 'Changed by you.' : 'Enter the amount to collect.'}
-              </Text>
-            ) : null}
-          </View>
-          {amountEdited && billLines.length > 0 ? (
-            <Pressable onPress={() => setAmountEdited(false)} hitSlop={6}>
-              <Text style={{ color: palette.muted, fontSize: 12.5, ...buttonLabelStyle }}>Use bill total</Text>
+      <Text style={{ color: palette.faint, fontSize: 12.5, lineHeight: 18 }}>Put a price at the end of each line. Fyll finds the name, number and delivery, and adds it up.</Text>
+    </View>
+  );
+
+  const customerSummary = [customerName.trim(), customerPhone.trim()].filter(Boolean).join(' · ');
+  const customerSection = !showCustomerFields ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={customerSummary ? `Customer, ${customerSummary}. Change` : 'Add the customer'}
+      onPress={() => setShowCustomerFields(true)}
+      style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: palette.border, backgroundColor: isHovered(state) || state.pressed ? palette.cardHover : palette.inputBg })}
+    >
+      <User size={17} color={palette.muted} strokeWidth={2} />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text style={{ color: customerSummary ? palette.text : palette.muted, fontSize: 14.5, fontWeight: customerSummary ? '600' : '400' }} numberOfLines={1}>{customerSummary || 'Add name and number'}</Text>
+        {nameFound || phoneFound ? foundTag(true) : !customerSummary ? <Text style={{ color: palette.faint, fontSize: 12 }}>Optional, or Fyll finds it in the bill</Text> : null}
+      </View>
+      <Text style={{ color: palette.limeOnSurface, fontSize: 13.5, ...buttonLabelStyle }}>{customerSummary ? 'Change' : 'Add'}</Text>
+    </Pressable>
+  ) : (
+    <View style={{ gap: 10 }}>
+      {sectionTitle('Customer', <Pressable accessibilityRole="button" onPress={() => setShowCustomerFields(false)} hitSlop={8}><Text style={{ color: palette.limeOnSurface, fontSize: 13.5, ...buttonLabelStyle }}>Done</Text></Pressable>)}
+      <View style={{ flexDirection: isDesktop ? 'row' : 'column', gap: 8 }}>
+        <TextInput accessibilityLabel="Customer name" placeholder="Name" placeholderTextColor={palette.faint} value={customerName} onChangeText={(text) => { setNameTouched(true); setCustomerName(text); }} onFocus={() => setFocusedField('name')} onBlur={() => setFocusedField(null)} style={fieldStyle('name', { flex: isDesktop ? 1 : undefined })} selectionColor={palette.text} />
+        <TextInput accessibilityLabel="Customer WhatsApp number" placeholder="WhatsApp number" placeholderTextColor={palette.faint} value={customerPhone} onChangeText={(text) => { setPhoneTouched(true); setCustomerPhone(text); }} onFocus={() => setFocusedField('phone')} onBlur={() => setFocusedField(null)} keyboardType="phone-pad" style={fieldStyle('phone', { flex: isDesktop ? 1 : undefined })} selectionColor={palette.text} />
+      </View>
+    </View>
+  );
+
+  const deliverySection = (
+    <View style={{ gap: 10 }}>
+      {sectionTitle('Delivery', foundTag(deliveryFound))}
+      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 6, padding: 4, borderRadius: 999, backgroundColor: palette.segmentBg }}>
+        {([['delivery', 'Deliver to them'], ['pickup', 'They pick it up']] as const).map(([mode, text]) => {
+          const active = deliveryMode === mode;
+          return (
+            <Pressable key={mode} accessibilityRole="radio" accessibilityState={{ selected: active }} onPress={() => { Haptics.selectionAsync(); setDeliveryTouched(true); setDeliveryMode(mode); }} style={{ flex: 1, height: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? FYLL_LIME : 'transparent' }}>
+              <Text style={{ color: active ? FYLL_LIME_INK : palette.muted, fontSize: 14, fontWeight: '600' }}>{text}</Text>
             </Pressable>
-          ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 44, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: focusedField === 'amount' ? (palette.isDark ? 'rgba(213,224,87,0.6)' : '#111111') : palette.outline, backgroundColor: palette.page }}>
-            <Text style={{ color: palette.faint, fontSize: 15 }}>{currencySymbol}</Text>
-            <TextInput
-              accessibilityLabel="Total amount"
-              value={focusedField === 'amount' ? amount : parsedAmount > 0 ? formatPlain(parsedAmount) : ''}
-              onChangeText={(text) => {
-                setAmountEdited(true);
-                setAmount(text.replace(/[^\d.]/g, ''));
-              }}
-              onFocus={() => setFocusedField('amount')}
-              onBlur={() => setFocusedField(null)}
-              placeholder="0"
-              placeholderTextColor={palette.faint}
-              keyboardType="decimal-pad"
-              style={[{ minWidth: 70, maxWidth: 140, color: palette.text, fontSize: isDesktop ? 20 : 19, fontWeight: '700', textAlign: 'right', fontVariant: ['tabular-nums'] }, noWebOutline]}
-              selectionColor={palette.text}
-            />
-          </View>
+          );
+        })}
+      </View>
+      {deliveryMode === 'delivery' ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TextInput accessibilityLabel="Delivery area" placeholder="Area, like Lekki Phase 1" placeholderTextColor={palette.faint} value={deliveryArea} onChangeText={(text) => { setDeliveryTouched(true); setDeliveryArea(text); }} onFocus={() => setFocusedField('area')} onBlur={() => setFocusedField(null)} style={fieldStyle('area', { flex: 1, minWidth: 0 })} selectionColor={palette.text} />
+          {moneyField('delivery-fee', deliveryFee, (text) => { setDeliveryTouched(true); setDeliveryFee(text); }, 'Delivery fee', isDesktop ? 150 : 130)}
+        </View>
+      ) : (
+        <Text style={{ color: palette.faint, fontSize: 12.5 }}>No delivery fee. The bill says Pickup.</Text>
+      )}
+    </View>
+  );
+
+  const totalRow = (label: string, value: number, strong = false) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+      <Text style={{ color: strong ? palette.text : palette.muted, fontSize: strong ? 15 : 14, fontWeight: strong ? '600' : '400' }}>{label}</Text>
+      <Text style={{ color: strong ? palette.text : palette.textSoft, fontSize: strong ? 15 : 14, fontWeight: strong ? '600' : '400', fontVariant: ['tabular-nums'] }}>{value < 0 ? `-${formatMoney(-value)}` : formatMoney(value)}</Text>
+    </View>
+  );
+  const totalsSection = (
+    <View style={{ gap: 10, padding: 16, borderRadius: 14, backgroundColor: palette.isDark ? '#1B1B1B' : '#FAFAF8', borderWidth: 1, borderColor: palette.hairline }}>
+      {readNote.items.map((line, index) => (
+        <View key={`${line.name}-${index}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Text style={{ flex: 1, color: palette.textSoft, fontSize: 14 }} numberOfLines={1}>{line.qty ? <Text style={{ color: palette.faint }}>{line.qty}× </Text> : null}{line.name}</Text>
+          <Text style={{ color: palette.textSoft, fontSize: 14, fontVariant: ['tabular-nums'] }}>{formatMoney(line.amount)}</Text>
+        </View>
+      ))}
+      {readNote.items.length === 0 ? <Text style={{ color: palette.faint, fontSize: 13.5 }}>Items with a price show here.</Text> : null}
+      {deliveryMode === 'delivery' ? totalRow('Delivery', deliverySum) : null}
+      {amountEdited && Math.abs(adjustment) >= 0.01 ? totalRow(adjustment < 0 ? 'Discount' : 'Extra', adjustment) : null}
+      <View style={{ height: 1, backgroundColor: palette.hairline }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }}>Total</Text>
+          {amountEdited ? (
+            <Pressable onPress={() => setAmountEdited(false)} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+              <Text style={{ color: palette.limeOnSurface, fontSize: 12.5, ...buttonLabelStyle }}>Use {formatMoney(billTotal)}</Text>
+            </Pressable>
+          ) : (
+            <Text style={{ color: palette.faint, fontSize: 12.5 }}>{hasPricedItem ? 'Added up for you. Tap it to give a discount.' : 'Type the total if the bill has no prices.'}</Text>
+          )}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 46, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: focusedField === 'amount' ? FYLL_LIME : palette.outline, backgroundColor: palette.page }}>
+          <Text style={{ color: palette.faint, fontSize: 15 }}>{currencySymbol}</Text>
+          <TextInput
+            accessibilityLabel="Total amount"
+            value={focusedField === 'amount' ? amount : parsedAmount > 0 ? formatPlain(parsedAmount) : ''}
+            onChangeText={(text) => {
+              setAmountEdited(true);
+              setAmount(text.replace(/[^\d.]/g, ''));
+            }}
+            onFocus={() => setFocusedField('amount')}
+            onBlur={() => setFocusedField(null)}
+            placeholder="0"
+            placeholderTextColor={palette.faint}
+            keyboardType="decimal-pad"
+            style={[{ minWidth: 70, maxWidth: 150, color: palette.text, fontSize: isDesktop ? 20 : 19, fontWeight: '600', textAlign: 'right', fontVariant: ['tabular-nums'] }, noWebOutline]}
+            selectionColor={palette.text}
+          />
         </View>
       </View>
     </View>
@@ -319,7 +428,6 @@ export default function NewSocialCheckoutScreen() {
 
   const accountSection = (
     <View style={{ gap: 8 }}>
-      {label('Customer pays into')}
       {accounts.length === 0 ? (
         <Pressable
           onPress={() => router.push('/payment-accounts' as never)}
@@ -329,36 +437,45 @@ export default function NewSocialCheckoutScreen() {
         </Pressable>
       ) : (
         <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Change bank account"
-            onPress={() => setShowAccountPicker((value) => !value)}
-            style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: showAccountPicker ? palette.outline : palette.border, backgroundColor: isHovered(state) ? palette.cardHover : palette.inputBg })}
-          >
-            {isDesktop ? (
-              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: palette.softFill, alignItems: 'center', justifyContent: 'center' }}>
-                <Landmark size={18} color={palette.textSoft} strokeWidth={2} />
+          {selectedAccount ? (
+            // The same card the customer sees on Fyll Pay: Fyll Field behind dark glass, the account number large.
+            <View style={{ borderRadius: 22, overflow: 'hidden' }}>
+            <ImageBackground source={FYLL_FIELD} resizeMode="cover" style={{ borderRadius: 22, overflow: 'hidden' }} imageStyle={{ borderRadius: 22 }}>
+              <View style={[{ backgroundColor: 'rgba(34,36,26,0.62)', padding: 16, gap: 12, borderRadius: 22, overflow: 'hidden' }, Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px)' } as object) : null]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 13 }}>Customer pays into</Text>
+                  {accounts.length > 1 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Change bank account"
+                      onPress={() => setShowAccountPicker((value) => !value)}
+                      style={(state) => ({ height: 34, paddingHorizontal: 14, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: isHovered(state) || state.pressed ? FYLL_LIME : '#FFFFFF' })}
+                    >
+                      <Text style={{ color: '#141414', fontSize: 13, ...buttonLabelStyle }}>{showAccountPicker ? 'Done' : 'Change'}</Text>
+                      {showAccountPicker ? <ChevronDown size={14} color="#141414" strokeWidth={2.4} /> : <ChevronRight size={14} color="#141414" strokeWidth={2.4} />}
+                    </Pressable>
+                  ) : null}
+                </View>
+                <View style={{ borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)' }}>
+                  <View style={{ paddingHorizontal: 16, paddingVertical: isDesktop ? 12 : 14, gap: 2 }}>
+                    <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 12 }}>Account number</Text>
+                    <Text selectable style={{ color: '#FFFFFF', fontSize: 24, letterSpacing: 1, fontFamily: 'PublicSans_700Bold', fontVariant: ['tabular-nums'] }}>{selectedAccount.accountNumber}</Text>
+                  </View>
+                  {[{ label: 'Bank', value: selectedAccount.bankName }, { label: 'Account name', value: selectedAccount.accountName }].filter((row) => row.value).map((row) => (
+                    <View key={row.label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: isDesktop ? 10 : 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' }}>
+                      <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 14 }}>{row.label}</Text>
+                      <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '500', flexShrink: 1, textAlign: 'right' }}>{row.value}</Text>
+                    </View>
+                  ))}
+                </View>
               </View>
-            ) : null}
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text style={{ color: palette.text, fontSize: 14.5, fontWeight: '600' }} numberOfLines={1}>
-                {selectedAccount ? `${selectedAccount.bankName} · ${selectedAccount.accountNumber}` : 'Choose an account'}
-              </Text>
-              {selectedAccount ? <Text style={{ color: palette.faint, fontSize: 12.5 }} numberOfLines={1}>{selectedAccount.accountName}</Text> : null}
+            </ImageBackground>
             </View>
-            {isDesktop && selectedAccount?.isDefault ? (
-              <View style={{ height: 22, paddingHorizontal: 8, borderRadius: 6, backgroundColor: palette.softFill, justifyContent: 'center' }}>
-                <Text style={{ color: palette.muted, fontSize: 11.5, fontWeight: '600' }}>Default</Text>
-              </View>
-            ) : null}
-            {isDesktop ? (
-              <Text style={{ color: palette.textSoft, fontSize: 13, ...buttonLabelStyle }}>{showAccountPicker ? 'Done' : 'Change'}</Text>
-            ) : showAccountPicker ? (
-              <ChevronDown size={16} color={palette.faint} strokeWidth={2.2} />
-            ) : (
-              <ChevronRight size={16} color={palette.faint} strokeWidth={2.2} />
-            )}
-          </Pressable>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={() => setShowAccountPicker(true)} style={(state) => ({ padding: 14, borderRadius: 14, borderWidth: 1, borderColor: palette.border, backgroundColor: isHovered(state) ? palette.cardHover : palette.inputBg })}>
+              <Text style={{ color: palette.text, fontSize: 14.5, ...buttonLabelStyle }}>Choose an account</Text>
+            </Pressable>
+          )}
           {showAccountPicker ? (
             <View style={{ borderRadius: 12, borderWidth: 1, borderColor: palette.border, overflow: 'hidden' }}>
               {accounts.map((account, index) => {
@@ -390,38 +507,6 @@ export default function NewSocialCheckoutScreen() {
     </View>
   );
 
-  const customerSection = showCustomer ? (
-    <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <Text style={{ color: palette.textSoft, fontSize: 13, fontWeight: '600' }}>Customer</Text>
-        <Pressable
-          onPress={() => {
-            setShowCustomer(false);
-            setCustomerName('');
-            setCustomerPhone('');
-          }}
-          hitSlop={8}
-        >
-          <Text style={{ color: palette.faint, fontSize: 12.5 }}>Remove</Text>
-        </Pressable>
-      </View>
-      <View style={{ flexDirection: isDesktop ? 'row' : 'column', gap: 8 }}>
-        <TextInput accessibilityLabel="Customer name" placeholder="Name" placeholderTextColor={palette.faint} value={customerName} onChangeText={setCustomerName} onFocus={() => setFocusedField('name')} onBlur={() => setFocusedField(null)} autoFocus={!presetName && !presetPhone} style={fieldStyle('name', { flex: isDesktop ? 1 : undefined })} selectionColor={palette.text} />
-        <TextInput accessibilityLabel="Customer phone" placeholder="Phone" placeholderTextColor={palette.faint} value={customerPhone} onChangeText={setCustomerPhone} onFocus={() => setFocusedField('phone')} onBlur={() => setFocusedField(null)} keyboardType="phone-pad" style={fieldStyle('phone', { flex: isDesktop ? 1 : undefined })} selectionColor={palette.text} />
-      </View>
-    </View>
-  ) : (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => setShowCustomer(true)}
-      style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.outline, backgroundColor: isHovered(state) ? palette.cardHover : 'transparent' })}
-    >
-      <Plus size={16} color={palette.textSoft} strokeWidth={2.2} />
-      <Text style={{ color: palette.textSoft, fontSize: 14, ...buttonLabelStyle }}>Add customer</Text>
-      <Text style={{ color: palette.faint, fontSize: 12.5, flexShrink: 1 }} numberOfLines={1}>{isDesktop ? 'Optional · if you know them from the DM' : 'Optional'}</Text>
-    </Pressable>
-  );
-
   const createButton = (height: number) => (
     <Pressable
       accessibilityRole="button"
@@ -432,8 +517,8 @@ export default function NewSocialCheckoutScreen() {
       {isCreating ? (
         <ActivityIndicator color={FYLL_LIME_INK} size="small" />
       ) : (
-        <Text style={{ color: isFormValid ? FYLL_LIME_INK : palette.faint, fontSize: isDesktop ? 14.5 : 15, ...buttonLabelStyle }}>
-          {parsedAmount > 0 ? `Create link · ${formatCurrency(parsedAmount)}` : 'Create link'}
+        <Text style={{ color: isFormValid ? FYLL_LIME_INK : palette.faint, fontSize: isDesktop ? 15 : 16, ...buttonLabelStyle }}>
+          {parsedAmount > 0 ? `Create bill · ${formatCurrency(parsedAmount)}` : 'Create bill'}
         </Text>
       )}
     </Pressable>
@@ -446,61 +531,31 @@ export default function NewSocialCheckoutScreen() {
     </View>
   );
 
+  // Computers: two columns so the whole bill fits without scrolling. The bill and where the money goes on
+  // the left; who it is for, delivery and the total on the right.
   const formBody = isDesktop ? (
-    <View style={{ flex: 1, flexDirection: 'row', minHeight: 0, overflow: 'hidden' }}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 24, paddingHorizontal: 28, gap: 22 }} keyboardShouldPersistTaps="handled">
-        {billSection}
+    <View style={{ flex: 1, flexDirection: 'row', minHeight: 0 }}>
+      <ScrollView style={{ flex: 1.1 }} contentContainerStyle={{ flexGrow: 1, paddingVertical: 20, paddingLeft: 26, paddingRight: 20, gap: 18 }} keyboardShouldPersistTaps="handled">
+        {noteSection}
         {accountSection}
-        {customerSection}
       </ScrollView>
-      <ScrollView
-        style={{ width: 340, flexGrow: 0, backgroundColor: palette.isDark ? '#111111' : '#F7F7F5', borderLeftWidth: 1, borderLeftColor: palette.hairline }}
-        contentContainerStyle={{ flexGrow: 1, paddingVertical: 24, paddingHorizontal: 22, gap: 14 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={{ color: palette.faint, fontSize: 13, fontWeight: '600' }}>What the customer gets</Text>
-        <View style={{ alignSelf: 'flex-end', maxWidth: 280, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderBottomRightRadius: 4, backgroundColor: palette.isDark ? '#1E1E1E' : '#FFFFFF', borderWidth: palette.isDark ? 0 : 1, borderColor: palette.border }}>
-          {messageBubble}
-        </View>
-        <View style={{ borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 14, gap: 10, backgroundColor: palette.isDark ? 'transparent' : '#FFFFFF' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            {businessLogo ? (
-              <Image source={{ uri: businessLogo }} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#FFFFFF' }} resizeMode="cover" />
-            ) : (
-              <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: palette.avatarBg, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: palette.avatarText, fontSize: 13, fontWeight: '600' }}>{storeName.charAt(0).toUpperCase()}</Text>
-              </View>
-            )}
-            <View>
-              <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '600' }} numberOfLines={1}>{businessName || 'Your store'}</Text>
-              <Text style={{ color: palette.faint, fontSize: 11.5 }}>Fyll checkout</Text>
-            </View>
-          </View>
-          <MoneyText style={{ color: palette.text, fontSize: 26, letterSpacing: -0.5 }}>{formatMoney(parsedAmount)}</MoneyText>
-          <Text style={{ color: palette.faint, fontSize: 12.5, lineHeight: 19 }}>
-            {[itemCount > 0 ? `${itemCount} ${itemCount === 1 ? 'item' : 'items'}` : null, selectedAccount ? `transfer to ${selectedAccount.bankName}` : null].filter(Boolean).join(' · ') || 'Bank transfer'}
-            {'\n'}Customer adds delivery details and uploads their receipt.
-          </Text>
-        </View>
-        <View style={{ marginTop: 'auto', paddingTop: 4, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-          <Clock size={15} color={palette.faint} strokeWidth={2} style={{ marginTop: 1 }} />
-          <Text style={{ flex: 1, color: palette.faint, fontSize: 12.5, lineHeight: 18 }}>You get a pending payment to approve once they upload a receipt.</Text>
-        </View>
+      <ScrollView style={{ flex: 1, borderLeftWidth: 1, borderLeftColor: palette.hairline }} contentContainerStyle={{ paddingVertical: 20, paddingLeft: 20, paddingRight: 26, gap: 18 }} keyboardShouldPersistTaps="handled">
+        {customerSection}
+        {deliverySection}
+        {totalsSection}
       </ScrollView>
     </View>
   ) : (
     // Phones: one scrolling page with the button at the end, so the keyboard
     // never covers the fields or the Create button.
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 16) + 24, gap: 20 }} keyboardShouldPersistTaps="handled">
-      {billSection}
-      {accountSection}
+      {noteSection}
       {customerSection}
-      <View style={{ gap: 8 }}>
-        <Text style={{ color: palette.faint, fontSize: 13, fontWeight: '600' }}>Message preview</Text>
-        <View style={{ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: palette.isDark ? '#1E1E1E' : '#F6F6F4' }}>{messageBubble}</View>
-      </View>
+      {deliverySection}
+      {totalsSection}
+      {accountSection}
       <View style={{ gap: 10, paddingTop: 4 }}>
-        {createButton(50)}
+        {createButton(58)}
         <Text style={{ color: palette.faint, fontSize: 12.5, textAlign: 'center' }}>Link expires 24 hours after you create it</Text>
       </View>
     </ScrollView>
@@ -510,13 +565,13 @@ export default function NewSocialCheckoutScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, paddingLeft: 28, paddingRight: 20, borderTopWidth: 1, borderTopColor: palette.hairline }}>
       <View style={{ flex: 1 }}>{expiryNote}</View>
       <Pressable onPress={close} style={(state) => ghostButton(state)}>
-        <Text style={{ color: palette.text, fontSize: 14, ...buttonLabelStyle }}>Cancel</Text>
+        <Text style={{ color: palette.text, fontSize: 15, ...buttonLabelStyle }}>Cancel</Text>
       </Pressable>
-      {createButton(46)}
+      {createButton(52)}
     </View>
   ) : (
     <View style={{ paddingTop: 12, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 14) + 10, borderTopWidth: 1, borderTopColor: palette.hairline, gap: 10 }}>
-      {createButton(50)}
+      {createButton(58)}
       <Text style={{ color: palette.faint, fontSize: 12.5, textAlign: 'center' }}>Link expires 24 hours after you create it</Text>
     </View>
   );
@@ -576,10 +631,10 @@ export default function NewSocialCheckoutScreen() {
     </ScrollView>
   ) : null;
 
-  const title = created ? 'Link ready' : 'New payment link';
+  const title = created ? 'Link ready' : 'New bill';
   const subtitle = created
     ? isDesktop ? 'Send it in the same DM. It shows up in Payments as unpaid until they pay.' : 'Send it in the same DM'
-    : isDesktop ? 'For an order you agreed over DM' : 'For an order agreed over DM';
+    : isDesktop ? 'Add what they are buying. Fyll adds it up and makes the payment link.' : 'Fyll adds it up and makes the link';
 
   return (
     <View style={{ flex: 1 }}>
@@ -593,9 +648,9 @@ export default function NewSocialCheckoutScreen() {
           accessibilityRole="none"
           style={[
             {
-              width: isDesktop ? 940 : '100%',
+              width: isDesktop ? 980 : '100%',
               maxWidth: '100%',
-              height: isDesktop ? Math.min(780, windowHeight - 48) : '100%',
+              height: isDesktop ? Math.min(700, windowHeight - 48) : '100%',
               flexShrink: 1,
               paddingTop: isDesktop ? 0 : insets.top,
               backgroundColor: palette.isDark ? '#161616' : '#FFFFFF',
@@ -604,7 +659,6 @@ export default function NewSocialCheckoutScreen() {
               borderColor: palette.isDark ? 'rgba(255,255,255,0.08)' : '#E8E8E8',
               overflow: 'hidden',
             },
-            Platform.OS === 'web' ? ({ boxShadow: '0 30px 80px rgba(0,0,0,0.5)' } as object) : { shadowColor: '#000000', shadowOpacity: 0.4, shadowRadius: 40, shadowOffset: { width: 0, height: 20 }, elevation: 24 },
           ]}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: isDesktop ? 20 : 12, paddingBottom: isDesktop ? 18 : 14, paddingLeft: isDesktop ? 28 : 20, paddingRight: isDesktop ? 20 : 14, borderBottomWidth: 1, borderBottomColor: palette.hairline }}>

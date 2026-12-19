@@ -3450,6 +3450,26 @@ const buildExpenseDescription = (
     setShowExpenseAiModal(true);
   };
 
+  const openExpenseAiUpload = () => {
+    setAiType('expense');
+    setAiStep('upload');
+    setExpenseReceiptAssets([]);
+    setExpenseUploadError('');
+    setAiParsedDrafts([]);
+    setAiParsedProcurementDraft(null);
+    setShowExpenseAiModal(true);
+  };
+
+  const openProcurementAiUpload = () => {
+    setAiType('procurement');
+    setAiStep('upload');
+    setExpenseReceiptAssets([]);
+    setExpenseUploadError('');
+    setAiParsedDrafts([]);
+    setAiParsedProcurementDraft(null);
+    setShowExpenseAiModal(true);
+  };
+
   const openProcurementComposer = (mode: ProcurementMode = activeTab === 'costing' ? 'costing' : 'procurement') => {
     setProcurementModalMode('create');
     resetProcurementDraft(mode);
@@ -15249,8 +15269,26 @@ const buildExpenseDescription = (
     .filter((action): action is QuickActionDef => action !== null)
     .map((action, index) => ({ ...action, primary: index === 0 }));
 
+  const expenseQuickActions: QuickActionDef[] = [
+    { key: 'ai', title: 'Upload receipt with AI', subtitle: 'Let Fyll draft the expense for you', route: 'expense-ai', primary: true },
+    { key: 'expense', title: 'Add manually', subtitle: 'Enter the expense details yourself', route: 'expense' },
+  ];
+
+  const procurementQuickActions: QuickActionDef[] = [
+    { key: 'ai', title: 'Upload receipt/invoice with AI', subtitle: 'Let Fyll draft the procurement for you', route: 'procurement-ai', primary: true },
+    { key: 'procurement', title: 'Add manually', subtitle: 'Enter the procurement details yourself', route: 'procurement' },
+  ];
+
+  const visibleFinanceQuickActions = activeTab === 'expenses'
+    ? expenseQuickActions
+    : activeTab === 'procurement'
+      ? procurementQuickActions
+      : financeQuickActions;
+
   const handleFinanceQuickAction = (route: string) => {
     if (route === 'expense') openExpenseComposer();
+    else if (route === 'expense-ai') openExpenseAiUpload();
+    else if (route === 'procurement-ai') openProcurementAiUpload();
     else if (route === 'refund') openRefundRequestComposer();
     else if (route === 'procurement') openProcurementComposer('procurement');
     else if (route === 'ai') openAiModal();
@@ -15261,16 +15299,16 @@ const buildExpenseDescription = (
     if (isWebDesktop || !canAccessFinance || mobileDetail) return null;
     // The main page's plus opens the same kind of quick-actions sheet as Home.
     if (activeTab === 'overview') return financeQuickActions.length > 0 ? { label: 'Quick actions', onPress: () => setShowFinanceQuickActions(true) } : null;
-    if (activeTab === 'expenses') return canCreateExpenseRequest ? { label: 'Add expense', onPress: openExpenseComposer } : null;
+    if (activeTab === 'expenses') return canCreateExpenseRequest ? { label: 'Add expense', onPress: () => setShowFinanceQuickActions(true) } : null;
     if (activeTab === 'other-income') return canManageOtherIncome ? { label: 'Add income', onPress: openOtherIncomeComposer } : null;
     if (activeTab === 'refunds') return canCreateRefundRequest ? { label: 'New refund', onPress: () => openRefundRequestComposer() } : null;
-    if (activeTab === 'costing') return canCreateProcurementRequest ? { label: 'New costing', onPress: () => openProcurementComposer('costing') } : null;
+    if (activeTab === 'costing') return null;
     if (activeTab === 'procurement') {
       if (!canCreateProcurementRequest) return null;
       if (isProcurementOrdersPage) {
         return { label: 'New PO item', onPress: () => { setNewPoItemSearch(''); setShowNewPoItemPicker(true); } };
       }
-      return procurementChildPage === 'overview' ? { label: 'New PO', onPress: () => openProcurementComposer('procurement') } : null;
+      return procurementChildPage === 'overview' ? { label: 'Add procurement', onPress: () => setShowFinanceQuickActions(true) } : null;
     }
     if (activeTab === 'salary') return salaryTemplates.length > 0 ? { label: 'Run salary', onPress: openSalaryRunLauncher } : null;
     return null;
@@ -15653,12 +15691,12 @@ const buildExpenseDescription = (
                         </>
                       ) : null}
 
-                      {isMobile && !isProcurementChildHeaderPage && (isFinanceApprover || isManagerRole) ? (
+                      {isMobile && activeTab === 'expenses' && canCreateExpenseRequest ? (
                         <FyllAiButton
-                          label="Fyll AI Draft"
+                          label="Upload receipt with Fyll AI"
                           onPress={() => {
                             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                            openAiModal();
+                            openExpenseAiUpload();
                           }}
                           height={40}
                           borderRadius={20}
@@ -15667,6 +15705,28 @@ const buildExpenseDescription = (
                           horizontalPadding={12}
                           iconOnly
                         />
+                      ) : null}
+
+                      {isMobile && !isProcurementChildHeaderPage && (activeTab === 'procurement' || activeTab === 'costing') && canCreateProcurementRequest ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={activeTab === 'costing' ? 'Add costing manually' : 'Add procurement manually'}
+                          onPress={() => {
+                            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                            openProcurementComposer(activeTab === 'costing' ? 'costing' : 'procurement');
+                          }}
+                          style={(state) => ({
+                            width: 40,
+                            height: 40,
+                            borderRadius: 20,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: isHovered(state) || state.pressed ? FYLL_LIME_HOVER : FYLL_LIME,
+                            opacity: state.pressed ? 0.85 : 1,
+                          })}
+                        >
+                          <Plus size={19} color={FYLL_LIME_INK} strokeWidth={2.6} />
+                        </Pressable>
                       ) : null}
 
                       {isWebDesktop && activeTab === 'expenses' && canCreateExpenseRequest ? (
@@ -18510,15 +18570,17 @@ const buildExpenseDescription = (
                 {showExpenseMerchantDropdown ? (
                   <View style={{ borderWidth: 1, borderTopWidth: 0, borderColor: FYLL_LIME, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, backgroundColor: palette.card, overflow: 'hidden', maxHeight: 220 }}>
                     <View style={{ padding: 10, borderBottomWidth: 1, borderBottomColor: palette.border }}>
-                      <FocusTextInput
-                        value={expenseMerchantSearch}
-                        onChangeText={setExpenseMerchantSearch}
-                        placeholder="Search merchant..."
-                        placeholderTextColor={palette.faint}
-                        autoFocus
-                        style={{ height: 42, borderRadius: 14, borderWidth: 1, borderColor: palette.outline, backgroundColor: palette.card, color: palette.text, paddingHorizontal: 12, fontSize: 14 }}
-                      />
-                      <SearchClearButton visible={Boolean(expenseMerchantSearch.trim())} onPress={() => setExpenseMerchantSearch('')} />
+                      <View style={{ height: 42, borderRadius: 14, borderWidth: 1, borderColor: palette.outline, backgroundColor: palette.card, paddingLeft: 12, paddingRight: 7, flexDirection: 'row', alignItems: 'center' }}>
+                        <FocusTextInput
+                          value={expenseMerchantSearch}
+                          onChangeText={setExpenseMerchantSearch}
+                          placeholder="Search merchant..."
+                          placeholderTextColor={palette.faint}
+                          autoFocus
+                          style={{ flex: 1, height: '100%', color: palette.text, fontSize: 14 }}
+                        />
+                        <SearchClearButton visible={Boolean(expenseMerchantSearch.trim())} onPress={() => setExpenseMerchantSearch('')} />
+                      </View>
                     </View>
                     <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled keyboardShouldPersistTaps="handled">
                       <Pressable
@@ -19577,15 +19639,17 @@ const buildExpenseDescription = (
                 {showPoSupplierDropdown ? (
                   <View style={{ borderWidth: 1, borderTopWidth: 0, borderColor: formFieldActiveBorder, borderBottomLeftRadius: 10, borderBottomRightRadius: 10, backgroundColor: colors.bg.card, overflow: 'hidden', maxHeight: 220 }}>
                     <View style={{ padding: 10, borderBottomWidth: 1, borderBottomColor: colors.divider }}>
-                      <TextInput
-                        value={poSupplierSearch}
-                        onChangeText={setPoSupplierSearch}
-                        placeholder="Search supplier..."
-                        placeholderTextColor={colors.text.muted}
-                        autoFocus
-                        style={{ height: 40, borderRadius: 10, borderWidth: 1, borderColor: formFieldBorder, backgroundColor: formFieldBg, color: colors.text.primary, paddingHorizontal: 12, fontSize: 14 }}
-                      />
-                      <SearchClearButton visible={Boolean(poSupplierSearch.trim())} onPress={() => setPoSupplierSearch('')} />
+                      <View style={{ height: 40, borderRadius: 10, borderWidth: 1, borderColor: formFieldBorder, backgroundColor: formFieldBg, paddingLeft: 12, paddingRight: 7, flexDirection: 'row', alignItems: 'center' }}>
+                        <TextInput
+                          value={poSupplierSearch}
+                          onChangeText={setPoSupplierSearch}
+                          placeholder="Search supplier..."
+                          placeholderTextColor={colors.text.muted}
+                          autoFocus
+                          style={{ flex: 1, height: '100%', color: colors.text.primary, fontSize: 14 }}
+                        />
+                        <SearchClearButton visible={Boolean(poSupplierSearch.trim())} onPress={() => setPoSupplierSearch('')} />
+                      </View>
                     </View>
                     <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled keyboardShouldPersistTaps="handled">
                       <Pressable
@@ -22354,9 +22418,10 @@ const buildExpenseDescription = (
       <QuickActionsSheet
         visible={showFinanceQuickActions}
         onClose={() => setShowFinanceQuickActions(false)}
-        actions={financeQuickActions}
+        actions={visibleFinanceQuickActions}
         onSelect={handleFinanceQuickAction}
         fabBottom={Math.max(96, tabBarHeight - 48)}
+        heading={activeTab === 'expenses' ? 'Add expense' : activeTab === 'procurement' ? 'Add procurement' : 'Create'}
       />
 
       {canAccessFinance ? (

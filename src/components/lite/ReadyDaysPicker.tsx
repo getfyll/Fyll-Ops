@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { FYLL_LIME, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { MAX_READY_DAYS, READY_DAY_CHOICES, parseReadyDays } from '@/lib/bill-order-plan';
 import { addBusinessDays } from '@/lib/fulfillment';
 import { formatReadyDate } from '@/lib/order-from-bill';
@@ -32,14 +32,14 @@ export function ReadyDaysPicker({ label, value, onChange, disabled = false, cust
         flexBasis: 50,
         height: 48,
         borderRadius: 14,
-        borderWidth: 1,
+        borderWidth: selected ? 2 : 1,
         alignItems: 'center',
         justifyContent: 'center',
-        borderColor: selected ? palette.inverseBg : palette.outline,
-        backgroundColor: selected ? palette.inverseBg : isHovered(state) || state.pressed ? palette.softFill : 'transparent',
+        borderColor: selected ? FYLL_LIME : palette.outline,
+        backgroundColor: selected ? palette.nudgeBg : isHovered(state) || state.pressed ? palette.softFill : 'transparent',
       })}
     >
-      <Text style={{ color: selected ? palette.inverseText : palette.text, fontSize: 14, fontWeight: '600' }}>{text}</Text>
+      <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>{text}</Text>
     </Pressable>
   );
 

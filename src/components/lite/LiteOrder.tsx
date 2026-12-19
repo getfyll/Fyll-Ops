@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CalendarDays, Check, ChevronRight, MessageCircle, Phone, Plus, Share2, Truck, User, type LucideIcon } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
+import { useLiteTableText } from '@/components/lite/LiteRowList';
 import { ReadyDaysPicker } from '@/components/lite/ReadyDaysPicker';
 import { BackButton, FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
@@ -36,6 +37,7 @@ export function LiteOrder() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useBreakpoint();
+  const strong = useLiteTableText();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { businessName, businessSlug } = useBusinessSettings();
   const { formatMoney } = useBusinessCurrency();
@@ -122,15 +124,20 @@ export function LiteOrder() {
   );
   const moneyLine = (key: string, label: string, amount: number, bold = false, first = false) => (
     <View key={key} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: palette.hairline }}>
-      <Text style={{ flex: 1, color: palette.text, fontSize: bold ? 16 : 14, fontWeight: bold ? '600' : '400' }}>{label}</Text>
-      <Text style={{ color: palette.text, fontSize: bold ? 16 : 14, fontWeight: bold ? '600' : '400', fontVariant: ['tabular-nums'] }}>{formatMoney(amount)}</Text>
+      <Text style={[bold ? strong : { fontSize: strong.fontSize }, { flex: 1, color: palette.text }]}>{label}</Text>
+      <Text style={[bold ? strong : { fontSize: strong.fontSize }, { color: palette.text, fontVariant: ['tabular-nums'] }]}>{formatMoney(amount)}</Text>
     </View>
   );
+
+  const nextStepButton = step === 'cancelled' || isChangingDate ? null
+    : step === 'processing' ? limeButton("It's on the way", Truck, () => moveTo('out-for-delivery'))
+    : step === 'out-for-delivery' ? limeButton("It's delivered", Check, () => moveTo('delivered'))
+    : limeButton(firstName ? `New bill for ${firstName}` : 'New bill', Plus, newBill);
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.page }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24, gap: 18, width: '100%', maxWidth: 720, alignSelf: isDesktop ? 'center' : undefined }}>
+        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: isDesktop ? 28 : 16, paddingTop: isDesktop ? 36 : 14, paddingBottom: 24, gap: 18, width: '100%', maxWidth: isDesktop ? 1456 : Platform.OS === 'web' ? 760 : undefined, alignSelf: isDesktop ? 'flex-start' : 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <BackButton onPress={goBack} palette={palette} label="Back to orders" />
             <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }}>Order {order.orderNumber}</Text>
@@ -148,6 +155,8 @@ export function LiteOrder() {
             </View>
           ) : null}
 
+          <View style={{ flexDirection: isDesktop ? 'row' : 'column', alignItems: isDesktop ? 'flex-start' : 'stretch', gap: 18 }}>
+          <View style={[{ gap: 18 }, isDesktop ? { flex: 1.6, minWidth: 0 } : null]}>
           {step === 'processing' ? (
             <View style={cardStyle}>
               {actionRow('date', CalendarDays, 'Change the date', 'The tracking page updates too', () => setIsChangingDate((open) => !open), true)}
@@ -186,6 +195,9 @@ export function LiteOrder() {
             {moneyLine('total', 'Total', order.totalAmount, true)}
           </View>
 
+          </View>
+          <View style={[{ gap: 18 }, isDesktop ? { flex: 1, minWidth: 0 } : null]}>
+          {isDesktop ? nextStepButton : null}
           {address || order.customerPhone ? (
             <View style={cardStyle}>
               {address ? (
@@ -220,13 +232,13 @@ export function LiteOrder() {
               </Pressable>
             ) : null}
           </View>
+          </View>
+          </View>
         </ScrollView>
 
-        {step !== 'cancelled' && !isChangingDate ? (
-          <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(16, insets.bottom + 8), borderTopWidth: 1, borderTopColor: palette.hairline, width: '100%', maxWidth: 720, alignSelf: isDesktop ? 'center' : undefined }}>
-            {step === 'processing' ? limeButton("It's on the way", Truck, () => moveTo('out-for-delivery'))
-              : step === 'out-for-delivery' ? limeButton("It's delivered", Check, () => moveTo('delivered'))
-              : limeButton(firstName ? `New bill for ${firstName}` : 'New bill', Plus, newBill)}
+        {nextStepButton && !isDesktop ? (
+          <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(16, insets.bottom + 8), borderTopWidth: 1, borderTopColor: palette.hairline, width: '100%', maxWidth: Platform.OS === 'web' ? 760 : undefined, alignSelf: 'center' }}>
+            {nextStepButton}
           </View>
         ) : null}
       </SafeAreaView>

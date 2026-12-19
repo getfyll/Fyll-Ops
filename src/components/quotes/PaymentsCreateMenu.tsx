@@ -5,7 +5,7 @@ import { FYLL_LIME, isHovered, usePaymentsPalette } from '@/components/payments/
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 // The "create" menu on Payments: a quote (price it first, get approval) or a bill (ask for payment
-// now). It floats over the page with a scrim, above the + button on phones and under the New
+// now). It floats above the + button on phones (over a dimmed page) and drops down under the New
 // button on desktop.
 export function PaymentsCreateMenu({
   open,
@@ -41,7 +41,9 @@ export function PaymentsCreateMenu({
       <Pressable
         accessibilityLabel="Close menu"
         onPress={onClose}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)', zIndex: 50 }}
+        // On the web it covers the whole window (sidebar included). Under the desktop New button it is a
+        // clear layer that only closes the menu; above the phone + button it dims the page.
+        style={{ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: placement.top !== undefined ? 'transparent' : 'rgba(0,0,0,0.55)', zIndex: 50, cursor: 'default' } as object}
       />
       <View
         accessibilityRole="menu"
@@ -59,9 +61,10 @@ export function PaymentsCreateMenu({
             borderWidth: 1,
             borderColor: palette.isDark ? 'rgba(255,255,255,0.1)' : palette.border,
           },
+          // Same as the order page's menu: a light border and only a faint shadow.
           Platform.OS === 'web'
-            ? ({ boxShadow: '0 18px 40px rgba(0,0,0,0.5)' } as object)
-            : { shadowColor: '#000000', shadowOpacity: 0.45, shadowRadius: 20, shadowOffset: { width: 0, height: 12 }, elevation: 14 },
+            ? ({ boxShadow: '0 8px 16px rgba(0,0,0,0.08)' } as object)
+            : { shadowColor: '#000000', shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
         ]}
       >
         {rows.map((row) => {

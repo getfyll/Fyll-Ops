@@ -14,6 +14,9 @@ import { CustomerDetailPanel } from '@/components/CustomerDetailPanel';
 import * as Haptics from 'expo-haptics';
 import { getSettingsWebPanelStyles } from '@/lib/settings-web-panel';
 import { SearchClearButton } from '@/components/SearchClearButton';
+import { LiteRows } from '@/components/lite/LiteRowList';
+import { useBusinessSettings } from '@/hooks/useBusinessSettings';
+import type { LiteRow } from '@/lib/lite-rows';
 import { EmptyState } from '@/components/EmptyState';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { FilterPill, MenuPill } from '@/components/inventory/inventory-ui';
@@ -37,6 +40,8 @@ export default function CustomersScreen() {
   const openedFromSettings = Array.isArray(fromParam) ? fromParam[0] === 'settings' : fromParam === 'settings';
   const panelStyles = getSettingsWebPanelStyles(openedFromSettings, colors.bg.primary, colors.border.light);
 
+  const { isLite: isLiteMode, featureAccess } = useBusinessSettings();
+  const isLite = isLiteMode && !featureAccess.bookings;
   const customers = useFyllStore((s) => s.customers);
   const orders = useFyllStore((s) => s.orders);
   const lastDataSyncAt = useFyllStore((s) => s.lastDataSyncAt);
@@ -409,6 +414,22 @@ export default function CustomersScreen() {
     return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
   };
 
+  // Fyll Lite shows a customer on the same kind of line as a bill or an order.
+  const toLiteRow = (customer: Customer): LiteRow => {
+    const stats = customerStatsById.get(customer.id);
+    const count = stats?.ordersCount ?? 0;
+    return {
+      id: customer.id,
+      name: customer.fullName,
+      amount: stats?.totalSpent ?? 0,
+      detail: customer.phone || customer.email || 'No phone number',
+      label: stats?.isFullyRefunded ? 'Refunded' : count === 1 ? '1 order' : `${count} orders`,
+      tone: stats?.isFullyRefunded ? 'rejected' : 'closed',
+      needsAction: false,
+      createdAtMs: 0,
+    };
+  };
+
   // Same empty state as Orders: first-run copy, a way out of filters, centred in the space left.
   const renderCustomersEmptyState = () => {
     const hasFilters = Boolean(searchQuery.trim()) || activeFilterTab !== 'all';
@@ -464,7 +485,7 @@ export default function CustomersScreen() {
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                   <Text style={{ color: palette.text, ...pageHeadingStyle }} numberOfLines={1}>Customers</Text>
-                  {isWebDesktop ? <Text style={{ color: palette.faint, fontSize: 14 }}>Customer relationships, order history and lifetime value.</Text> : null}
+                  {isWebDesktop && !isLite ? <Text style={{ color: palette.faint, fontSize: 14 }}>Customer relationships, order history and lifetime value.</Text> : null}
                   {isOfflineMode ? (
                     <View
                       style={{
@@ -503,9 +524,9 @@ export default function CustomersScreen() {
       </View>
 
       <View
-        style={{ width: '100%', maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760, alignSelf: isWebDesktop ? 'flex-start' : 'center', paddingHorizontal: isWebDesktop ? 28 : 16, paddingTop: isWebDesktop ? 18 : 14, paddingBottom: 0, gap: isWebDesktop ? 18 : 14, backgroundColor: palette.page }}
+        style={{ width: '100%', maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760, alignSelf: isWebDesktop ? 'flex-start' : 'center', paddingHorizontal: isWebDesktop ? 28 : 16, paddingTop: isLite ? 0 : isWebDesktop ? 18 : 14, paddingBottom: 0, gap: isWebDesktop ? 18 : 14, backgroundColor: palette.page }}
       >
-          {isWebDesktop ? (
+          {isLite ? null : isWebDesktop ? (
             <View style={{ flexDirection: 'row', borderRadius: 20, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, overflow: 'hidden' }}>
               {[
                 { label: 'Total customers', value: String(customers.length), sub: `${customerOverview.customersWithOrders} have placed orders` },
@@ -588,7 +609,7 @@ export default function CustomersScreen() {
                 <SearchClearButton visible={Boolean(searchQuery.trim())} onPress={() => setSearchQuery('')} />
               </View>
 
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+              {isLite ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                 {([
                   { key: 'all' as const, label: 'All', count: filterTabCounts.all },
                   { key: 'new' as const, label: 'New', count: filterTabCounts.new },
@@ -603,8 +624,8 @@ export default function CustomersScreen() {
                     palette={palette}
                   />
                 ))}
-              </View>
-              <MenuPill prefix="Sort" value={sortBy} options={sortOptions} onSelect={(value) => setSortBy(value as typeof sortBy)} palette={palette} />
+              </View>}
+              {isLite ? null : <MenuPill prefix="Sort" value={sortBy} options={sortOptions} onSelect={(value) => setSortBy(value as typeof sortBy)} palette={palette} />}
             </View>
           ) : (
             <View style={{ gap: 10 }}>
@@ -614,18 +635,18 @@ export default function CustomersScreen() {
                   <TextInput placeholder="Search name, email or phone" placeholderTextColor={palette.faint} value={searchQuery} onChangeText={setSearchQuery} style={{ flex: 1, height: '100%', paddingVertical: 0, color: palette.text, fontSize: 14.5 }} selectionColor={palette.text} />
                   <SearchClearButton visible={Boolean(searchQuery.trim())} onPress={() => setSearchQuery('')} />
                 </View>
-                <Pressable accessibilityRole="button" accessibilityLabel="Sort customers" onPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowFilterMenu(true); }} style={(state) => ({ height: 48, paddingHorizontal: 14, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: sortBy !== 'name-asc' ? palette.inverseBg : palette.outline, opacity: state.pressed ? 0.7 : 1 })}>
+                {isLite ? null : <Pressable accessibilityRole="button" accessibilityLabel="Sort customers" onPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowFilterMenu(true); }} style={(state) => ({ height: 48, paddingHorizontal: 14, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: sortBy !== 'name-asc' ? palette.inverseBg : palette.outline, opacity: state.pressed ? 0.7 : 1 })}>
                   <ArrowDownAZ size={14} color={palette.textSoft} strokeWidth={2.2} />
                   <Text style={{ color: palette.textSoft, fontSize: 13, fontWeight: '600' }}>Sort</Text>
-                </Pressable>
+                </Pressable>}
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginRight: -16 }} contentContainerStyle={{ gap: 8, paddingRight: 16, alignItems: 'center' }}>
+              {isLite ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginRight: -16 }} contentContainerStyle={{ gap: 8, paddingRight: 16, alignItems: 'center' }}>
                 {([
                   { key: 'all' as const, label: 'All', count: filterTabCounts.all },
                   { key: 'new' as const, label: 'New', count: filterTabCounts.new },
                   { key: 'repeat' as const, label: 'Repeat', count: filterTabCounts.repeat },
                 ]).map((tab) => <FilterPill key={tab.key} label={tab.label} count={tab.count} active={activeFilterTab === tab.key} onPress={() => setActiveFilterTab(tab.key)} palette={palette} />)}
-              </ScrollView>
+              </ScrollView>}
             </View>
           )}
       </View>
@@ -642,6 +663,8 @@ export default function CustomersScreen() {
       >
         {isWebDesktop && filteredCustomers.length === 0 ? (
           <View style={{ flex: 1 }}>{renderCustomersEmptyState()}</View>
+        ) : isLite && !showSplitView && filteredCustomers.length > 0 ? (
+          <LiteRows rows={visibleCustomers.map(toLiteRow)} onOpen={handleCustomerSelect} />
         ) : isWebDesktop ? (
           <View
             style={{

@@ -2,6 +2,7 @@ import React from 'react';
 import { Platform, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MoreVertical } from 'lucide-react-native';
+import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { useThemeColors } from '@/lib/theme';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered } from '@/components/payments/payments-ui';
 
@@ -9,6 +10,10 @@ export function GlobalFloatingActions() {
   const router = useRouter();
   const colors = useThemeColors();
   const isDark = colors.bg.primary === '#111111';
+  const { isLite } = useBusinessSettings();
+
+  // It only opens More, which Fyll Lite already has in its short menu.
+  if (isLite) return null;
 
   return (
     <Pressable

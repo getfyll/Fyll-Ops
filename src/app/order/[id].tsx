@@ -751,6 +751,26 @@ function OrderDetailScreen() {
     day: 'numeric',
     year: 'numeric',
   });
+  const processingActivityDate = [...(order.activityLog ?? [])]
+    .filter((entry) => {
+      const statusName = entry.action.match(/^Updated status to\s+(.+)$/i)?.[1]?.trim();
+      if (!statusName) return false;
+      const statusConfig = orderStatuses.find(
+        (status) => normalizeSystemOrderStatus(status.name) === normalizeSystemOrderStatus(statusName)
+      );
+      return statusConfig?.trackingStage === 'processing' || /process|prepar/i.test(statusName);
+    })
+    .sort((left, right) => new Date(left.date).getTime() - new Date(right.date).getTime())[0]?.date;
+  const processingStartedAt = order.fulfillmentStartedAt || processingActivityDate;
+  const mobileTimestampSource = processingStartedAt || order.createdAt || order.orderDate;
+  const mobileTimestampLabel = processingStartedAt ? 'Processing since' : 'Created';
+  const mobileTimestamp = new Date(mobileTimestampSource).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 
   // Status badge (handles refund states)
   const refundAmountValue = order.refund?.amount ?? 0;
@@ -2187,14 +2207,24 @@ function OrderDetailScreen() {
   );
 
   const fulfillmentSection = (
-    <View style={sectionCardStyle}>
-      <OrderFulfillmentSection
-        order={order}
-        title="Fulfillment"
-        onCopied={() => showToast('success', 'Tracking info copied.')}
-        onEditFulfillment={() => setShowFulfillmentModal(true)}
-      />
-    </View>
+    <>
+      {!isWebDesktop ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 18, marginTop: 14 }}>
+          <Clock size={13} color={palette.faint} strokeWidth={2} />
+          <Text style={{ color: palette.faint, fontSize: 12.5 }}>
+            {mobileTimestampLabel} {mobileTimestamp}
+          </Text>
+        </View>
+      ) : null}
+      <View style={[sectionCardStyle, !isWebDesktop ? { marginTop: 8 } : null]}>
+        <OrderFulfillmentSection
+          order={order}
+          title="Fulfillment"
+          onCopied={() => showToast('success', 'Tracking info copied.')}
+          onEditFulfillment={() => setShowFulfillmentModal(true)}
+        />
+      </View>
+    </>
   );
 
   const customerNoteSection = order.customerNote?.trim() ? (
@@ -2954,7 +2984,6 @@ function OrderDetailScreen() {
                 >
                   {React.createElement(getStatusIcon(displayStatus), { size: 15, color: activeStatusDisplay.color, strokeWidth: 2.4 })}
                 </Pressable>
-                <OrderCaseChip state={headerCaseState} size="sm" onPress={headerCase ? () => router.push(`/case/${headerCase.id}`) : undefined} />
               </View>
               <Pressable
                 onPress={() => {

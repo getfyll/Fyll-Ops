@@ -3,21 +3,24 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { AppModeCard } from '@/components/lite/AppModeCard';
+import { useLitePageStyle } from '@/components/lite/LiteRowList';
 import { isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
-import { useTabBarHeight } from '@/lib/useTabBarHeight';
+import { usePageHeadingStyle } from '@/lib/page-heading';
+import { useBreakpoint } from '@/lib/useBreakpoint';
 
 export type LiteMoreRow = { key: string; title: string; detail: string; Icon: LucideIcon; onPress: () => void };
 
 // Fyll Lite's More tab: the few settings a small seller needs, then the switch to the full app.
 export function LiteMore({ rows }: { rows: LiteMoreRow[] }) {
   const palette = usePaymentsPalette();
-  const tabBarHeight = useTabBarHeight();
+  const pageStyle = useLitePageStyle();
+  const headingStyle = usePageHeadingStyle(useBreakpoint().isMobile);
   return (
     <View style={{ flex: 1, backgroundColor: palette.page }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 24, paddingBottom: tabBarHeight + 24, gap: 20, width: '100%', maxWidth: 720 }}>
-          <Text style={{ color: palette.text, fontSize: 22, fontWeight: '700' }}>More</Text>
-          <View style={{ borderRadius: 26, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, overflow: 'hidden' }}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={pageStyle}>
+          <Text style={{ color: palette.text, ...headingStyle }}>More</Text>
+          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, overflow: 'hidden' }}>
             {rows.map((row, index) => (
               <Pressable
                 key={row.key}

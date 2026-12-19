@@ -1,17 +1,10 @@
 import { getSocialCheckoutEffectiveStatus, type Order, type SocialCheckoutDraft } from '@/lib/state/fyll-store';
-import type { StatusTone } from '@/components/payments/payments-ui';
+import { shortLiteDate, type LiteRow } from '@/lib/lite-rows';
 
-export type LiteBillRow = { id: string; name: string; amount: number; detail: string; label: string; tone: StatusTone; needsAction: boolean; createdAtMs: number };
-
-const shortDate = (iso?: string) => {
-  const date = new Date(iso ?? '');
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-};
-
-/** One plain line per bill: who, how much, and what happens next. Bills waiting on the seller come first. */
-export function buildLiteBillRows(drafts: SocialCheckoutDraft[], orders: Order[]): LiteBillRow[] {
+/** One plain line per bill: who, how much, and what happens next. */
+export function buildLiteBillRows(drafts: SocialCheckoutDraft[], orders: Order[]): LiteRow[] {
   const ordersById = new Map(orders.map((order) => [order.id, order] as const));
-  return drafts.map((draft): LiteBillRow => {
+  return drafts.map((draft): LiteRow => {
     const status = getSocialCheckoutEffectiveStatus(draft);
     const order = draft.convertedOrderId ? ordersById.get(draft.convertedOrderId) : undefined;
     const base = {
@@ -22,15 +15,16 @@ export function buildLiteBillRows(drafts: SocialCheckoutDraft[], orders: Order[]
     };
     if (status === 'payment_submitted') return { ...base, detail: 'Receipt added, check your bank', label: 'To check', tone: 'review', needsAction: true };
     if (status === 'verified') {
-      if (!draft.convertedOrderId) return { ...base, detail: 'Paid, make the order', label: 'To do', tone: 'review', needsAction: true };
+      if (!draft.convertedOrderId) return { ...base, detail: 'Paid, make the order', label: 'To do', tone: 'purple', needsAction: true };
       const finished = /deliver|complete|collect|cancel|refund/i.test(order?.status ?? '') && !/out for delivery|delivery confirmation/i.test(order?.status ?? '');
-      const ready = shortDate(order?.fulfillmentEffectiveEta);
+      const ready = shortLiteDate(order?.fulfillmentEffectiveEta);
       return { ...base, detail: !order ? 'Order made' : finished || !ready ? order.status : `Ready by ${ready}`, label: 'Paid', tone: 'verified', needsAction: false };
     }
-    if (status === 'awaiting_payment') return { ...base, detail: `Link made ${shortDate(draft.createdAt)}`, label: 'Waiting', tone: 'awaiting', needsAction: false };
+    if (status === 'awaiting_payment') return { ...base, detail: (draft.customerName?.trim() && draft.billNote?.trim().split('\n')[0]) || 'Not paid yet', label: 'Waiting', tone: 'awaiting', needsAction: false };
     if (status === 'expired') return { ...base, detail: 'The payment link ran out', label: 'Expired', tone: 'closed', needsAction: false };
-    return { ...base, detail: status === 'rejected' ? 'Payment not found' : 'Link turned off', label: 'Closed', tone: 'closed', needsAction: false };
-  }).sort((a, b) => Number(b.needsAction) - Number(a.needsAction) || b.createdAtMs - a.createdAtMs);
+    if (status === 'rejected') return { ...base, detail: 'Payment not found', label: 'Not found', tone: 'rejected', needsAction: false };
+    return { ...base, detail: 'Link turned off', label: 'Closed', tone: 'closed', needsAction: false };
+  });
 }
 
 /** Money confirmed since Monday. */

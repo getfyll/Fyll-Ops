@@ -3622,7 +3622,7 @@ export default function PartnersScreen() {
                     <Text style={{ color: colors.text.tertiary, fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 }}>
                       Details
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                    <View>
                       <View
                         style={{
                           width: 58,
@@ -3648,8 +3648,9 @@ export default function PartnersScreen() {
                           <Wrench size={22} color={colors.text.tertiary} strokeWidth={1.8} />
                         )}
                       </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={{ color: colors.text.primary, fontSize: 13, lineHeight: 20 }} numberOfLines={3}>
+                      <View style={{ height: 1, backgroundColor: colors.border.light, marginVertical: 14 }} />
+                      <View style={{ minWidth: 0 }}>
+                        <Text style={{ color: colors.text.primary, fontSize: 13, lineHeight: 20 }}>
                           {activeMobileJob.notes || activeMobileJob.documentName || 'No notes or attachment added.'}
                         </Text>
                         {activeMobileJob.documentUrl ? (
