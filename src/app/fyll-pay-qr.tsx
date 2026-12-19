@@ -98,10 +98,10 @@ export default function FyllPayQrScreen() {
   const url = useMemo(() => {
     if (!businessSlug) return '';
     const origin = getPaymentLinkOrigin();
-    // Live QR codes open Fyll Pay: pay.fyll.app/pay/<slug>, with ?a= for a fixed amount.
+    // Live QR codes open Fyll Pay: pay.fyll.app/<slug>, with ?a= for a fixed amount.
     if (origin === FYLL_PAYMENT_ORIGIN) {
       const slug = businessSlug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
-      return `${FYLL_PAY_ORIGIN}/pay/${slug}${fixedAmount > 0 ? `?a=${Math.round(fixedAmount)}` : ''}`;
+      return `${FYLL_PAY_ORIGIN}/${slug}${fixedAmount > 0 ? `?a=${Math.round(fixedAmount)}` : ''}`;
     }
     return `${origin}${buildFyllPayPath(businessSlug, fixedAmount > 0 ? fixedAmount : null, { onPaymentHost: origin === FYLL_PAYMENT_ORIGIN })}`;
   }, [businessSlug, fixedAmount]);

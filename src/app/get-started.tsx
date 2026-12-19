@@ -5,12 +5,13 @@ import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { Check, ChevronLeft, CreditCard, Package, ShoppingCart, Store, type LucideIcon } from 'lucide-react-native';
+import { Check, ChevronLeft, CreditCard, LayoutGrid, Package, Store, type LucideIcon } from 'lucide-react-native';
+import { planForGoals, toggleGoal, type StartGoal } from '@/lib/start-goals';
 import useAuthStore from '@/lib/state/auth-store';
 import { formatCurrency, SOCIAL_CHECKOUT_EXPIRY_MS, type BankAccount, type SocialCheckoutDraft } from '@/lib/state/fyll-store';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
-import { saveAppMode, type AppMode } from '@/lib/app-mode';
+import { saveAppMode } from '@/lib/app-mode';
 import { mergeBusinessData } from '@/lib/business-data';
 import { isNigerianMobile, normalizeNigerianPhone } from '@/lib/nigerian-phone';
 import { composeBillNote, readBill, readMoney, type DeliveryMode } from '@/lib/bill-draft';
@@ -46,15 +47,13 @@ const wordmark = require('../../assets/fyll-wordmark-thick-light.png');
 const STEPS = 5;
 type Step = 1 | 2 | 3 | 4 | 5;
 
-type StartGoal = 'pay' | 'stock' | 'orders' | 'shop';
+// Fyll grows with you: what they tick decides which tools they start with (src/lib/start-goals.ts).
 const START_OPTIONS: { key: StartGoal; title: string; sub: string; Icon: LucideIcon }[] = [
   { key: 'pay', title: 'Get paid by customers', sub: 'Make bills and payment links, keep a record of every sale', Icon: CreditCard },
+  { key: 'shop', title: 'Sell online', sub: 'A shop link customers can order from', Icon: Store },
   { key: 'stock', title: 'Keep track of my stock', sub: 'Know what you have and what is running low', Icon: Package },
-  { key: 'orders', title: 'Manage orders and delivery', sub: 'Follow each order from paid to delivered', Icon: ShoppingCart },
-  { key: 'shop', title: 'Open an online shop', sub: 'A shop link customers can order from', Icon: Store },
+  { key: 'all', title: 'Run everything', sub: 'Orders, delivery, stock, team, money, the full Fyll Ops', Icon: LayoutGrid },
 ];
-// "Get paid" starts in Fyll Lite; the rest need Fyll Ops.
-const MODE_FOR_GOAL: Record<StartGoal, AppMode> = { pay: 'lite', stock: 'full', orders: 'full', shop: 'full' };
 
 const CATEGORIES = ['Skincare', 'Accessories', 'Fashion', 'Food and drink', 'Beauty', 'Something else'];
 const CHANNELS = ['Instagram', 'WhatsApp', 'Pop-ups and events', 'A website', 'In a shop'];
@@ -121,7 +120,7 @@ export default function GetStartedScreen() {
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   // 2 · Start with
-  const [goal, setGoal] = useState<StartGoal>('pay');
+  const [goals, setGoals] = useState<StartGoal[]>(['pay']);
   // 3 · Business
   const [businessName, setBusinessName] = useState<string>('');
   const [category, setCategory] = useState<string>('');
@@ -188,8 +187,9 @@ export default function GetStartedScreen() {
   const saveGoal = useMutation({
     mutationFn: async () => {
       if (!businessId) throw new Error('Your account is still loading. Try again in a moment.');
-      await saveAppMode(businessId, MODE_FOR_GOAL[goal]);
-      await mergeBusinessData(businessId, { startGoal: goal });
+      const plan = planForGoals(goals);
+      await saveAppMode(businessId, plan.appMode);
+      await mergeBusinessData(businessId, { startGoals: goals, enabledFeatures: plan.enabledFeatures });
     },
     onSuccess: () => next(3),
     onError: (err) => fail(err instanceof Error ? err.message : 'Could not save that.'),
@@ -297,13 +297,13 @@ export default function GetStartedScreen() {
   );
 
   const optionCard = (option: (typeof START_OPTIONS)[number]) => {
-    const on = goal === option.key;
+    const on = goals.includes(option.key);
     return (
       <Pressable
         key={option.key}
-        accessibilityRole="radio"
+        accessibilityRole="checkbox"
         accessibilityState={{ checked: on }}
-        onPress={() => setGoal(option.key)}
+        onPress={() => setGoals((current) => toggleGoal(current, option.key))}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1.5, borderColor: on ? C.lime : 'rgba(255,255,255,0.08)', backgroundColor: on ? C.limeWash : C.raised }}
       >
         <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.lime : 'rgba(255,255,255,0.07)' }}>
@@ -320,7 +320,9 @@ export default function GetStartedScreen() {
           </View>
           <Text style={{ color: C.muted, fontSize: 13.5, lineHeight: 19 }}>{option.sub}</Text>
         </View>
-        <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? C.lime : 'rgba(255,255,255,0.25)', backgroundColor: on ? C.lime : 'transparent' }} />
+        <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? C.lime : 'rgba(255,255,255,0.25)', backgroundColor: on ? C.lime : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+          {on ? <Check size={14} color={C.limeInk} strokeWidth={3} /> : null}
+        </View>
       </Pressable>
     );
   };
@@ -343,8 +345,8 @@ export default function GetStartedScreen() {
     if (step === 2) {
       return (
         <>
-          {heading('What do you want\nto start with?', 'Pick one. You can turn on the rest any time, nothing is locked.')}
-          <View accessibilityRole="radiogroup" style={{ gap: 10 }}>{START_OPTIONS.map(optionCard)}</View>
+          {heading('What do you want\nto start with?', 'Tick what you need now. Fyll grows with you: turn on more any time in Settings.')}
+          <View style={{ gap: 10 }}>{START_OPTIONS.map(optionCard)}</View>
         </>
       );
     }

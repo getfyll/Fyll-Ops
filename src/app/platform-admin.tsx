@@ -40,6 +40,7 @@ import { useSettingsBack } from '@/lib/useSettingsBack';
 import { buildFounderAccessLink } from '@/lib/fyll-app-url';
 import {
   FYLL_DELIVERY_CONFIRMATION_ORIGIN,
+  FYLL_PAY_ORIGIN,
   FYLL_PAYMENT_ORIGIN,
   FYLL_RETURNS_ORIGIN,
   FYLL_TRACKING_ORIGIN,
@@ -626,7 +627,9 @@ export default function PlatformAdminScreen() {
       setBusinessNameError('Business name, company name, and public username are required.');
       return;
     }
-    if (isReservedHandle(nextHandle)) {
+    // A business that already has one (Glow by Amaka has "admin") keeps it.
+    const currentHandle = (storefrontHandle ?? selectedBusiness.business_slug ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    if (isReservedHandle(nextHandle) && nextHandle !== currentHandle) {
       setBusinessNameError(`"${nextHandle}" is used by Fyll's own pages. Pick another public username.`);
       return;
     }
@@ -1067,7 +1070,7 @@ export default function PlatformAdminScreen() {
     const publicLinks = publicUsername
       ? [
           { label: 'Storefront', url: `https://${publicUsername}.${STOREFRONT_PRIMARY_DOMAIN}`, canOpen: true, templateFor: null },
-          { label: 'Bill link', url: `${FYLL_PAYMENT_ORIGIN}/${publicUsername}/bill/BILL-CODE`, canOpen: false, templateFor: 'bill' },
+          { label: 'Bill link', url: `${FYLL_PAY_ORIGIN}/${publicUsername}/BILL-CODE`, canOpen: false, templateFor: 'bill' },
           { label: 'Returns', url: `${FYLL_RETURNS_ORIGIN}/${publicUsername}`, canOpen: true, templateFor: null },
           { label: 'Delivery confirmation', url: `${FYLL_DELIVERY_CONFIRMATION_ORIGIN}/${publicUsername}/ORDER-CODE`, canOpen: false, templateFor: 'order' },
           { label: 'Order tracking', url: `${FYLL_TRACKING_ORIGIN}/${publicUsername}/TRACKING-CODE`, canOpen: false, templateFor: 'order' },

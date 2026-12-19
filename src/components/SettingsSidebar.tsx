@@ -1,3 +1,4 @@
+import { LegalFooter } from '@/components/LegalFooter';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -124,7 +125,9 @@ export function SettingsSidebar() {
         })}
       </ScrollView>
 
-      <Text style={{ color: colors.text.muted, fontSize: 12.5, paddingHorizontal: 28, paddingTop: 12 }}>Need help? support@fyll.app</Text>
+      <View style={{ paddingHorizontal: 18, paddingTop: 14 }}>
+        <LegalFooter product="Ops" dark={colors.bg.primary === '#111111'} color={colors.text.muted} hoverColor={colors.text.secondary} align="left" />
+      </View>
     </View>
   );
 }

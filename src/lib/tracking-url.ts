@@ -1,5 +1,6 @@
 import {
   FYLL_DELIVERY_CONFIRMATION_ORIGIN,
+  FYLL_PAY_ORIGIN,
   FYLL_PAYMENT_ORIGIN,
   FYLL_RETURNS_ORIGIN,
   FYLL_TRACKING_ORIGIN,
@@ -143,6 +144,13 @@ export const buildSocialCheckoutUrl = ({
   businessSlug?: string | null;
   code: string;
 }) => {
+  // Live bills open on Fyll Pay: pay.fyll.app/<business>/<CODE> (the long form always asks for the
+  // customer's details). A local copy keeps its own bill page so it can be tested.
+  if (origin === FYLL_PAYMENT_ORIGIN) {
+    const slug = slugifyBusinessName(businessSlug || businessName || '');
+    const normalizedCode = encodeURIComponent(code.trim().toUpperCase());
+    return slug ? `${FYLL_PAY_ORIGIN}/${slug}/${normalizedCode}` : `${FYLL_PAY_ORIGIN}/p/${normalizedCode}`;
+  }
   return `${origin}${buildSocialCheckoutPath({ businessName, businessSlug, code })}`;
 };
 

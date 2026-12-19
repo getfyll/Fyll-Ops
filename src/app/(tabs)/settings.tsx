@@ -1,9 +1,11 @@
+import { openBusinessConsole } from '@/components/home/BusinessConsoleCard';
+import { LegalFooter } from '@/components/LegalFooter';
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { useFyllPrintQueueCount } from '@/lib/useFyllPrintQueueCount';
 import { View, Text, Pressable, ScrollView, TextInput, Alert, Switch, Platform, Modal, Dimensions, ActivityIndicator, type GestureResponderEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Briefcase, Trash2, Edit2, Check, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ArrowLeft, Package, ShoppingCart, Tag, RotateCcw, Info, CreditCard, Truck, Wrench, Users, Moon, Sun, Laptop, LogOut, Shield, Building2, AlertTriangle, UserCircle, Upload, FileText, BarChart3, TrendingUp, Zap, Search, Sparkles, ListTodo, Bell, BellOff, Boxes, Clock3, Plus, MoreVertical, Megaphone, Printer, Copy, Link2, Landmark, Store, Mail, LayoutGrid, Award, MessageCircle } from 'lucide-react-native';
+import { Briefcase, Trash2, Edit2, Check, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ArrowLeft, Package, ShoppingCart, Tag, RotateCcw, Info, CreditCard, Truck, Wrench, Users, Moon, Sun, Laptop, LogOut, Shield, Building2, AlertTriangle, UserCircle, Upload, FileText, BarChart3, TrendingUp, Zap, Search, Sparkles, ListTodo, Bell, BellOff, Boxes, Clock3, Plus, MoreVertical, Megaphone, Printer, Copy, Link2, Landmark, Store, Mail, LayoutGrid, Award, MessageCircle, ExternalLink } from 'lucide-react-native';
 import { MilestoneReplay } from '@/components/milestones/MilestoneReplay';
 import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
@@ -4610,6 +4612,9 @@ export default function SettingsScreen() {
       { id: 'team-members', title: 'Team Members', description: 'Roles and permissions', icon: <Shield size={18} color="#EF4444" strokeWidth={2} />, rightText: `${teamMembers.length}`, onPress: () => openSettingsPanel('team', '/team?from=settings') },
       { id: 'invitations', title: 'Invitations', description: 'VIP access, invite limits, history', icon: <Shield size={18} color="#F59E0B" strokeWidth={2} />, onPress: () => openSettingsPanel('invitations', '/invitations?from=settings') },
     ] : []),
+    ...(currentUser?.role === 'admin' ? [
+      { id: 'business-console', title: 'Fyll Business console', description: 'Manage all your businesses at business.fyll.app', icon: <ExternalLink size={18} color="#65A30D" strokeWidth={2} />, onPress: openBusinessConsole },
+    ] : []),
     ...(canUseTasks ? [
       { id: 'tasks', title: 'Tasks', description: 'Assign work, due dates, recurring ops', icon: <ListTodo size={18} color="#2563EB" strokeWidth={2} />, onPress: () => openSettingsPanel('tasks', '/tasks') },
     ] : []),
@@ -4704,6 +4709,12 @@ export default function SettingsScreen() {
         break;
       case 'announcements':
         router.push('/announcements/setup' as never);
+        break;
+      case 'storefront':
+        openSettingsPanel('storefront-settings', '/storefront-settings?from=settings');
+        break;
+      case 'threads':
+        router.push('/threads' as never);
         break;
     }
   };
@@ -5810,6 +5821,7 @@ export default function SettingsScreen() {
           ...(isMobile ? [{ key: 'services', title: 'Services', detail: 'What you do, prices and deposits', Icon: Briefcase, onPress: () => router.push('/(tabs)/services') }] : []),
           { key: 'business', title: 'Your business', detail: 'Name, logo and WhatsApp number', Icon: Building2, onPress: () => openSettingsPanel('business-settings', '/business-settings?from=settings') },
           { key: 'team', title: 'Team', detail: 'People who take bookings', Icon: Users, onPress: () => router.push('/team') },
+          ...(userRole === 'admin' ? [{ key: 'business-console', title: 'Fyll Business console', detail: 'Manage all your businesses at business.fyll.app', Icon: ExternalLink, onPress: openBusinessConsole }] : []),
           { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
           { key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') },
           { key: 'log-out', title: 'Log out', detail: 'Sign out of this device', Icon: LogOut, onPress: handleLogout },
@@ -5825,6 +5837,7 @@ export default function SettingsScreen() {
           { key: 'business', title: 'Your business', detail: 'Name, logo and WhatsApp number', Icon: Building2, onPress: () => openSettingsPanel('business-settings', '/business-settings?from=settings') },
           { key: 'bank', title: 'Bank accounts', detail: 'Where customers pay you', Icon: Landmark, onPress: () => openSettingsPanel('payment-accounts', { pathname: '/payment-accounts', params: { from: 'settings' } }) },
           { key: 'products', title: 'Products', detail: 'What you sell, saved from your bills', Icon: Package, onPress: () => router.push('/lite-products' as never) },
+          ...(userRole === 'admin' ? [{ key: 'business-console', title: 'Fyll Business console', detail: 'Manage all your businesses at business.fyll.app', Icon: ExternalLink, onPress: openBusinessConsole }] : []),
           { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
           { key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') },
           { key: 'log-out', title: 'Log out', detail: 'Sign out of this device', Icon: LogOut, onPress: handleLogout },
@@ -6682,6 +6695,10 @@ export default function SettingsScreen() {
               showDivider={false}
             />
             </View>
+          </View>
+
+          <View style={{ marginTop: 28 }}>
+            <LegalFooter product={isServices ? 'Services' : 'Ops'} dark={settingsPalette.isDark} color={settingsPalette.faint} hoverColor={settingsPalette.muted} />
           </View>
 
           <View className="h-8" />

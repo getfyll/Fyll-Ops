@@ -1,3 +1,4 @@
+import { BusinessConsoleCard } from '@/components/home/BusinessConsoleCard';
 import React, { useMemo } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -80,6 +81,7 @@ export function LiteHome() {
             onEmptyPress={loadFailed ? () => { void billsQuery.refetch(); } : undefined}
             onOpen={(id) => router.push(`/social-checkout/${id}` as never)}
           />
+          <BusinessConsoleCard />
         </ScrollView>
       </SafeAreaView>
     </View>

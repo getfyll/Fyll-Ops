@@ -55,6 +55,55 @@
   ],
   "redirects": [
     {
+      "source": "/:slug((?!(?:q|checkout)\\b)[a-z0-9]+)/bill/:code([23456789ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{10})",
+      "has": [
+        {
+          "type": "host",
+          "value": "payment.fyll.app"
+        }
+      ],
+      "destination": "https://pay.fyll.app/:slug/:code",
+      "permanent": false
+    },
+    {
+      "source": "/:slug((?!(?:q|checkout)\\b)[a-z0-9]+)/checkout/:code([23456789ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{10})",
+      "has": [
+        {
+          "type": "host",
+          "value": "payment.fyll.app"
+        }
+      ],
+      "destination": "https://pay.fyll.app/:slug/:code",
+      "permanent": false
+    },
+    {
+      "source": "/:slug((?!(?:q|checkout)\\b)[a-z0-9]+)/:code([23456789ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{10})",
+      "has": [
+        {
+          "type": "host",
+          "value": "payment.fyll.app"
+        }
+      ],
+      "destination": "https://pay.fyll.app/:slug/:code",
+      "permanent": false
+    },
+    {
+      "source": "/checkout",
+      "has": [
+        {
+          "type": "host",
+          "value": "payment.fyll.app"
+        },
+        {
+          "type": "query",
+          "key": "code",
+          "value": "(?<code>[23456789ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz]{10})"
+        }
+      ],
+      "destination": "https://pay.fyll.app/p/:code",
+      "permanent": false
+    },
+    {
       "source": "/:slug((?!(?:q|checkout)\\b)[a-z0-9]+)/pay",
       "has": [
         {
@@ -67,7 +116,7 @@
           "value": "(?<amount>[0-9]+).*"
         }
       ],
-      "destination": "https://pay.fyll.app/pay/:slug?a=:amount",
+      "destination": "https://pay.fyll.app/:slug?a=:amount",
       "permanent": false
     },
     {
@@ -78,7 +127,7 @@
           "value": "payment.fyll.app"
         }
       ],
-      "destination": "https://pay.fyll.app/pay/:slug",
+      "destination": "https://pay.fyll.app/:slug",
       "permanent": false
     },
     {
@@ -94,7 +143,7 @@
           "value": "(?<amount>[0-9]+).*"
         }
       ],
-      "destination": "https://pay.fyll.app/pay/:slug?a=:amount",
+      "destination": "https://pay.fyll.app/:slug?a=:amount",
       "permanent": false
     },
     {
@@ -105,7 +154,7 @@
           "value": "payment.fyll.app"
         }
       ],
-      "destination": "https://pay.fyll.app/pay/:slug",
+      "destination": "https://pay.fyll.app/:slug",
       "permanent": false
     },
     {

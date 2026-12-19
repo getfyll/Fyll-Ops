@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { planForGoals, toggleGoal } from '../src/lib/start-goals';
 import { greetingFor, groupLiteRows, type LiteRow } from '../src/lib/lite-rows';
 
 const now = new Date(2026, 11, 17, 15, 0);
@@ -134,5 +135,51 @@ describe('lite products', () => {
     expect(soldLabel(0)).toBe('Not sold yet');
     expect(soldLabel(1)).toBe('Sold once');
     expect(soldLabel(14)).toBe('Sold 14×');
+  });
+});
+
+describe('start goals (Fyll grows with you)', () => {
+  test('only "Get paid" starts in Fyll Lite', () => {
+    expect(planForGoals(['pay'])).toEqual({ appMode: 'lite', enabledFeatures: {} });
+    expect(planForGoals([])).toEqual({ appMode: 'lite', enabledFeatures: {} });
+  });
+  test('"Run everything" is the full Fyll Ops with every tool on', () => {
+    expect(planForGoals(['all'])).toEqual({ appMode: 'full', enabledFeatures: {} });
+  });
+  test('"Sell online" starts with the storefront on and the extras off', () => {
+    const plan = planForGoals(['shop']);
+    expect(plan.appMode).toBe('full');
+    expect(plan.enabledFeatures.storefront).toBe(true);
+    expect(plan.enabledFeatures.delivery).toBe(false);
+    expect(plan.enabledFeatures.finance).toBe(false);
+  });
+  test('"Track stock" hides the storefront too', () => {
+    expect(planForGoals(['stock', 'pay']).enabledFeatures.storefront).toBe(false);
+  });
+  test('"Run everything" and the focused picks exclude each other', () => {
+    expect(toggleGoal(['pay', 'shop'], 'all')).toEqual(['all']);
+    expect(toggleGoal(['all'], 'stock')).toEqual(['stock']);
+    expect(toggleGoal(['pay', 'shop'], 'pay')).toEqual(['shop']);
+  });
+});
+
+import { pickToolSuggestion } from '../src/lib/tool-suggestions';
+import { DEFAULT_BUSINESS_FEATURE_ACCESS } from '../src/lib/feature-access';
+
+describe('turn this on suggestions', () => {
+  const all = { ...DEFAULT_BUSINESS_FEATURE_ACCESS };
+  const off = { ...all, storefront: false, delivery: false, tasks: false };
+  const none = new Set<string>();
+  test('suggests nothing for a new business', () => {
+    expect(pickToolSuggestion({ orders: 0, products: 0, customers: 0, team: 1 }, off, all, none)).toBeNull();
+  });
+  test('suggests the shop once there are enough products', () => {
+    expect(pickToolSuggestion({ orders: 0, products: 12, customers: 0, team: 1 }, off, all, none)?.key).toBe('storefront');
+  });
+  test('skips dismissed, already-on and Fyll-blocked tools', () => {
+    const stats = { orders: 25, products: 12, customers: 0, team: 1 };
+    expect(pickToolSuggestion(stats, off, all, new Set(['storefront']))?.key).toBe('delivery');
+    expect(pickToolSuggestion(stats, all, all, none)).toBeNull();
+    expect(pickToolSuggestion(stats, off, { ...all, storefront: false, delivery: false }, none)).toBeNull();
   });
 });

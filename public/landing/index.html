@@ -648,6 +648,10 @@ section[id] { scroll-margin-top: 110px; }
 .bf-cols a, .bf-cols span { color: rgba(255,255,255,.65); transition: color .25s; }
 .bf-cols a:hover { color: var(--lime); }
 .bf-base { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-block: 28px calc(28px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid rgba(255,255,255,.1); color: rgba(255,255,255,.55); font-size: 14px; }
+.bf-left { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
+.bf-legal { display: flex; gap: 20px; }
+.bf-legal a { color: rgba(255,255,255,.55); transition: color .25s; }
+.bf-legal a:hover { color: var(--lime); }
 .totop { color: #fff; font-weight: 600; display: inline-flex; gap: 8px; }
 .totop span { transition: translate .4s var(--spring); }
 .totop:hover span { translate: 0 -3px; }
@@ -2035,11 +2039,12 @@ section[id] { scroll-margin-top: 110px; }
     <div class="bf-cols">
       <div><h4>Products</h4><ul><li><a href="#features">Fyll Ops</a></li><li><a href="https://fyll.store">Fyll Storefront</a></li><li><a href="#products">Fyll Checkout</a></li><li><a href="https://reviews.fyll.store/">Fyll Reviews</a></li></ul></div>
       <div><h4>For businesses</h4><ul><li><a href="https://dashboard.fyll.app/login">Log in</a></li><li><a href="https://dashboard.fyll.app/request-invite">Get started</a></li><li><a href="https://dashboard.fyll.app/login?signup=1">Sign up with a code</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#how">How it works</a></li><li><a href="#faq">FAQ</a></li><li><a href="/tools/">Free tools</a></li></ul></div>
-      <div><h4>For customers</h4><ul><li><a href="https://track.fyll.app">Track an order</a></li><li><a href="https://returns.fyll.app">Start a return</a></li><li><a href="https://fyll.store">Shop Fyll stores</a></li></ul><h4 style="margin-top:32px">Contact</h4><ul><li><span style="user-select:all">getfyll@gmail.com</span></li></ul></div>
+      <div><h4>For customers</h4><ul><li><a href="https://track.fyll.app">Track an order</a></li><li><a href="https://returns.fyll.app">Start a return</a></li><li><a href="https://fyll.store">Shop Fyll stores</a></li></ul><h4 style="margin-top:32px">Contact</h4><ul><li><span style="user-select:all">getfyll@gmail.com</span></li></ul><h4 style="margin-top:32px">Legal</h4><ul><li><a href="/privacy">Privacy policy</a></li><li><a href="/terms">Terms of service</a></li><li><a href="/support">Support</a></li></ul></div>
     </div>
   </div>
   <div class="wrap bf-base">
-    <span>© 2026 Fyll Technologies. Empowering the future of African businesses.</span>
+    <div class="bf-left"><span>© 2026 Fyll Technologies. Empowering the future of African businesses.</span>
+    <nav class="bf-legal" aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Support</a></nav></div>
     <a href="#top" class="totop">Back to top <span aria-hidden="true">↑</span></a>
   </div>
 </footer>

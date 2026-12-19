@@ -1,3 +1,4 @@
+import { LegalFooter } from '@/components/LegalFooter';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -42,6 +43,9 @@ export function LiteMore({ rows }: { rows: LiteMoreRow[] }) {
           </View>
           <AppearanceCard />
           <AppModeCard />
+          <View style={{ paddingTop: 16, paddingBottom: 8 }}>
+            <LegalFooter product="Lite" dark={palette.isDark} color={palette.faint} hoverColor={palette.muted} />
+          </View>
         </ScrollView>
       </SafeAreaView>
     </View>

@@ -1,3 +1,4 @@
+import { BusinessConsoleCard } from '@/components/home/BusinessConsoleCard';
 import React, { useMemo } from 'react';
 import { ImageBackground, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -106,6 +107,7 @@ export function ServicesHome() {
               <ServicesButton label="New booking" Icon={Plus} onPress={newBooking} />
             </View>
           )}
+          <BusinessConsoleCard />
           {body}
         </ScrollView>
       </SafeAreaView>

@@ -35,9 +35,8 @@ export const FYLL_TRACKING_ORIGIN = `https://${TRACKING_PRIMARY_DOMAIN}`;
 export const FYLL_RETURNS_ORIGIN = `https://${RETURNS_PRIMARY_DOMAIN}`;
 export const FYLL_DELIVERY_CONFIRMATION_ORIGIN = `https://${DELIVERY_CONFIRMATION_PRIMARY_DOMAIN}`;
 export const FYLL_PAYMENT_ORIGIN = `https://${PAYMENT_PRIMARY_DOMAIN}`;
-// Fyll Pay: in-person payments. A business's QR page lives at /pay/<slug>.
-// payment.fyll.app keeps bills (they collect delivery details) and quotes, and forwards
-// its old business pay links here (vercel.json).
+// Fyll Pay: where customers pay. Bills open at /<slug>/<CODE>, a business's QR page at /<slug>.
+// payment.fyll.app now only serves quotes, and forwards its old bill and pay links here (vercel.json).
 export const FYLL_PAY_ORIGIN = 'https://pay.fyll.app';
 
 // Exact Expo route names: never treat an entire customer hostname as permission

@@ -37,6 +37,11 @@ describe('customer portal isolation', () => {
       origin: 'https://payment.fyll.app',
       businessSlug: 'bloomingblends',
       code: 'sc-123',
-    })).toBe('https://payment.fyll.app/bloomingblends/bill/SC-123');
+    })).toBe('https://pay.fyll.app/bloomingblends/SC-123');
+    expect(buildSocialCheckoutUrl({
+      origin: 'http://localhost:8081',
+      businessSlug: 'bloomingblends',
+      code: 'sc-123',
+    })).toBe('http://localhost:8081/bloomingblends/bill/SC-123');
   });
 });

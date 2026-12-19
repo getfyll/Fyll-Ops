@@ -1,22 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banknote, ClipboardList, FileText, Info, Megaphone, Printer, RotateCcw, Truck } from 'lucide-react-native';
+import { Banknote, ClipboardList, FileText, Info, Megaphone, MessageSquare, Printer, RotateCcw, Store, Truck } from 'lucide-react-native';
 import { useFonts, BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FYLL_LIME, FYLL_LIME_INK, MoneyText, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
-import { supabase } from '@/lib/supabase';
 import useAuthStore from '@/lib/state/auth-store';
 import useFyllStore from '@/lib/state/fyll-store';
 import { getFyllPrintQueue } from '@/lib/fyll-print-queue';
-import { normalizeMerchantFeatureSwitches, type BusinessFeatureKey } from '@/lib/feature-access';
+import { type BusinessFeatureKey } from '@/lib/feature-access';
+import { setMerchantFeature } from '@/lib/business-features';
 import { AppModeCard } from '@/components/lite/AppModeCard';
 import { LimeToggle } from '@/components/settings/LimeToggle';
 
-export type FeatureRowKey = 'delivery' | 'returns' | 'fyllPrint' | 'tasks' | 'cases' | 'finance' | 'announcements';
+export type FeatureRowKey = 'storefront' | 'delivery' | 'returns' | 'fyllPrint' | 'tasks' | 'cases' | 'finance' | 'announcements' | 'threads';
 
 const FEATURES: { key: FeatureRowKey; name: string; what: string; Icon: typeof Truck }[] = [
+  { key: 'storefront', name: 'Storefront', what: 'Your online shop link', Icon: Store },
   { key: 'delivery', name: 'Delivery', what: 'Dispatch, confirmations and fulfillment timelines', Icon: Truck },
   { key: 'returns', name: 'Returns', what: 'Return requests and pickups', Icon: RotateCcw },
   { key: 'fyllPrint', name: 'Fyll Print', what: 'Labels and packing slips', Icon: Printer },
@@ -24,6 +25,7 @@ const FEATURES: { key: FeatureRowKey; name: string; what: string; Icon: typeof T
   { key: 'cases', name: 'Cases', what: 'Customer issues and follow-ups', Icon: FileText },
   { key: 'finance', name: 'Finance', what: 'Expenses and procurement', Icon: Banknote },
   { key: 'announcements', name: 'Announcements', what: 'Simple updates to customers', Icon: Megaphone },
+  { key: 'threads', name: 'Threads', what: 'Team chat on orders and cases', Icon: MessageSquare },
 ];
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
@@ -95,15 +97,7 @@ export function FeaturesSettings({ onConfigure }: { onConfigure: (feature: Featu
     setSavingKey(key);
     setError('');
     try {
-      const { data: row, error: readError } = await supabase.from('businesses').select('data').eq('id', businessId).maybeSingle();
-      if (readError) throw readError;
-      const existing = (row?.data as Record<string, unknown> | null) ?? {};
-      const switches = { ...normalizeMerchantFeatureSwitches(existing.enabledFeatures), [key]: value };
-      const { error: writeError } = await supabase
-        .from('businesses')
-        .update({ data: { ...existing, enabledFeatures: switches } })
-        .eq('id', businessId);
-      if (writeError) throw writeError;
+      await setMerchantFeature(businessId, key, value);
       await queryClient.invalidateQueries({ queryKey: ['businessSettings'] });
     } catch {
       setError('Could not save that change. Please try again.');
