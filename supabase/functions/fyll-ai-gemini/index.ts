@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { GoogleGenerativeAI } from 'npm:@google/generative-ai@0.24.1'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const sanitizeEnvValue = (value: string | undefined | null) => (
   (value ?? '')
@@ -95,6 +96,14 @@ serve(async (req) => {
 
   if (!GEMINI_API_KEY) {
     return jsonResponse(500, { error: 'Fyll AI is missing its private Gemini key.' })
+  }
+
+  // The public key alone passes the gateway, so check there is a real signed-in person.
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+  const auth = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } })
+  const { data: caller } = await auth.auth.getUser(token)
+  if (!caller?.user) {
+    return jsonResponse(401, { error: 'Sign in again to use Fyll AI.' })
   }
 
   try {
