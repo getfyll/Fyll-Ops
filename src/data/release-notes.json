@@ -1,6 +1,45 @@
 {
   "releases": [
     {
+      "version": "2.15.0",
+      "date": "2026-12-21T19:00:00Z",
+      "features": [
+        {
+          "icon": "zap",
+          "title": "Print from where you are",
+          "body": "When labels are waiting in Fyll Print, a lime \"to print\" button shows on Home, Orders and Inventory. Tap it to print or download without hunting for the queue."
+        },
+        {
+          "icon": "package",
+          "title": "Faster label printing",
+          "body": "Print straight to a Bluetooth label printer from the app, or from Chrome or Edge on the web. Add labels to the queue from any order or product page, and print them all in one go. Product labels now have a barcode."
+        },
+        {
+          "icon": "home",
+          "title": "Fyll Lite",
+          "body": "A simpler Fyll for bills, orders and customers. Write a bill as one note, share the link, and it becomes an order once it's paid. Switch between Fyll Lite and Fyll Ops in Settings."
+        },
+        {
+          "icon": "share",
+          "title": "Send a receipt picture",
+          "body": "Once you confirm a payment on the web, save the receipt as a picture or share it on WhatsApp."
+        },
+        {
+          "icon": "sparkles",
+          "title": "Switch business faster",
+          "body": "If you run more than one business, switch from the menu at the top of the web sidebar."
+        }
+      ],
+      "fixes": [
+        "Unread notifications now show as a number on the Fyll icon when you add the web app to your Home Screen.",
+        "Printing no longer gets stuck on iPhone.",
+        "Payment pages your customers see are cleaner and easier to read.",
+        "Customers can start a return with just their order number and email.",
+        "You now get an alert for a new bill payment even if the customer left no email.",
+        "Stronger protection for team roles, business access and Fyll AI."
+      ]
+    },
+    {
       "version": "2.14.0",
       "date": "2026-11-24T18:00:00Z",
       "features": [
