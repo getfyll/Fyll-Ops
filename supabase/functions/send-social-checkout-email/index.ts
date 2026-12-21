@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { renderPaymentEmail, splitBillNote } from './payment-email.ts'
 
 const sanitizeEnvValue = (value: string | undefined | null) => (
   (value ?? '')
@@ -31,12 +32,6 @@ const TRACKING_BASE_URL = 'https://track.fyll.app'
 // Public receipt pages (Fyll Pay). They open once the payment is confirmed.
 const RECEIPT_BASE_URL = 'https://pay.fyll.app/r'
 const ALLOWED_ORIGIN = sanitizeEnvValue(Deno.env.get('ALLOWED_ORIGIN')) || '*'
-const FYLL_WORDMARK_URL = APP_BASE_URL
-  ? new URL('/fyll-wordmark-email.png', APP_BASE_URL).toString()
-  : ''
-const FYLL_FIELD_EMAIL_URL = SUPABASE_URL
-  ? `${SUPABASE_URL.replace(/\/+$/, '')}/functions/v1/fyll-email-assets/field.svg`
-  : ''
 const BUSINESS_ASSETS_PUBLIC_BASE = SUPABASE_URL
   ? `${SUPABASE_URL.replace(/\/+$/, '')}/storage/v1/object/public/business-assets/`
   : ''
@@ -101,15 +96,6 @@ const getBusinessIdAliases = (value: string | null | undefined) => {
   if (!compact) return []
   return Array.from(new Set([value?.trim() ?? '', `biz-${compact}`].filter(Boolean)))
 }
-
-const escapeHtml = (value: string) => (
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-)
 
 const formatCurrency = (amount: unknown) => {
   const numeric = Number(amount) || 0
@@ -206,8 +192,6 @@ const buildTrackingUrl = ({
   return url.toString()
 }
 
-const renderNote = (value: string) => escapeHtml(value).replace(/\n/g, '<br />')
-
 const formatEmailDate = (value: string) => {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
@@ -276,526 +260,13 @@ const buildOrderEmailLines = ({
   return [...itemLines, ...serviceLines]
 }
 
-const renderOrderSummaryTable = ({
-  lines,
-  order,
-  fallbackAmount,
-}: {
-  lines: OrderEmailLine[]
-  order: Record<string, unknown> | null
-  fallbackAmount: number
-}) => {
-  const lineSubtotal = lines.reduce((sum, line) => sum + line.amount, 0)
-  const storedSubtotal = toNumber(order?.subtotal)
-  const servicesTotal = toArray(order?.services).reduce((sum, service) => sum + toNumber(service.price), 0)
-  const subtotal = lineSubtotal || storedSubtotal + servicesTotal
-  const deliveryFee = toNumber(order?.deliveryFee)
-  const additionalCharges = toNumber(order?.additionalCharges)
-  const additionalChargesNote = toTrimmedString(order?.additionalChargesNote)
-  const discountAmount = toNumber(order?.discountAmount)
-  const totalAmount = toNumber(order?.totalAmount) || fallbackAmount || subtotal + deliveryFee + additionalCharges - discountAmount
-  const safeLines = lines.length > 0
-    ? lines
-    : [{ name: 'Checkout payment', quantity: 1, amount: fallbackAmount }]
+// The real fyll artwork (assets/fyll-ink.png), served by the web app.
+const FYLL_LOGO_URL = `${(APP_BASE_URL || 'https://dashboard.fyll.app').replace(/\/+$/, '')}/fyll-ink-email.png`
+const CHECK_ICON_URL = `${(APP_BASE_URL || 'https://dashboard.fyll.app').replace(/\/+$/, '')}/email-check.png`
+const HELP_URL = 'https://fyll.app/support'
+const PRIVACY_URL = 'https://fyll.app/privacy'
 
-  const rows = safeLines.map((line) => `
-    <tr>
-      <td style="padding:14px 0;border-bottom:1px solid rgba(30,30,30,0.1);vertical-align:top;">
-        <div style="font-size:15.5px;font-weight:600;color:#1e1e1e;line-height:1.4;">${escapeHtml(line.name)}</div>
-        ${line.detail ? `<div style="font-size:13.5px;color:#6b6c63;line-height:1.4;margin-top:2px;">${escapeHtml(line.detail)}</div>` : ''}
-      </td>
-      <td align="center" style="padding:14px 10px;border-bottom:1px solid rgba(30,30,30,0.1);font-size:14px;color:#6b6c63;vertical-align:top;">${line.quantity}</td>
-      <td align="right" style="padding:14px 0;border-bottom:1px solid rgba(30,30,30,0.1);font-size:15.5px;font-weight:600;color:#1e1e1e;vertical-align:top;white-space:nowrap;">${escapeHtml(formatCurrency(line.amount))}</td>
-    </tr>
-  `).join('')
-
-  const summaryRows = [
-    subtotal > 0 ? ['Subtotal', formatCurrency(subtotal), false] : null,
-    deliveryFee > 0 ? ['Delivery', formatCurrency(deliveryFee), false] : null,
-    additionalCharges > 0 ? [additionalChargesNote || 'Add-ons', formatCurrency(additionalCharges), false] : null,
-    discountAmount > 0 ? ['Discount', `-${formatCurrency(discountAmount)}`, false] : null,
-    ['Total', formatCurrency(totalAmount), true],
-  ].filter(Boolean) as Array<[string, string, boolean]>
-
-  const summary = summaryRows.map(([label, value, isTotal]) => `
-    <tr>
-      <td colspan="2" align="right" style="padding:${isTotal ? '14px 12px 0 0' : '8px 12px 0 0'};font-size:${isTotal ? '16px' : '14px'};font-weight:${isTotal ? '600' : '400'};color:${isTotal ? '#1e1e1e' : '#6b6c63'};">${escapeHtml(label)}</td>
-      <td align="right" style="padding:${isTotal ? '14px 0 0' : '8px 0 0'};font-size:${isTotal ? '16px' : '14px'};font-weight:${isTotal ? '600' : '500'};color:#1e1e1e;white-space:nowrap;">${escapeHtml(value)}</td>
-    </tr>
-  `).join('')
-
-  const headStyle = 'padding:0 0 10px;font-size:12.5px;font-weight:600;color:#6b6c63;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid rgba(30,30,30,0.1);'
-  return `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">
-      <tr>
-        <th align="left" style="${headStyle}">Item</th>
-        <th align="center" style="${headStyle}padding:0 10px 10px;">Qty</th>
-        <th align="right" style="${headStyle}">Amount</th>
-      </tr>
-      ${rows}
-      ${summary}
-    </table>
-  `
-}
-
-const renderOrderCreatedEmail = ({
-  brandName,
-  brandLogoUrl,
-  firstName,
-  orderNumber,
-  paymentLabel,
-  ctaUrl,
-  orderSummaryHtml,
-}: {
-  brandName: string
-  brandLogoUrl?: string
-  firstName: string
-  orderNumber: string
-  paymentLabel: string
-  ctaUrl: string
-  orderSummaryHtml: string
-}) => {
-  const safeBrandName = escapeHtml(brandName)
-  const safeLogoUrl = brandLogoUrl ? escapeHtml(brandLogoUrl) : ''
-  const safeCtaUrl = escapeHtml(ctaUrl)
-  const safeFieldUrl = escapeHtml(FYLL_FIELD_EMAIL_URL)
-  const displayUrl = escapeHtml(ctaUrl.replace(/^https?:\/\//i, '').replace(/\/$/, ''))
-  const helpUrl = escapeHtml(new URL('/help', APP_BASE_URL).toString())
-  const privacyUrl = escapeHtml(new URL('/privacy', APP_BASE_URL).toString())
-  const brandInitial = escapeHtml(brandName.charAt(0).toUpperCase() || 'F')
-  const documentTitle = `Your order has been created: ${orderNumber}`
-  const preheader = `${brandName} has created your order. Track every step with your link.`
-  const logoMarkup = safeLogoUrl
-    ? `<img src="${safeLogoUrl}" alt="${safeBrandName}" width="48" height="48" style="display:block;width:48px;height:48px;border-radius:50%;object-fit:cover;border:3px solid #d5e057;box-sizing:border-box;" />`
-    : `<span style="display:block;width:42px;height:42px;line-height:42px;border-radius:50%;background:#ffffff;border:3px solid #d5e057;color:#1e1e1e;font-size:19px;font-weight:600;text-align:center;">${brandInitial}</span>`
-
-  return `
-    <!DOCTYPE html>
-    <html lang="en">
-      <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta name="color-scheme" content="light only" />
-        <meta name="supported-color-schemes" content="light only" />
-        <title>${escapeHtml(documentTitle)}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&amp;display=swap" rel="stylesheet" />
-        <style>
-          :root { color-scheme: light only; supported-color-schemes: light only; }
-          body, table, td, a { font-family:'DM Sans',-apple-system,'Segoe UI',system-ui,sans-serif; }
-          a:hover { color:#3f4a08 !important; }
-          @media only screen and (max-width:640px) {
-            .email-wrap { padding:18px 12px 28px !important; }
-            .email-card { border-radius:22px !important; }
-            .hero { height:200px !important; padding:26px 24px !important; }
-            .hero-brand { font-size:16px !important; }
-            .hero-title { font-size:30px !important; letter-spacing:-1px !important; }
-            .content { padding:28px 22px 30px !important; }
-            .ref-value { font-size:30px !important; letter-spacing:-1px !important; }
-            .date-cell { font-size:13px !important; }
-            .footer { padding:22px 22px 26px !important; }
-          }
-        </style>
-      </head>
-      <body style="margin:0;padding:0;background:#ffffff;color:#1e1e1e;-webkit-font-smoothing:antialiased;">
-        <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div>
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#ffffff;border-collapse:collapse;">
-          <tr>
-            <td class="email-wrap" align="center" style="padding:32px 20px 40px;">
-              <table role="presentation" class="email-card" width="640" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:640px;background:#ffffff;border:1px solid #e3e3de;border-radius:28px;overflow:hidden;box-shadow:0 20px 50px rgba(30,30,30,0.08);border-collapse:separate;">
-                <tr>
-                  <td class="hero" background="${safeFieldUrl}" valign="top" style="height:200px;padding:30px 36px;box-sizing:border-box;background-color:#3f4a08;background-image:linear-gradient(180deg,rgba(20,20,20,0.15),rgba(20,20,20,0.45)),url('${safeFieldUrl}');background-size:cover;background-position:center;">
-                    <table role="presentation" width="100%" height="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;height:100%;border-collapse:collapse;">
-                      <tr>
-                        <td valign="top">
-                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
-                            <tr>
-                              <td valign="middle">
-                                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
-                                  <tr>
-                                    <td valign="middle" style="padding-right:12px;">${logoMarkup}</td>
-                                    <td class="hero-brand" valign="middle" style="font-size:18px;font-weight:600;color:#ffffff;">${safeBrandName}</td>
-                                  </tr>
-                                </table>
-                              </td>
-                              <td align="right" valign="middle">
-                                <span style="display:inline-block;padding:8px 14px;border-radius:999px;background:rgba(20,20,20,0.35);border:1px solid rgba(255,255,255,0.2);color:#eef2c4;font-size:12.5px;font-weight:600;white-space:nowrap;"><span style="color:#d5e057;font-size:14px;line-height:0;">●</span>&nbsp;&nbsp;Order created</span>
-                              </td>
-                            </tr>
-                          </table>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td valign="bottom">
-                          <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
-                            <tr>
-                              <td valign="middle" style="padding-right:14px;">
-                                <span style="display:block;width:54px;height:54px;line-height:54px;border-radius:50%;background:#d5e057;color:#1e1e1e;font-size:29px;font-weight:600;text-align:center;box-shadow:0 0 0 8px rgba(213,224,87,0.22);">✓</span>
-                              </td>
-                              <td class="hero-title" valign="middle" style="font-family:'Bricolage Grotesque','Arial Black',sans-serif;font-weight:800;font-size:34px;letter-spacing:-1.2px;color:#ffffff;line-height:1;">Order created</td>
-                            </tr>
-                          </table>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-                <tr>
-                  <td class="content" style="padding:34px 40px 36px;">
-                    <p style="margin:0 0 22px;font-size:16.5px;line-height:1.6;color:#3a3b35;">Hi ${escapeHtml(firstName)},<br />${safeBrandName} has created your order from your confirmed payment. Follow every step from one link.</p>
-
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;table-layout:fixed;margin:0 0 22px;background:#f6f6f1;border:1px solid rgba(30,30,30,0.06);border-radius:20px;border-collapse:separate;">
-                      <tr>
-                        <td width="62%" valign="middle" style="width:62%;padding:20px 8px 20px 22px;vertical-align:middle;">
-                          <div style="font-size:12.5px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#6b6c63;margin-bottom:4px;">Order reference</div>
-                          <div class="ref-value" style="font-family:'Bricolage Grotesque','Arial Black',sans-serif;font-weight:800;font-size:34px;letter-spacing:-1.2px;line-height:1.1;color:#1e1e1e;word-break:break-all;">${escapeHtml(orderNumber)}</div>
-                        </td>
-                        <td class="date-cell" width="38%" align="right" valign="middle" style="width:38%;padding:20px 22px 20px 8px;font-size:14px;color:#6b6c63;line-height:1.5;text-align:right;vertical-align:middle;">Linked payment<br />${escapeHtml(paymentLabel)}</td>
-                      </tr>
-                    </table>
-
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 12px;border-collapse:separate;">
-                      <tr>
-                        <td align="center" bgcolor="#d5e057" style="height:58px;border-radius:999px;">
-                          <a href="${safeCtaUrl}" style="display:block;padding:17px 20px;color:#1e1e1e !important;font-size:17px;font-weight:600;text-decoration:none;line-height:24px;">Track your order&nbsp;&nbsp;→</a>
-                        </td>
-                      </tr>
-                    </table>
-                    <div style="margin:0 0 28px;text-align:center;font-size:13.5px;color:#6b6c63;line-height:1.45;">Or open <a href="${safeCtaUrl}" style="color:#5f6a00;font-weight:600;text-decoration:underline;word-break:break-all;">${displayUrl}</a></div>
-
-                    <div style="font-size:12.5px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#6b6c63;margin-bottom:12px;">Order summary</div>
-                    <div style="margin:0 0 24px;">${orderSummaryHtml}</div>
-
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#f6f6f1;border-radius:20px;border-collapse:separate;">
-                      <tr><td colspan="2" style="padding:22px 22px 14px;font-size:12.5px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#6b6c63;">What happens next</td></tr>
-                      <tr>
-                        <td valign="top" style="padding:0 14px 14px 22px;width:28px;"><span style="display:block;width:28px;height:28px;line-height:28px;border-radius:50%;background:#d5e057;color:#1e1e1e;font-size:13px;font-weight:600;text-align:center;">1</span></td>
-                        <td valign="top" style="padding:3px 22px 14px 0;font-size:15px;line-height:1.5;color:#3a3b35;">${safeBrandName} prepares your order.</td>
-                      </tr>
-                      <tr>
-                        <td valign="top" style="padding:0 14px 14px 22px;width:28px;"><span style="display:block;width:28px;height:28px;line-height:28px;border-radius:50%;background:rgba(30,30,30,0.07);color:#55564e;font-size:13px;font-weight:600;text-align:center;">2</span></td>
-                        <td valign="top" style="padding:3px 22px 14px 0;font-size:15px;line-height:1.5;color:#3a3b35;">It is packed and sent out for delivery.</td>
-                      </tr>
-                      <tr>
-                        <td valign="top" style="padding:0 14px 22px 22px;width:28px;"><span style="display:block;width:28px;height:28px;line-height:28px;border-radius:50%;background:rgba(30,30,30,0.07);color:#55564e;font-size:13px;font-weight:600;text-align:center;">3</span></td>
-                        <td valign="top" style="padding:3px 22px 22px 0;font-size:15px;line-height:1.5;color:#3a3b35;">Follow every update at the same tracking link.</td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-                <tr>
-                  <td class="footer" style="padding:22px 40px 28px;border-top:1px solid rgba(30,30,30,0.07);">
-                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 10px;border-collapse:collapse;">
-                      <tr>
-                        <td valign="middle" style="padding-right:8px;font-size:13px;color:#6b6c63;">Secured by</td>
-                        <td valign="middle"><img src="${escapeHtml(FYLL_WORDMARK_URL)}" alt="Fyll" style="display:block;height:17px;max-width:78px;width:auto;border:0;filter:brightness(0.12);" /></td>
-                      </tr>
-                    </table>
-                    <div style="font-size:12.5px;line-height:1.55;color:#8c8d84;margin-bottom:10px;">You're getting this because ${safeBrandName} created an order for you from a confirmed payment through Fyll. Questions about your purchase? Reply to this email to reach ${safeBrandName}.</div>
-                    <div style="font-size:12.5px;"><a href="${helpUrl}" style="color:#55564e;margin-right:16px;">Help</a><a href="${privacyUrl}" style="color:#55564e;">Privacy</a></div>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-    </html>
-  `
-}
-
-const renderPaymentConfirmedEmail = ({
-  status,
-  brandName,
-  brandLogoUrl,
-  firstName,
-  amountLabel,
-  confirmedAt,
-  billNote,
-  paymentLabel,
-  ctaUrl,
-  receiptUrl,
-}: {
-  status: 'submitted' | 'confirmed'
-  brandName: string
-  brandLogoUrl?: string
-  firstName: string
-  amountLabel: string
-  confirmedAt: string
-  billNote: string
-  paymentLabel: string
-  ctaUrl: string
-  receiptUrl?: string
-}) => {
-  const safeBrandName = escapeHtml(brandName)
-  const safeLogoUrl = brandLogoUrl ? escapeHtml(brandLogoUrl) : ''
-  const safeCtaUrl = escapeHtml(ctaUrl)
-  const safeFieldUrl = escapeHtml(FYLL_FIELD_EMAIL_URL)
-  const displayUrl = escapeHtml(ctaUrl.replace(/^https?:\/\//i, '').replace(/\/$/, ''))
-  const formattedDate = escapeHtml(formatEmailDate(confirmedAt))
-  const helpUrl = escapeHtml(new URL('/help', APP_BASE_URL).toString())
-  const privacyUrl = escapeHtml(new URL('/privacy', APP_BASE_URL).toString())
-  const brandInitial = escapeHtml(brandName.charAt(0).toUpperCase() || 'F')
-  const isConfirmed = status === 'confirmed'
-  const documentTitle = isConfirmed ? `Payment confirmed: ${amountLabel}` : `Payment proof received: ${amountLabel}`
-  const preheader = isConfirmed
-    ? 'Your transfer is verified. Track your order any time with your link.'
-    : `Your payment proof is with ${brandName} and is being reviewed.`
-  const badgeLabel = isConfirmed ? 'Payment receipt' : 'Payment review'
-  const heroMark = isConfirmed ? '✓' : '…'
-  const heroTitle = isConfirmed ? 'Payment confirmed' : 'Proof received'
-  const intro = isConfirmed
-    ? `${safeBrandName} has verified your bank transfer. Your order is now being set up, and you can follow every step from one link.`
-    : `${safeBrandName} has received your bank transfer proof. It is being reviewed now, and you can follow the result from one link.`
-  const amountHeading = isConfirmed ? 'Amount paid' : 'Amount submitted'
-  const ctaLabel = isConfirmed ? 'Track your order' : 'Track your payment'
-  const detailsHeading = isConfirmed ? 'Receipt' : 'Payment details'
-  const totalHeading = isConfirmed ? 'Total paid' : 'Amount submitted'
-  const firstNextStep = isConfirmed
-    ? `${safeBrandName} creates your order from this payment.`
-    : `${safeBrandName} reviews your transfer proof.`
-  const secondNextStep = isConfirmed
-    ? 'Your order is packed and sent out for delivery.'
-    : 'Once verified, your order is created from this payment.'
-  const footerReason = isConfirmed ? 'paid' : 'submitted a payment proof to'
-  const logoMarkup = safeLogoUrl
-    ? `<img src="${safeLogoUrl}" alt="${safeBrandName}" width="48" height="48" style="display:block;width:48px;height:48px;border-radius:50%;object-fit:cover;border:3px solid #d5e057;box-sizing:border-box;" />`
-    : `<span style="display:block;width:42px;height:42px;line-height:42px;border-radius:50%;background:#ffffff;border:3px solid #d5e057;color:#1e1e1e;font-size:19px;font-weight:600;text-align:center;">${brandInitial}</span>`
-
-  return `
-    <!DOCTYPE html>
-    <html lang="en">
-      <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta name="color-scheme" content="light only" />
-        <meta name="supported-color-schemes" content="light only" />
-        <title>${escapeHtml(documentTitle)}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&amp;display=swap" rel="stylesheet" />
-        <style>
-          :root { color-scheme: light only; supported-color-schemes: light only; }
-          body, table, td, a { font-family:'DM Sans',-apple-system,'Segoe UI',system-ui,sans-serif; }
-          a:hover { color:#3f4a08 !important; }
-          @media only screen and (max-width:640px) {
-            .email-wrap { padding:18px 12px 28px !important; }
-            .email-card { border-radius:22px !important; }
-            .hero { height:200px !important; padding:26px 24px !important; }
-            .hero-brand { font-size:16px !important; }
-            .hero-title { font-size:30px !important; letter-spacing:-1px !important; }
-            .content { padding:28px 22px 30px !important; }
-            .amount-value { font-size:36px !important; letter-spacing:-1px !important; }
-            .date-cell { font-size:13px !important; }
-            .footer { padding:22px 22px 26px !important; }
-          }
-        </style>
-      </head>
-      <body style="margin:0;padding:0;background:#ffffff;color:#1e1e1e;-webkit-font-smoothing:antialiased;">
-        <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div>
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#ffffff;border-collapse:collapse;">
-          <tr>
-            <td class="email-wrap" align="center" style="padding:32px 20px 40px;">
-              <table role="presentation" class="email-card" width="640" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:640px;background:#ffffff;border:1px solid #e3e3de;border-radius:28px;overflow:hidden;box-shadow:0 20px 50px rgba(30,30,30,0.08);border-collapse:separate;">
-                <tr>
-                  <td class="hero" background="${safeFieldUrl}" valign="top" style="height:200px;padding:30px 36px;box-sizing:border-box;background-color:#3f4a08;background-image:linear-gradient(180deg,rgba(20,20,20,0.15),rgba(20,20,20,0.45)),url('${safeFieldUrl}');background-size:cover;background-position:center;">
-                    <table role="presentation" width="100%" height="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;height:100%;border-collapse:collapse;">
-                      <tr>
-                        <td valign="top">
-                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
-                            <tr>
-                              <td valign="middle">
-                                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
-                                  <tr>
-                                    <td valign="middle" style="padding-right:12px;">${logoMarkup}</td>
-                                    <td class="hero-brand" valign="middle" style="font-size:18px;font-weight:600;color:#ffffff;">${safeBrandName}</td>
-                                  </tr>
-                                </table>
-                              </td>
-                              <td align="right" valign="middle">
-                                <span style="display:inline-block;padding:8px 14px;border-radius:999px;background:rgba(20,20,20,0.35);border:1px solid rgba(255,255,255,0.2);color:#eef2c4;font-size:12.5px;font-weight:600;white-space:nowrap;"><span style="color:#d5e057;font-size:14px;line-height:0;">●</span>&nbsp;&nbsp;${badgeLabel}</span>
-                              </td>
-                            </tr>
-                          </table>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td valign="bottom">
-                          <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
-                            <tr>
-                              <td valign="middle" style="padding-right:14px;">
-                                <span style="display:block;width:54px;height:54px;line-height:54px;border-radius:50%;background:#d5e057;color:#1e1e1e;font-size:29px;font-weight:600;text-align:center;box-shadow:0 0 0 8px rgba(213,224,87,0.22);">${heroMark}</span>
-                              </td>
-                              <td class="hero-title" valign="middle" style="font-family:'Bricolage Grotesque','Arial Black',sans-serif;font-weight:800;font-size:34px;letter-spacing:-1.2px;color:#ffffff;line-height:1;">${heroTitle}</td>
-                            </tr>
-                          </table>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-                <tr>
-                  <td class="content" style="padding:34px 40px 36px;">
-                    <p style="margin:0 0 22px;font-size:16.5px;line-height:1.6;color:#3a3b35;">Hi ${escapeHtml(firstName)},<br />${intro}</p>
-
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;table-layout:fixed;margin:0 0 22px;background:#f6f6f1;border:1px solid rgba(30,30,30,0.06);border-radius:20px;border-collapse:separate;">
-                      <tr>
-                        <td class="amount-cell" width="64%" valign="middle" style="width:64%;padding:20px 8px 20px 22px;vertical-align:middle;">
-                          <div style="font-size:12.5px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#6b6c63;margin-bottom:4px;">${amountHeading}</div>
-                          <div class="amount-value" style="font-family:'Bricolage Grotesque','Arial Black',sans-serif;font-weight:800;font-size:42px;letter-spacing:-1.4px;line-height:1;color:#1e1e1e;white-space:nowrap;">${escapeHtml(amountLabel)}</div>
-                        </td>
-                        <td class="date-cell" width="36%" align="right" valign="middle" style="width:36%;padding:20px 22px 20px 8px;font-size:14px;color:#6b6c63;line-height:1.5;white-space:nowrap;text-align:right;vertical-align:middle;">${formattedDate}<br />Bank transfer</td>
-                      </tr>
-                    </table>
-
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 12px;border-collapse:separate;">
-                      <tr>
-                        <td align="center" bgcolor="#d5e057" style="height:58px;border-radius:999px;">
-                          <a href="${safeCtaUrl}" style="display:block;padding:17px 20px;color:#1e1e1e !important;font-size:17px;font-weight:600;text-decoration:none;line-height:24px;">${ctaLabel}&nbsp;&nbsp;→</a>
-                        </td>
-                      </tr>
-                    </table>
-                    <div style="margin:0 0 28px;text-align:center;font-size:13.5px;color:#6b6c63;line-height:1.45;">Or open <a href="${safeCtaUrl}" style="color:#5f6a00;font-weight:600;text-decoration:underline;word-break:break-all;">${displayUrl}</a></div>
-                    ${receiptUrl ? `<div style="margin:-12px 0 28px;text-align:center;font-size:14.5px;line-height:1.45;"><a href="${escapeHtml(receiptUrl)}" style="color:#1e1e1e;font-weight:600;text-decoration:underline;">View or download your receipt</a></div>` : ''}
-
-                    <div style="font-size:12.5px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#6b6c63;margin-bottom:12px;">${detailsHeading}</div>
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 22px;border-collapse:collapse;">
-                      <tr>
-                        <td valign="top" style="padding:0 18px 12px 0;font-size:15.5px;line-height:1.45;color:#1e1e1e;">${renderNote(billNote)}</td>
-                        <td align="right" valign="top" style="padding:0 0 12px;font-size:15.5px;line-height:1.45;color:#1e1e1e;white-space:nowrap;">${escapeHtml(amountLabel)}</td>
-                      </tr>
-                      <tr><td colspan="2" style="height:1px;background:rgba(30,30,30,0.1);font-size:0;line-height:0;">&nbsp;</td></tr>
-                      <tr>
-                        <td style="padding:12px 0 0;font-size:16px;font-weight:600;color:#1e1e1e;">${totalHeading}</td>
-                        <td align="right" style="padding:12px 0 0;font-size:16px;font-weight:600;color:#1e1e1e;">${escapeHtml(amountLabel)}</td>
-                      </tr>
-                      <tr>
-                        <td style="padding:8px 0 0;font-size:13.5px;color:#6b6c63;">Social Checkout ID</td>
-                        <td align="right" style="padding:8px 0 0;font-size:13.5px;color:#6b6c63;">${escapeHtml(paymentLabel)}</td>
-                      </tr>
-                      <tr>
-                        <td colspan="2" style="padding:8px 0 0;font-size:12.5px;line-height:1.5;color:#8c8d84;">Use this ID with your email address to track the payment manually on track.fyll.app.</td>
-                      </tr>
-                    </table>
-
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#f6f6f1;border-radius:20px;border-collapse:separate;">
-                      <tr><td colspan="2" style="padding:22px 22px 14px;font-size:12.5px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#6b6c63;">What happens next</td></tr>
-                      <tr>
-                        <td valign="top" style="padding:0 14px 14px 22px;width:28px;"><span style="display:block;width:28px;height:28px;line-height:28px;border-radius:50%;background:#d5e057;color:#1e1e1e;font-size:13px;font-weight:600;text-align:center;">1</span></td>
-                        <td valign="top" style="padding:3px 22px 14px 0;font-size:15px;line-height:1.5;color:#3a3b35;">${firstNextStep}</td>
-                      </tr>
-                      <tr>
-                        <td valign="top" style="padding:0 14px 14px 22px;width:28px;"><span style="display:block;width:28px;height:28px;line-height:28px;border-radius:50%;background:rgba(30,30,30,0.07);color:#55564e;font-size:13px;font-weight:600;text-align:center;">2</span></td>
-                        <td valign="top" style="padding:3px 22px 14px 0;font-size:15px;line-height:1.5;color:#3a3b35;">${secondNextStep}</td>
-                      </tr>
-                      <tr>
-                        <td valign="top" style="padding:0 14px 22px 22px;width:28px;"><span style="display:block;width:28px;height:28px;line-height:28px;border-radius:50%;background:rgba(30,30,30,0.07);color:#55564e;font-size:13px;font-weight:600;text-align:center;">3</span></td>
-                        <td valign="top" style="padding:3px 22px 22px 0;font-size:15px;line-height:1.5;color:#3a3b35;">Follow every update at the same tracking link.</td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-                <tr>
-                  <td class="footer" style="padding:22px 40px 28px;border-top:1px solid rgba(30,30,30,0.07);">
-                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 10px;border-collapse:collapse;">
-                      <tr>
-                        <td valign="middle" style="padding-right:8px;font-size:13px;color:#6b6c63;">Secured by</td>
-                        <td valign="middle"><img src="${escapeHtml(FYLL_WORDMARK_URL)}" alt="Fyll" style="display:block;height:17px;max-width:78px;width:auto;border:0;filter:brightness(0.12);" /></td>
-                      </tr>
-                    </table>
-                    <div style="font-size:12.5px;line-height:1.55;color:#8c8d84;margin-bottom:10px;">You're getting this because you ${footerReason} ${safeBrandName} through Fyll. Questions about your purchase? Reply to this email to reach ${safeBrandName}.</div>
-                    <div style="font-size:12.5px;"><a href="${helpUrl}" style="color:#55564e;margin-right:16px;">Help</a><a href="${privacyUrl}" style="color:#55564e;">Privacy</a></div>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-    </html>
-  `
-}
-
-const renderEmailShell = ({
-  brandName,
-  brandLogoUrl,
-  preheader,
-  eyebrow,
-  title,
-  subtitle,
-  highlightLabel,
-  highlightValue,
-  noteLabel,
-  noteValue,
-  ctaLabel,
-  ctaUrl,
-  footerNote,
-}: {
-  brandName: string
-  brandLogoUrl?: string
-  preheader: string
-  eyebrow: string
-  title: string
-  subtitle: string
-  highlightLabel: string
-  highlightValue: string
-  noteLabel?: string
-  noteValue?: string
-  ctaLabel: string
-  ctaUrl: string
-  footerNote: string
-}) => `
-  <!DOCTYPE html>
-  <html lang="en">
-    <head>
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>${escapeHtml(title)}</title>
-    </head>
-    <body style="margin:0;padding:0;background-color:#f9fafb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;-webkit-font-smoothing:antialiased;">
-      <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</div>
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f9fafb;padding:40px 0;">
-        <tr>
-          <td align="center">
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:500px;margin:0 auto;background-color:#ffffff;padding:48px;border:1px solid #e5e7eb;border-radius:12px;">
-              <tr>
-                <td>
-                  <div style="text-align:center;margin-bottom:32px;">
-                    ${brandLogoUrl
-                      ? `<img src="${brandLogoUrl}" alt="${escapeHtml(brandName)}" style="max-width:140px;max-height:40px;width:auto;height:auto;display:inline-block;border:0;outline:none;text-decoration:none;" />`
-                      : `<div style="font-weight:700;font-size:24px;letter-spacing:-0.03em;color:#111827;">${escapeHtml(brandName)}</div>`
-                    }
-                  </div>
-                  <div style="font-size:11px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:0.1em;text-align:center;margin-bottom:14px;">${escapeHtml(eyebrow)}</div>
-                  <h1 style="font-size:26px;font-weight:600;line-height:1.25;margin:0 0 16px 0;color:#111827;text-align:center;letter-spacing:-0.02em;">${escapeHtml(title)}</h1>
-                  <p style="font-size:15px;line-height:1.6;color:#4b5563;margin:0 0 32px 0;text-align:center;">${escapeHtml(subtitle)}</p>
-                  <div style="background-color:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:24px;margin-bottom:24px;text-align:center;">
-                    <div style="font-size:11px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px;">${escapeHtml(highlightLabel)}</div>
-                    <div style="font-size:18px;font-weight:600;color:#111827;">${escapeHtml(highlightValue)}</div>
-                  </div>
-                  ${noteValue ? `
-                    <div style="background-color:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:20px;margin-bottom:32px;">
-                      <div style="font-size:11px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px;">${escapeHtml(noteLabel ?? 'Details')}</div>
-                      <div style="font-size:14px;line-height:1.65;color:#374151;">${renderNote(noteValue)}</div>
-                    </div>
-                  ` : ''}
-                  <div style="text-align:center;margin-bottom:40px;">
-                    <a href="${ctaUrl}" style="display:inline-block;background-color:#000000;color:#ffffff !important;text-decoration:none;font-weight:500;padding:15px 36px;border-radius:9999px;font-size:14px;text-align:center;">${escapeHtml(ctaLabel)}</a>
-                  </div>
-                  <div style="text-align:center;font-size:11px;color:#9ca3af;border-top:1px solid #e5e7eb;padding-top:24px;line-height:1.6;letter-spacing:0.02em;">
-                    ${escapeHtml(footerNote)}<br />
-                    <div style="margin-top:10px;">
-                      <img src="${FYLL_WORDMARK_URL}" alt="Fyll" style="max-width:92px;max-height:24px;width:auto;height:auto;display:inline-block;border:0;outline:none;text-decoration:none;" />
-                    </div>
-                    <div style="margin-top:6px;">Powered by Fyll</div>
-                  </div>
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-      </table>
-    </body>
-  </html>
-`
-
+// Every payment email shares one layout (payment-email.ts); this only picks the words for each.
 const buildEmailContent = ({
   type,
   customerName,
@@ -830,29 +301,53 @@ const buildEmailContent = ({
   const firstName = getFirstName(customerName)
   const paymentLabel = `SC-${checkoutCode}`
   const amountLabel = formatCurrency(amount)
+  const bill = splitBillNote(billNote === 'No bill details provided.' ? '' : billNote)
+  const billLines = bill.lines.length > 0 ? bill.lines : [{ name: 'Payment', amount }]
+  const shared = {
+    brandName: businessName,
+    brandLogoUrl: businessLogoUrl,
+    fyllLogoUrl: FYLL_LOGO_URL,
+    checkIconUrl: CHECK_ICON_URL,
+    helpUrl: HELP_URL,
+    privacyUrl: PRIVACY_URL,
+    footerNote: `Questions? Reply to this email to reach ${businessName}.`,
+    formatMoney: formatCurrency,
+  }
+  const dated = (value?: string) => formatEmailDate(value || new Date().toISOString())
 
   if (type === 'payment_submitted') {
     return {
       subject: `Payment proof received: ${amountLabel}`,
-      html: renderPaymentConfirmedEmail({
-        status: 'submitted',
-        brandName: businessName,
-        brandLogoUrl: businessLogoUrl,
-        firstName,
-        amountLabel,
-        confirmedAt: submittedAt || new Date().toISOString(),
-        billNote,
-        paymentLabel,
-        ctaUrl: checkoutUrl,
+      html: renderPaymentEmail({
+        ...shared,
+        title: `Payment proof received: ${amountLabel}`,
+        preheader: `${businessName} is checking your transfer. We'll email you once it's confirmed.`,
+        pill: { tone: 'review', label: 'Awaiting verification' },
+        headline: "We've got your payment proof.",
+        intro: `Hi ${firstName}, ${businessName} is checking your transfer. We'll email you as soon as it's confirmed.`,
+        amountLabel: 'Amount sent',
+        amountValue: amountLabel,
+        amountMeta: `${dated(submittedAt)} · Bank transfer`,
+        primary: { label: 'Track your payment', url: checkoutUrl },
+        linesHeading: "What you're paying for",
+        lines: billLines,
+        meta: [{ label: 'Reference', value: paymentLabel }],
+        note: bill.note,
+        stepsHeading: 'What happens next',
+        steps: [
+          { label: 'Proof sent', state: 'done' },
+          { label: `${businessName} checks your payment`, state: 'now' },
+          { label: 'Your order is created and you get a tracking link', state: 'todo' },
+        ],
       }),
       text: [
         `Hi ${firstName},`,
         '',
-        `We received your payment proof for ${amountLabel}.`,
-        `${businessName} is reviewing your bank transfer now.`,
+        `We've got your payment proof for ${amountLabel}.`,
+        `${businessName} is checking your transfer. We'll email you once it's confirmed.`,
         '',
-        `Payment reference: ${paymentLabel}`,
-        `Track payment: ${checkoutUrl}`,
+        `Reference: ${paymentLabel}`,
+        `Track your payment: ${checkoutUrl}`,
       ].join('\n'),
     }
   }
@@ -861,25 +356,37 @@ const buildEmailContent = ({
     const receiptUrl = `${RECEIPT_BASE_URL}/${encodeURIComponent(checkoutCode)}`
     return {
       subject: `Payment confirmed: ${amountLabel}`,
-      html: renderPaymentConfirmedEmail({
-        status: 'confirmed',
-        brandName: businessName,
-        brandLogoUrl: businessLogoUrl,
-        firstName,
-        amountLabel,
-        confirmedAt: confirmedAt || new Date().toISOString(),
-        billNote,
-        paymentLabel,
-        ctaUrl: checkoutUrl,
-        receiptUrl,
+      html: renderPaymentEmail({
+        ...shared,
+        title: `Payment confirmed: ${amountLabel}`,
+        preheader: `${businessName} has received your money. Thank you!`,
+        pill: { tone: 'paid', label: 'Paid' },
+        headline: 'Payment confirmed. Thank you!',
+        intro: `Hi ${firstName}, ${businessName} has received your money and will get your order ready.`,
+        amountLabel: 'Amount paid',
+        amountValue: amountLabel,
+        amountMeta: `${dated(confirmedAt)} · Bank transfer`,
+        primary: { label: 'Track your order', url: checkoutUrl },
+        secondary: { label: 'View receipt', url: receiptUrl },
+        linesHeading: 'What you paid for',
+        lines: billLines,
+        meta: [{ label: 'Reference', value: paymentLabel }],
+        note: bill.note,
+        stepsHeading: 'What happens next',
+        steps: [
+          { label: 'Payment confirmed', state: 'done' },
+          { label: `${businessName} gets your order ready`, state: 'now' },
+          { label: 'Delivered to you', state: 'todo' },
+        ],
       }),
       text: [
         `Hi ${firstName},`,
         '',
-        `Your payment of ${amountLabel} has been confirmed.`,
-        `${businessName} will create and process your order next.`,
+        `Your payment of ${amountLabel} is confirmed. Thank you!`,
+        `${businessName} will get your order ready.`,
         '',
-        `Payment reference: ${paymentLabel}`,
+        `Reference: ${paymentLabel}`,
+        `Track your order: ${checkoutUrl}`,
         `Receipt: ${receiptUrl}`,
       ].join('\n'),
     }
@@ -887,62 +394,88 @@ const buildEmailContent = ({
 
   if (type === 'payment_rejected') {
     return {
-      subject: `Payment proof needs attention - ${paymentLabel}`,
-      html: renderEmailShell({
-        brandName: businessName,
-        brandLogoUrl: businessLogoUrl,
-        preheader: `${businessName} could not verify your payment proof.`,
-        eyebrow: 'Payment not verified',
-        title: `Hi ${firstName}, your payment proof needs attention`,
-        subtitle: `${businessName} could not verify the payment proof you submitted. Please contact the seller so they can confirm the transfer details or send you a new payment link.`,
-        highlightLabel: 'Payment submitted for review',
-        highlightValue: amountLabel,
-        noteLabel: 'Bill',
-        noteValue: billNote,
-        ctaLabel: 'View Payment Link',
-        ctaUrl: checkoutUrl,
-        footerNote: `Payment reference ${paymentLabel}.`,
+      subject: `We couldn't find your payment: ${amountLabel}`,
+      html: renderPaymentEmail({
+        ...shared,
+        title: `We couldn't find your payment: ${amountLabel}`,
+        preheader: `${businessName} hasn't seen this transfer yet. Here's what to do.`,
+        pill: { tone: 'missing', label: 'Not received yet' },
+        headline: "We couldn't find your payment.",
+        intro: `Hi ${firstName}, ${businessName} hasn't seen this transfer in their account yet. It can take a little while, or the details may not match.`,
+        amountLabel: 'Amount expected',
+        amountValue: amountLabel,
+        amountMeta: `Reference ${paymentLabel}`,
+        primary: { label: 'Check and send again', url: checkoutUrl },
+        stepsHeading: 'What to do',
+        steps: [
+          { label: 'Check the transfer left your bank', state: 'now' },
+          { label: 'Send a clear screenshot of the receipt', state: 'todo' },
+          { label: 'Still stuck? Reply to this email', state: 'todo' },
+        ],
       }),
       text: [
         `Hi ${firstName},`,
         '',
-        `${businessName} could not verify your payment proof for ${amountLabel}.`,
-        'Please contact the seller so they can confirm the transfer details or send you a new payment link.',
+        `${businessName} couldn't find your payment of ${amountLabel} yet.`,
+        'Check the transfer left your bank, then send a clear screenshot of the receipt. Still stuck? Reply to this email.',
         '',
-        `Payment reference: ${paymentLabel}`,
+        `Reference: ${paymentLabel}`,
         `Payment link: ${checkoutUrl}`,
       ].join('\n'),
     }
   }
 
+  const lines = orderLines && orderLines.length > 0 ? orderLines : billLines
+  const subtotal = lines.reduce((sum, line) => sum + line.amount, 0)
+  const deliveryFee = toNumber(order?.deliveryFee)
+  const additionalCharges = toNumber(order?.additionalCharges)
+  const discountAmount = toNumber(order?.discountAmount)
+  const totalAmount = toNumber(order?.totalAmount) || amount
+  const totals = [
+    ...(deliveryFee > 0 || additionalCharges > 0 || discountAmount > 0 ? [{ label: 'Subtotal', value: formatCurrency(subtotal) }] : []),
+    ...(deliveryFee > 0 ? [{ label: 'Delivery', value: formatCurrency(deliveryFee) }] : []),
+    ...(additionalCharges > 0 ? [{ label: toTrimmedString(order?.additionalChargesNote) || 'Add-ons', value: formatCurrency(additionalCharges) }] : []),
+    ...(discountAmount > 0 ? [{ label: 'Discount', value: `-${formatCurrency(discountAmount)}` }] : []),
+    { label: 'Total', value: formatCurrency(totalAmount), strong: true },
+  ]
+  const orderRef = orderNumber || paymentLabel
+  const orderUrl = trackingUrl || checkoutUrl
   return {
-    subject: `Your order has been created - ${orderNumber ?? paymentLabel}`,
-    html: renderOrderCreatedEmail({
-      brandName: businessName,
-      brandLogoUrl: businessLogoUrl,
-      firstName,
-      orderNumber: orderNumber || paymentLabel,
-      paymentLabel,
-      ctaUrl: trackingUrl || checkoutUrl,
-      orderSummaryHtml: renderOrderSummaryTable({
-        lines: orderLines ?? [],
-        order: order ?? null,
-        fallbackAmount: amount,
-      }),
+    subject: `Your order is in: ${orderRef}`,
+    html: renderPaymentEmail({
+      ...shared,
+      title: `Your order is in: ${orderRef}`,
+      preheader: `${businessName} has created your order. Track every step with your link.`,
+      pill: { tone: 'paid', label: 'Order created' },
+      headline: 'Your order is in.',
+      intro: `Hi ${firstName}, ${businessName} has created your order. Follow every step from your tracking link.`,
+      amountLabel: 'Order total',
+      amountValue: formatCurrency(totalAmount),
+      amountMeta: `Order ${orderRef}`,
+      primary: { label: 'Track your order', url: orderUrl },
+      linesHeading: 'Your order',
+      lines,
+      totals,
+      meta: [{ label: 'Payment reference', value: paymentLabel }],
+      stepsHeading: 'What happens next',
+      steps: [
+        { label: 'Paid and order created', state: 'done' },
+        { label: `${businessName} gets it ready`, state: 'now' },
+        { label: 'Delivered to you', state: 'todo' },
+      ],
     }),
     text: [
       `Hi ${firstName},`,
       '',
       `${businessName} has created your order.`,
-      `Order reference: ${orderNumber || paymentLabel}`,
-      `Linked payment reference: ${paymentLabel}`,
+      `Order: ${orderRef}`,
+      `Payment reference: ${paymentLabel}`,
       '',
-      'Order summary:',
-      ...(orderLines && orderLines.length > 0
-        ? orderLines.map((line) => `- ${line.name}${line.detail ? ` (${line.detail})` : ''} x${line.quantity}: ${formatCurrency(line.amount)}`)
-        : [`- Checkout payment: ${amountLabel}`]),
-      trackingUrl ? `Track order: ${trackingUrl}` : '',
-    ].filter(Boolean).join('\n'),
+      ...lines.map((line) => `- ${line.name}${line.detail ? ` (${line.detail})` : ''}${line.quantity && line.quantity > 1 ? ` x${line.quantity}` : ''}: ${formatCurrency(line.amount)}`),
+      `Total: ${formatCurrency(totalAmount)}`,
+      '',
+      `Track your order: ${orderUrl}`,
+    ].join('\n'),
   }
 }
 
