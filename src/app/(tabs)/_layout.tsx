@@ -26,6 +26,7 @@ import { useIsServices } from '@/lib/services-api';
 import { getTabBarStyle, shouldHideMobileTabBar, useMobileNavMetrics } from '@/lib/tab-bar-style';
 import { supabaseData } from '@/lib/supabase/data';
 import { POLL_MS } from '@/lib/polling';
+import { PrintQueuePill } from '@/components/labels/PrintQueuePill';
 
 const ORDERS_TAB_BADGE_SEEN_KEY_PREFIX = 'orders-tab-badge-seen';
 const getOrdersTabBadgeSeenKey = (businessId: string) =>
@@ -540,6 +541,7 @@ export default function TabLayout() {
         }}
       />
         </Tabs>
+        <PrintQueuePill />
         {showBusinessNav ? <FocusBottomNav items={businessNavItems} onHome={() => router.navigate('/(tabs)' as never)} /> : null}
       </View>
     </View>

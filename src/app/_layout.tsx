@@ -26,6 +26,7 @@ import { getNavGlass } from '@/lib/nav-glass';
 import { Bell, CalendarDays, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, Receipt, Users, X } from 'lucide-react-native';
 import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { useExpoPushRegistration } from '@/hooks/useExpoPushNotifications';
+import { AppIconBadge } from '@/components/AppIconBadge';
 import NetInfo from '@react-native-community/netinfo';
 import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '@/lib/supabase';
@@ -985,6 +986,7 @@ export default function RootLayout() {
         <GestureHandlerRootView style={{ flex: 1 }}>
           <KeyboardProvider>
             <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+            {isPartnerPortalNotificationContext ? null : <AppIconBadge />}
             <RootLayoutNav colorScheme={colorScheme} />
           </KeyboardProvider>
         </GestureHandlerRootView>
