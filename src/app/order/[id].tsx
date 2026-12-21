@@ -19,6 +19,7 @@ import { compressImage } from '@/lib/image-compression';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { PrescriptionSection } from '@/components/PrescriptionSection';
 import { Button } from '@/components/Button';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 import { CaseForm } from '@/components/CaseForm';
 import { collaborationData } from '@/lib/supabase/collaboration';
 import { sendThreadNotification } from '@/hooks/useWebPushNotifications';
@@ -203,6 +204,7 @@ function OrderDetailScreen() {
   const colors = useThemeColors();
   const isDark = colors.bg.primary === '#111111';
   const palette = usePaymentsPalette();
+  const saveLabelFont = useBricolageButtonLabel();
   const insets = useSafeAreaInsets();
   const { id, returnTo } = useLocalSearchParams<{ id: string; returnTo?: string | string[] }>();
   const returnTarget = Array.isArray(returnTo) ? returnTo[0] : returnTo;
@@ -2902,7 +2904,7 @@ function OrderDetailScreen() {
                     }}
                   >
                     <Save size={16} color={hasUnsavedChanges ? FYLL_LIME_INK : palette.muted} strokeWidth={2.5} />
-                    <Text style={{ color: hasUnsavedChanges ? FYLL_LIME_INK : palette.muted, fontSize: 14, fontWeight: '700' }}>Save Changes</Text>
+                    <Text style={[{ color: hasUnsavedChanges ? FYLL_LIME_INK : palette.muted, fontSize: 14 }, saveLabelFont]}>Save Changes</Text>
                   </Pressable>
 
                   <Pressable onPress={handleOpenEdit} accessibilityLabel="Edit order" className="active:opacity-80" style={iconButtonStyle}>
@@ -3123,7 +3125,7 @@ function OrderDetailScreen() {
               <Button bricolage
                 onPress={handleSaveAll}
                 disabled={!hasUnsavedChanges}
-                variant={isDark ? (hasUnsavedChanges ? 'secondary' : 'ghost') : 'primary'}
+                variant="lime"
               >
                 Save Changes
               </Button>

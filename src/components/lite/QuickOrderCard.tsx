@@ -81,7 +81,7 @@ export function QuickOrderCard({ draft, title, hint, onDone, children, notReceiv
         disabled={!canSubmit}
         onPress={() => { if (days !== null) createOrder.mutate(days); }}
         style={(state) => ({
-          flex: notReceived ? 1.6 : undefined,
+          flex: notReceived ? 1.6 : 1,
           height: 52,
           borderRadius: 999,
           flexDirection: 'row',

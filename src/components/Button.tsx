@@ -2,9 +2,10 @@ import React from 'react';
 import { Pressable, Text, View, ActivityIndicator, Platform } from 'react-native';
 import { cn } from '@/lib/cn';
 import * as Haptics from 'expo-haptics';
-import { MoneyText } from '@/components/payments/payments-ui';
+import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'danger-ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'danger-ghost' | 'lime';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface ButtonProps {
@@ -69,6 +70,12 @@ const variantStyles: Record<ButtonVariant, { bg: string; bgDisabled: string; tex
     text: '#EF4444',
     textDisabled: '#FCA5A5',
   },
+  lime: {
+    bg: FYLL_LIME,
+    bgDisabled: 'rgba(128, 128, 128, 0.18)',
+    text: FYLL_LIME_INK,
+    textDisabled: '#8A8A85',
+  },
 };
 
 const sizeStyles: Record<ButtonSize, { height: number; paddingX: number; fontSize: number; iconSize: number }> = {
@@ -114,7 +121,8 @@ export function Button({
   fontSize,
   bricolage = false,
 }: ButtonProps) {
-  const Label = bricolage ? MoneyText : Text;
+  const bricolageLabel = useBricolageButtonLabel();
+  const labelFont = bricolage ? bricolageLabel : null;
   const isDisabled = disabled || loading;
   const styles = variantStyles[variant];
   const sizes = sizeStyles[size];
@@ -158,7 +166,7 @@ export function Button({
           />
           <Text
             className="font-semibold ml-2"
-            style={{ color: textColor, fontSize: labelFontSize }}
+            style={[{ color: textColor, fontSize: labelFontSize }, labelFont]}
           >
             {loadingText || children}
           </Text>
@@ -166,12 +174,12 @@ export function Button({
       ) : (
         <View className="flex-row items-center">
           {icon && <View className="mr-2">{icon}</View>}
-          <Label
+          <Text
             className="font-semibold"
-            style={{ color: textColor, fontSize: labelFontSize }}
+            style={[{ color: textColor, fontSize: labelFontSize }, labelFont]}
           >
             {children}
-          </Label>
+          </Text>
         </View>
       )}
     </Pressable>

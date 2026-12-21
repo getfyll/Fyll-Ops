@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Pressable, Image, Modal, ActivityIndicator, Platform, Alert, TextInput, Linking, type PressableStateCallbackType } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { AlertTriangle, Check, ChevronRight, Clock, Copy, ExternalLink, FileText, Landmark, Mail, MapPin, MessageCircle, MoreHorizontal, Package, Pencil, Phone, Power, Save, Trash2, X } from 'lucide-react-native';
+import { AlertTriangle, Check, ChevronRight, Clock, Copy, ExternalLink, FileText, Landmark, Link2, Mail, MapPin, MessageCircle, MoreHorizontal, Package, Pencil, Phone, Power, Save, Trash2, X } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
@@ -27,6 +27,7 @@ import { PaymentDetailSkeleton } from '@/components/SkeletonLoader';
 import { SearchClearButton } from '@/components/SearchClearButton';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, InitialsAvatar, MoneyText, SectionLabel, isHovered, usePaymentsPalette, type StatusTone, useMobileFont, BackButton } from '@/components/payments/payments-ui';
 import { QuickOrderCard } from '@/components/lite/QuickOrderCard';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 import { SendTrackingCard } from '@/components/lite/SendTrackingCard';
 import { buildOrderTrackingMessage, type BillOrderResult } from '@/lib/order-from-bill';
 import { bankAccountSnapshot } from '@/lib/bank-account-regions';
@@ -124,7 +125,7 @@ export default function SocialCheckoutDetailScreen() {
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [showMoreActions, setShowMoreActions] = useState<boolean>(false);
   // Full Fyll Ops: the bill-to-order card opens on request, and its tracking message shows once the order is made.
-  const [showQuickOrder, setShowQuickOrder] = useState<boolean>(false);
+  const choiceLabelFont = useBricolageButtonLabel();
   const [madeFromBill, setMadeFromBill] = useState<boolean>(false);
 
   useEffect(() => {
@@ -383,7 +384,6 @@ export default function SocialCheckoutDetailScreen() {
 
   const handleOrderMade = async (result: BillOrderResult) => {
     setDraft(result.draft);
-    setShowQuickOrder(false);
     setMadeFromBill(true);
     await refreshPaymentQueries();
   };
@@ -772,6 +772,13 @@ export default function SocialCheckoutDetailScreen() {
     </View>
   ) : null;
 
+  const canMakeOrder = !draft.convertedOrderId && draft.status !== 'rejected' && draft.status !== 'cancelled';
+  // Creating straight from the bill is a Fyll Lite step (see liteSection); Fyll Ops uses the full form.
+  const orderChoices = [
+    { title: 'Fill in order form', hint: 'Customer details are filled in for you.', Icon: FileText, primary: true, onPress: handleCreateOrderFromPayment },
+    { title: 'Link existing order', hint: 'Already added in Fyll? Pick it here.', Icon: Link2, primary: false, onPress: openLinkOrderPicker },
+  ];
+
   const orderSection = linkedOrderNumber ? (
     <View style={{ ...cardStyle, overflow: 'hidden' }}>
       <Pressable
@@ -827,7 +834,7 @@ export default function SocialCheckoutDetailScreen() {
           <Text style={{ color: palette.text, fontSize: fs(15), fontWeight: '600' }}>No order linked yet</Text>
           <Text style={{ color: palette.muted, fontSize: fs(13) }}>
             {draft.status === 'verified'
-              ? 'Paid and verified. Create the order to start fulfilment.'
+              ? 'Payment confirmed. Now add the order.'
               : draft.status === 'payment_submitted'
                 ? 'Approve the payment first, then create or link its order.'
                 : 'Waiting for the customer to pay. You can create or link the order once it is approved.'}
@@ -836,19 +843,35 @@ export default function SocialCheckoutDetailScreen() {
       </View>
       {/* Orders are only created or linked once the payment is approved. */}
       {draft.status === 'verified' ? (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Pressable accessibilityRole="button" onPress={handleCreateOrderFromPayment} style={(state) => ({ ...limeButton(state), flex: 1.3 })}>
-            <Text style={{ color: FYLL_LIME_INK, fontSize: fs(14.5), fontWeight: '600' }}>Create order</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={openLinkOrderPicker} style={(state) => ({ ...outlineButton(state, 46), flex: 1 })}>
-            <Text style={{ color: palette.text, fontSize: fs(14.5), fontWeight: '600' }}>Link existing</Text>
-          </Pressable>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {orderChoices.map(({ title, hint, Icon, primary, onPress }) => (
+            <Pressable
+              key={title}
+              accessibilityRole="button"
+              onPress={onPress}
+              style={(state) => ({
+                flex: 1,
+                minHeight: 124,
+                padding: 14,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: primary ? FYLL_LIME : palette.outline,
+                backgroundColor: primary
+                  ? (isHovered(state) ? FYLL_LIME_HOVER : FYLL_LIME)
+                  : (isHovered(state) ? palette.cardHover : 'transparent'),
+                opacity: state.pressed ? 0.85 : 1,
+                justifyContent: 'space-between',
+                gap: 14,
+              })}
+            >
+              <Icon size={20} color={primary ? FYLL_LIME_INK : palette.text} strokeWidth={2.2} />
+              <View style={{ gap: 3 }}>
+                <Text style={[{ color: primary ? FYLL_LIME_INK : palette.text, fontSize: fs(15) }, choiceLabelFont]}>{title}</Text>
+                <Text style={{ color: primary ? FYLL_LIME_INK : palette.muted, opacity: primary ? 0.75 : 1, fontSize: fs(12.5), lineHeight: 17 }}>{hint}</Text>
+              </View>
+            </Pressable>
+          ))}
         </View>
-      ) : null}
-      {draft.status === 'verified' ? (
-        <Pressable accessibilityRole="button" onPress={() => setShowQuickOrder(true)} style={(state) => outlineButton(state, 46)}>
-          <Text style={{ color: palette.text, fontSize: fs(14.5), fontWeight: '600' }}>Make it straight from the bill</Text>
-        </Pressable>
       ) : null}
     </View>
   );
@@ -883,7 +906,6 @@ export default function SocialCheckoutDetailScreen() {
   const trackingCard = linkedOrder ? <SendTrackingCard order={linkedOrder} onOpenOrder={openLinkedOrder} /> : null;
 
   // Fyll Lite: one card that always shows the next step (confirm the money, or send the tracking link).
-  const canMakeOrder = !draft.convertedOrderId && draft.status !== 'rejected' && draft.status !== 'cancelled';
   const liteSection = trackingCard ?? (canMakeOrder ? (
     <QuickOrderCard
       draft={draft}
@@ -925,9 +947,7 @@ export default function SocialCheckoutDetailScreen() {
     <>
       {reviewSection}
       {markReceivedSection}
-      {showQuickOrder && canMakeOrder && draft.status === 'verified' ? (
-        <QuickOrderCard draft={draft} title="Make the order from the bill" hint="Each line becomes an item. Anything new is saved to your inventory." onDone={handleOrderMade} />
-      ) : orderSection}
+      {orderSection}
       {madeFromBill ? trackingCard : null}
     </>
   );

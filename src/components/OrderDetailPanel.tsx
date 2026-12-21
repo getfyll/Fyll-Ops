@@ -2888,7 +2888,7 @@ export function OrderDetailPanel({ orderId, onClose, disableRootFlex = false }: 
             </View>
           </View>
         ) : null}
-        <Button onPress={handleSaveAll} disabled={!hasUnsavedChanges}>
+        <Button bricolage variant="lime" onPress={handleSaveAll} disabled={!hasUnsavedChanges}>
           Save Changes
         </Button>
       </View>
