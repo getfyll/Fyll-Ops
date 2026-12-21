@@ -5,7 +5,6 @@ import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react'
 import { View, Text, ScrollView, Pressable, Platform, Modal, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useFocusEffect } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   TrendingDown,
@@ -60,7 +59,6 @@ import { InteractiveLineChart } from '@/components/stats/InteractiveLineChart';
 import { InteractiveBarChart } from '@/components/stats/InteractiveBarChart';
 import { SkeletonBox } from '@/components/SkeletonLoader';
 import { storage } from '@/lib/storage';
-import { getFyllPrintQueue } from '@/lib/fyll-print-queue';
 import { createOrderStatusColorMap, getOrderStatusColor } from '@/lib/order-status-colors';
 import { taskData, type Task } from '@/lib/supabase/tasks';
 import { triggerTaskEventReminders } from '@/hooks/useWebPushNotifications';
@@ -246,31 +244,6 @@ function EventBanner({
         <ChevronRight size={20} color={subtitleColor} strokeWidth={2} />
       </View>
     </Pressable>
-  );
-
-  if (!inset) return content;
-
-  return <View className="px-5 pt-4">{content}</View>;
-}
-
-function PrintQueueBanner({
-  count,
-  onPress,
-  inset = true,
-}: {
-  count: number;
-  onPress: () => void;
-  inset?: boolean;
-}) {
-  // The same amber notice used for pending expenses and refunds.
-  const content = (
-    <PendingExpenseBanner
-      count={count}
-      onPress={onPress}
-      boldText={`${count} label${count === 1 ? '' : 's'}`}
-      restText=" waiting in the Fyll Print queue"
-      actionLabel="Print"
-    />
   );
 
   if (!inset) return content;
@@ -1342,7 +1315,6 @@ function DashboardScreen() {
   const canUseTasks = isBusinessFeatureEnabled(featureAccess, 'tasks');
   const canUseFinance = isBusinessFeatureEnabled(featureAccess, 'finance');
   const canUseInsights = isBusinessFeatureEnabled(featureAccess, 'insights');
-  const canUseFyllPrint = isBusinessFeatureEnabled(featureAccess, 'fyllPrint');
 
   const userName = useAuthStore((s) => s.currentUser?.name ?? '');
   const currentUserId = useAuthStore((s) => s.currentUser?.id ?? '');
@@ -1359,36 +1331,9 @@ function DashboardScreen() {
   const [markAllToast, setMarkAllToast] = useState<string | null>(null);
   const markAllToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [eventNowTick, setEventNowTick] = useState(() => Date.now());
-  const [pendingPrintQueueCount, setPendingPrintQueueCount] = useState(0);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [onboardingDismissedLoaded, setOnboardingDismissedLoaded] = useState(false);
   const shouldShowHomeTaskCard = canUseTasks && (!isWebDesktop || userRole === 'staff');
-
-  const refreshPrintQueueCount = useCallback(() => {
-    let isCancelled = false;
-    if (!businessId || isLoadingBusinessSettings || !canUseFyllPrint) {
-      setPendingPrintQueueCount(0);
-      return () => {
-        isCancelled = true;
-      };
-    }
-
-    void getFyllPrintQueue(businessId)
-      .then((queue) => {
-        if (isCancelled) return;
-        setPendingPrintQueueCount(queue.inventory.length + queue.shipping.length);
-      })
-      .catch(() => {
-        if (isCancelled) return;
-        setPendingPrintQueueCount(0);
-      });
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [businessId, canUseFyllPrint, isLoadingBusinessSettings]);
-
-  useFocusEffect(refreshPrintQueueCount);
 
   useEffect(() => {
     let isCancelled = false;
@@ -2603,13 +2548,6 @@ function DashboardScreen() {
           ) : null}
 
           <PendingRequestBanners />
-
-          {!isLoadingBusinessSettings && canUseFyllPrint && pendingPrintQueueCount > 0 ? (
-            <PrintQueueBanner
-              count={pendingPrintQueueCount}
-              onPress={() => router.push('/fyll-print' as any)}
-            />
-          ) : null}
 
           {showOnboardingChecklist ? (
             <OnboardingChecklistCard

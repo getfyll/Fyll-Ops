@@ -10,8 +10,8 @@ import { useFyllPrintQueueCount } from '@/lib/useFyllPrintQueueCount';
 import { shouldHideMobileTabBar, useMobileNavMetrics } from '@/lib/tab-bar-style';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 
-// Floating "labels ready" button on Orders and Inventory, so the Fyll Print queue can be printed
-// without going back to Home. Sits bottom-left, clear of each page's round add button.
+// Floating "labels ready" button on Home, Orders and Inventory, so the Fyll Print queue can be
+// printed from wherever you are. Sits bottom-left, clear of each page's round add button.
 export function PrintQueuePill() {
   const router = useRouter();
   const pathname = usePathname();
@@ -22,8 +22,8 @@ export function PrintQueuePill() {
   const count = useFyllPrintQueueCount();
 
   const path = pathname.split('?')[0] ?? '';
-  const onListPage = path.startsWith('/orders') || path.startsWith('/inventory');
-  if (!onListPage || count === 0 || !isBusinessFeatureEnabled(featureAccess, 'fyllPrint')) return null;
+  const showsHere = path === '/' || path.startsWith('/orders') || path.startsWith('/inventory');
+  if (!showsHere || count === 0 || !isBusinessFeatureEnabled(featureAccess, 'fyllPrint')) return null;
 
   const tabBarHidden = !isMobile || shouldHideMobileTabBar(pathname);
   const bottom = isDesktop
