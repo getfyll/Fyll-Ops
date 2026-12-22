@@ -1,5 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+// Deno needs the .ts extension; the app's tsconfig (which also sees this folder) does not allow it.
+// @ts-ignore TS5097
 import { renderPaymentEmail, splitBillNote } from './payment-email.ts'
 
 const sanitizeEnvValue = (value: string | undefined | null) => (
