@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
-import { View, Text, Pressable, StatusBar, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, StatusBar, useWindowDimensions, Platform } from 'react-native';
+import { WebBarcodeCamera } from '@/components/WebBarcodeCamera';
 import type { PressableStateCallbackType } from 'react-native';
 import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -54,6 +55,7 @@ export default function ScanScreen() {
   const [notFound, setNotFound] = useState<boolean>(false);
   const [addedCount, setAddedCount] = useState<number>(0);
   const [addQty, setAddQty] = useState<number>(1);
+  const [cameraError, setCameraError] = useState<string | null>(null);
 
   const frameSize = Math.min(width * 0.72, 320);
 
@@ -89,11 +91,11 @@ export default function ScanScreen() {
   );
 
   const handleBarcodeScanned = useCallback(
-    (result: BarcodeScanningResult) => {
+    (result: Pick<BarcodeScanningResult, 'data'>) => {
       if (scanned) return;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setScanned(true);
-      const found = findProductByBarcode(result.data);
+      const found = findProductByBarcode(result.data.trim());
       if (found) {
         setScannedProduct(found);
         setNotFound(false);
@@ -224,6 +226,14 @@ export default function ScanScreen() {
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
       <StatusBar barStyle="light-content" />
 
+      {Platform.OS === 'web' ? (
+        <WebBarcodeCamera
+          active={!scanned}
+          torch={torch}
+          onScanned={(data) => handleBarcodeScanned({ data })}
+          onError={() => setCameraError('Could not start the camera. Close the scanner and try again.')}
+        />
+      ) : (
       <CameraView
         style={{ flex: 1 }}
         facing="back"
@@ -233,6 +243,7 @@ export default function ScanScreen() {
         }}
         onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
       />
+      )}
 
       {/* Top bar: close, title, torch. Floats over the camera on glass circles. */}
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 12, paddingHorizontal: 20, gap: 16 }}>
@@ -298,7 +309,7 @@ export default function ScanScreen() {
           </View>
           <View style={{ marginTop: 28, height: 36, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: GLASS }}>
             <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '500' }}>
-              {scanMode === 'sell' ? 'Point at a barcode to sell it' : 'Point at a barcode to add stock'}
+              {cameraError ?? (scanMode === 'sell' ? 'Point at a barcode to sell it' : 'Point at a barcode to add stock')}
             </Text>
           </View>
         </Animated.View>
