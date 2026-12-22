@@ -32,7 +32,7 @@ const MODES: { key: ScanMode; label: string }[] = [
 ];
 
 const GLASS = 'rgba(20,20,20,0.62)';
-const CORNER = 36;
+const CORNER = 28;
 
 export default function ScanScreen() {
   const router = useRouter();
@@ -57,7 +57,9 @@ export default function ScanScreen() {
   const [addQty, setAddQty] = useState<number>(1);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
-  const frameSize = Math.min(width * 0.72, 320);
+  // Wide and short, the shape of a product barcode label (and the strip the web scanner reads).
+  const frameWidth = Math.min(width * 0.84, 360);
+  const frameHeight = Math.round(frameWidth * 0.5);
 
   const resetScanState = () => {
     setScanned(false);
@@ -206,7 +208,7 @@ export default function ScanScreen() {
           </View>
           <MoneyText style={{ color: palette.text, fontSize: 24, letterSpacing: -0.5, textAlign: 'center', marginTop: 22 }}>Allow camera access</MoneyText>
           <Text style={{ color: palette.faint, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 8, maxWidth: 300 }}>
-            Fyll uses your camera to read barcodes and QR codes, so you can sell or restock in a tap.
+            Fyll uses your camera to read product barcodes, so you can sell or restock in a tap.
           </Text>
         </View>
         <Pressable
@@ -301,11 +303,11 @@ export default function ScanScreen() {
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}
         >
-          <View style={{ width: frameSize, height: frameSize }}>
-            <View style={{ position: 'absolute', top: 0, left: 0, width: CORNER, height: CORNER, borderTopWidth: 4, borderLeftWidth: 4, borderColor: FYLL_LIME, borderTopLeftRadius: 24 }} />
-            <View style={{ position: 'absolute', top: 0, right: 0, width: CORNER, height: CORNER, borderTopWidth: 4, borderRightWidth: 4, borderColor: FYLL_LIME, borderTopRightRadius: 24 }} />
-            <View style={{ position: 'absolute', bottom: 0, left: 0, width: CORNER, height: CORNER, borderBottomWidth: 4, borderLeftWidth: 4, borderColor: FYLL_LIME, borderBottomLeftRadius: 24 }} />
-            <View style={{ position: 'absolute', bottom: 0, right: 0, width: CORNER, height: CORNER, borderBottomWidth: 4, borderRightWidth: 4, borderColor: FYLL_LIME, borderBottomRightRadius: 24 }} />
+          <View style={{ width: frameWidth, height: frameHeight }}>
+            <View style={{ position: 'absolute', top: 0, left: 0, width: CORNER, height: CORNER, borderTopWidth: 4, borderLeftWidth: 4, borderColor: FYLL_LIME, borderTopLeftRadius: 4 }} />
+            <View style={{ position: 'absolute', top: 0, right: 0, width: CORNER, height: CORNER, borderTopWidth: 4, borderRightWidth: 4, borderColor: FYLL_LIME, borderTopRightRadius: 4 }} />
+            <View style={{ position: 'absolute', bottom: 0, left: 0, width: CORNER, height: CORNER, borderBottomWidth: 4, borderLeftWidth: 4, borderColor: FYLL_LIME, borderBottomLeftRadius: 4 }} />
+            <View style={{ position: 'absolute', bottom: 0, right: 0, width: CORNER, height: CORNER, borderBottomWidth: 4, borderRightWidth: 4, borderColor: FYLL_LIME, borderBottomRightRadius: 4 }} />
           </View>
           <View style={{ marginTop: 28, height: 36, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: GLASS }}>
             <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '500' }}>

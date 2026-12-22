@@ -4,15 +4,27 @@ import { View } from 'react-native';
 // Web only. expo-camera's web scanner reads QR codes only, so product labels (Code 128) were never found.
 // Uses the browser's own BarcodeDetector where it exists (Chrome on Android), else ZXing loaded from the CDN
 // (Safari on iPhone), the same way expo-camera loads its QR reader.
+//
+// Small labels need detail: the reader wants about 2 camera pixels per thin bar. So ask for full HD, and read
+// only the middle of the picture (inside the scan frame), enlarged, rather than the whole frame at its size.
 const ZXING_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
 const ZXING_INTEGRITY = 'sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB';
 const DETECTOR_FORMATS = ['code_128', 'ean_13', 'ean_8', 'code_39', 'upc_a', 'upc_e', 'qr_code'];
+const SCAN_EVERY_MS = 120;
+// The part of the picture to read: the middle 84% across and 36% down, like the scan frame on screen.
+const CROP_WIDTH = 0.84;
+const CROP_HEIGHT = 0.36;
+// Enlarge the crop up to 2x before reading (thin bars survive better), but keep it under this width so big
+// webcam frames stay quick to read. Never shrink it.
+const READ_WIDTH = 1800;
 
+type ZXingResult = { getText: () => string };
 type ZXingGlobal = {
-  BrowserMultiFormatReader: new (hints?: Map<number, unknown>, timeBetweenScansMillis?: number) => {
-    decodeFromConstraints: (constraints: MediaStreamConstraints, video: HTMLVideoElement, callback: (result: { getText: () => string } | undefined) => void) => Promise<void>;
-    reset: () => void;
-  };
+  MultiFormatReader: new () => { setHints: (hints: Map<number, unknown>) => void; decodeWithState: (bitmap: unknown) => ZXingResult; reset: () => void };
+  BinaryBitmap: new (binarizer: unknown) => unknown;
+  HybridBinarizer: new (source: unknown) => unknown;
+  GlobalHistogramBinarizer: new (source: unknown) => unknown;
+  HTMLCanvasElementLuminanceSource: new (canvas: HTMLCanvasElement) => unknown;
   DecodeHintType: Record<string, number>;
   BarcodeFormat: Record<string, number>;
 };
@@ -41,7 +53,7 @@ const loadZXing = (): Promise<ZXingGlobal> => {
   return zxingPromise;
 };
 
-type Detector = { detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
+type Detector = { detect: (source: HTMLVideoElement | HTMLCanvasElement) => Promise<{ rawValue: string }[]> };
 const getNativeDetector = async (): Promise<Detector | null> => {
   const Native = (window as unknown as { BarcodeDetector?: { new (options: { formats: string[] }): Detector; getSupportedFormats?: () => Promise<string[]> } }).BarcodeDetector;
   if (!Native) return null;
@@ -56,7 +68,31 @@ const getNativeDetector = async (): Promise<Detector | null> => {
 
 const BACK_CAMERA: MediaStreamConstraints = {
   audio: false,
-  video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+  video: {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1920 },
+    height: { ideal: 1080 },
+  },
+};
+
+// Copies the middle of the video frame into the canvas, enlarged. Returns false until the video has a frame.
+const drawCentre = (video: HTMLVideoElement, canvas: HTMLCanvasElement): boolean => {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh) return false;
+  const sw = Math.round(vw * CROP_WIDTH);
+  const sh = Math.round(vh * CROP_HEIGHT);
+  const scale = Math.min(2, Math.max(1, READ_WIDTH / sw));
+  const dw = Math.round(sw * scale);
+  const dh = Math.round(sh * scale);
+  if (canvas.width !== dw) canvas.width = dw;
+  if (canvas.height !== dh) canvas.height = dh;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return false;
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(video, Math.round((vw - sw) / 2), Math.round((vh - sh) / 2), sw, sh, 0, 0, dw, dh);
+  return true;
 };
 
 export function WebBarcodeCamera({ active, torch, onScanned, onError }: {
@@ -71,52 +107,80 @@ export function WebBarcodeCamera({ active, torch, onScanned, onError }: {
   activeRef.current = active;
   onScannedRef.current = onScanned;
 
-  const report = (value: string | undefined) => {
-    const data = value?.trim();
-    if (data && activeRef.current) onScannedRef.current(data);
-  };
-
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let stopReader: (() => void) | undefined;
+    const canvas = document.createElement('canvas');
+
+    const report = (value: string | undefined) => {
+      const data = value?.trim();
+      if (data && activeRef.current) onScannedRef.current(data);
+    };
 
     const start = async () => {
       try {
-        const detector = await getNativeDetector();
-        if (stopped) return;
+        const [stream, detector] = await Promise.all([
+          navigator.mediaDevices.getUserMedia(BACK_CAMERA),
+          getNativeDetector(),
+        ]);
+        if (stopped) { stream.getTracks().forEach((track) => track.stop()); return; }
+        video.srcObject = stream;
+        await video.play().catch(() => {});
+        // Keep refocusing as the label moves closer (Chrome on Android; browsers without it ignore this).
+        stream.getVideoTracks()[0]
+          ?.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] })
+          .catch(() => {});
+
+        // One read of the current frame; returns the code or undefined.
+        let readFrame: (frame: number) => Promise<string | undefined>;
         if (detector) {
-          const stream = await navigator.mediaDevices.getUserMedia(BACK_CAMERA);
-          if (stopped) { stream.getTracks().forEach((track) => track.stop()); return; }
-          video.srcObject = stream;
-          await video.play().catch(() => {});
-          const tick = async () => {
-            if (stopped) return;
-            if (activeRef.current && video.readyState >= 2) {
-              try {
-                const [found] = await detector.detect(video);
-                report(found?.rawValue);
-              } catch {
-                // A frame that could not be read: try the next one.
-              }
-            }
-            timer = setTimeout(tick, 150);
+          readFrame = async (frame) => {
+            // The browser's reader copes with the full frame; every other frame, also try the enlarged middle.
+            const [found] = await detector.detect(video);
+            if (found?.rawValue || frame % 2 === 1 || !drawCentre(video, canvas)) return found?.rawValue;
+            const [centre] = await detector.detect(canvas);
+            return centre?.rawValue;
           };
-          void tick();
-          return;
+        } else {
+          const ZXing = await loadZXing();
+          if (stopped) return;
+          const f = ZXing.BarcodeFormat;
+          const hints = new Map<number, unknown>();
+          hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [f.CODE_128, f.EAN_13, f.EAN_8, f.CODE_39, f.UPC_A, f.UPC_E, f.QR_CODE]);
+          hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+          const reader = new ZXing.MultiFormatReader();
+          reader.setHints(hints);
+          readFrame = async (frame) => {
+            if (!drawCentre(video, canvas)) return undefined;
+            const source = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+            // Two ways to tell black from white: one copes with uneven light, the other with blur. Alternate.
+            const Binarizer = frame % 2 === 0 ? ZXing.HybridBinarizer : ZXing.GlobalHistogramBinarizer;
+            try {
+              return reader.decodeWithState(new ZXing.BinaryBitmap(new Binarizer(source))).getText();
+            } catch {
+              return undefined; // no barcode in this frame
+            } finally {
+              reader.reset();
+            }
+          };
         }
 
-        const ZXing = await loadZXing();
-        if (stopped) return;
-        const hints = new Map<number, unknown>();
-        const f = ZXing.BarcodeFormat;
-        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [f.CODE_128, f.EAN_13, f.EAN_8, f.CODE_39, f.UPC_A, f.UPC_E, f.QR_CODE]);
-        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-        const reader = new ZXing.BrowserMultiFormatReader(hints, 150);
-        stopReader = () => reader.reset();
-        await reader.decodeFromConstraints(BACK_CAMERA, video, (result) => report(result?.getText()));
+        let frame = 0;
+        const tick = async () => {
+          if (stopped) return;
+          if (activeRef.current && video.readyState >= 2) {
+            try {
+              report(await readFrame(frame));
+            } catch {
+              // A frame that could not be read: try the next one.
+            }
+            frame += 1;
+          }
+          timer = setTimeout(tick, SCAN_EVERY_MS);
+        };
+        void tick();
       } catch (error) {
         if (!stopped) onError?.(error instanceof Error ? error.message : 'Could not start the camera.');
       }
@@ -126,7 +190,6 @@ export function WebBarcodeCamera({ active, torch, onScanned, onError }: {
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
-      stopReader?.();
       const stream = video.srcObject as MediaStream | null;
       stream?.getTracks().forEach((track) => track.stop());
       video.srcObject = null;

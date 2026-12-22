@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.16.1",
+      "date": "2026-12-22T18:00:00Z",
+      "features": [],
+      "fixes": [
+        "Scan in the web app now reads small product labels much more reliably. Hold the label inside the frame, about a hand's width from the camera."
+      ]
+    },
+    {
       "version": "2.16.0",
       "date": "2026-12-22T14:00:00Z",
       "features": [
