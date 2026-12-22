@@ -80,13 +80,13 @@ export const splitBillNote = (text: string): { lines: PaymentEmailLine[]; note: 
 const section = (inner: string) => `
   <tr><td class="pad" style="padding:22px 28px;border-top:1px solid ${LINE};">${inner}</td></tr>`
 
-const heading = (text: string) => `<div style="font-family:${BODY_FONT};font-size:15px;font-weight:500;color:${INK};margin:0 0 12px;">${escapeHtml(text)}</div>`
+const heading = (text: string) => `<div style="font-family:${BODY_FONT};font-size:15px;font-weight:600;color:${INK};margin:0 0 12px;">${escapeHtml(text)}</div>`
 
 const button = (label: string, url: string, primary: boolean) => `
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:separate;margin-top:${primary ? 22 : 10}px;">
     <tr>
       <td align="center" bgcolor="${primary ? LIME : '#FFFFFF'}" style="border-radius:999px;${primary ? '' : `border:1px solid #D8D8D0;`}">
-        <a href="${escapeHtml(url)}" style="display:block;padding:15px 20px;font-family:${BRAND_FONT};font-size:16px;font-weight:500;line-height:22px;color:${primary ? LIME_INK : INK} !important;text-decoration:none;">${escapeHtml(label)}${primary ? '&nbsp;&nbsp;→' : ''}</a>
+        <a href="${escapeHtml(url)}" style="display:block;padding:15px 20px;font-family:${BRAND_FONT};font-size:16px;font-weight:600;line-height:22px;color:${primary ? LIME_INK : INK} !important;text-decoration:none;">${escapeHtml(label)}${primary ? '&nbsp;&nbsp;→' : ''}</a>
       </td>
     </tr>
   </table>`
@@ -100,7 +100,7 @@ const stepRow = (step: PaymentEmailStep, index: number, last: boolean, checkIcon
   return `
     <tr>
       <td valign="top" width="26" style="width:26px;padding:0 14px ${last ? 0 : 14}px 0;">
-        <div style="width:24px;height:24px;line-height:24px;border-radius:12px;background:${look.bg};border:1px solid ${look.border};color:${look.color};font-family:${BODY_FONT};font-size:12px;font-weight:500;text-align:center;">${look.mark}</div>
+        <div style="width:24px;height:24px;line-height:24px;border-radius:12px;background:${look.bg};border:1px solid ${look.border};color:${look.color};font-family:${BODY_FONT};font-size:12px;font-weight:600;text-align:center;">${look.mark}</div>
       </td>
       <td valign="top" style="padding:2px 0 ${last ? 0 : 14}px;font-family:${BODY_FONT};font-size:15px;line-height:22px;color:${step.state === 'todo' ? MUTED : INK};">${escapeHtml(step.label)}</td>
     </tr>`
@@ -112,7 +112,7 @@ export const renderPaymentEmail = (email: PaymentEmail): string => {
   const initial = escapeHtml(email.brandName.trim().charAt(0).toUpperCase() || 'F')
   const logo = email.brandLogoUrl
     ? `<img src="${escapeHtml(email.brandLogoUrl)}" alt="${brand}" width="40" height="40" style="display:block;width:40px;height:40px;border-radius:20px;border:1px solid ${LINE};" />`
-    : `<div style="width:40px;height:40px;line-height:40px;border-radius:20px;background:#EFEFEA;color:${INK};font-family:${BODY_FONT};font-size:16px;font-weight:500;text-align:center;">${initial}</div>`
+    : `<div style="width:40px;height:40px;line-height:40px;border-radius:20px;background:#EFEFEA;color:${INK};font-family:${BODY_FONT};font-size:16px;font-weight:600;text-align:center;">${initial}</div>`
 
   const lines = email.lines ?? []
   const lineRows = lines.map((line) => {
@@ -126,13 +126,13 @@ export const renderPaymentEmail = (email: PaymentEmail): string => {
   }).join('')
   const totalRows = (email.totals ?? []).map((row, index) => `
       <tr>
-        <td style="padding:${index === 0 ? 12 : 4}px 16px 4px 0;${index === 0 ? `border-top:1px solid ${LINE};` : ''}font-family:${BODY_FONT};font-size:${row.strong ? 15 : 14}px;font-weight:${row.strong ? 500 : 400};color:${row.strong ? INK : MUTED};">${escapeHtml(row.label)}</td>
-        <td align="right" style="padding:${index === 0 ? 12 : 4}px 0 4px;${index === 0 ? `border-top:1px solid ${LINE};` : ''}font-family:${BODY_FONT};font-size:${row.strong ? 15 : 14}px;font-weight:${row.strong ? 500 : 400};color:${INK};white-space:nowrap;">${escapeHtml(row.value)}</td>
+        <td style="padding:${index === 0 ? 12 : 4}px 16px 4px 0;${index === 0 ? `border-top:1px solid ${LINE};` : ''}font-family:${BODY_FONT};font-size:${row.strong ? 15 : 14}px;font-weight:${row.strong ? 600 : 400};color:${row.strong ? INK : MUTED};">${escapeHtml(row.label)}</td>
+        <td align="right" style="padding:${index === 0 ? 12 : 4}px 0 4px;${index === 0 ? `border-top:1px solid ${LINE};` : ''}font-family:${BODY_FONT};font-size:${row.strong ? 15 : 14}px;font-weight:${row.strong ? 600 : 400};color:${INK};white-space:nowrap;">${escapeHtml(row.value)}</td>
       </tr>`).join('')
   const metaRows = (email.meta ?? []).map((row) => `
       <tr>
         <td style="padding:8px 16px 0 0;font-family:${BODY_FONT};font-size:14px;color:${MUTED};">${escapeHtml(row.label)}</td>
-        <td align="right" style="padding:8px 0 0;font-family:${BODY_FONT};font-size:14px;font-weight:400;color:${INK};">${escapeHtml(row.value)}</td>
+        <td align="right" style="padding:8px 0 0;font-family:${BODY_FONT};font-size:14px;font-weight:500;color:${INK};">${escapeHtml(row.value)}</td>
       </tr>`).join('')
   const note = email.note?.trim()
     ? `<div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:#F7F7F3;font-family:${BODY_FONT};font-size:14px;line-height:21px;color:${MUTED};">${escapeHtml(email.note.trim()).replace(/\n/g, '<br />')}</div>`
@@ -152,7 +152,7 @@ export const renderPaymentEmail = (email: PaymentEmail): string => {
     <meta name="color-scheme" content="light only" />
     <meta name="supported-color-schemes" content="light only" />
     <title>${escapeHtml(email.title)}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500&amp;family=Bricolage+Grotesque:wght@600&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&amp;family=Bricolage+Grotesque:wght@600&amp;display=swap" rel="stylesheet" />
     <style>
       :root { color-scheme: light only; supported-color-schemes: light only; }
       @media only screen and (max-width:620px) {
@@ -174,7 +174,7 @@ export const renderPaymentEmail = (email: PaymentEmail): string => {
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td width="40" valign="middle" style="width:40px;padding-right:12px;">${logo}</td>
-                    <td valign="middle" style="font-family:${BODY_FONT};font-size:16px;font-weight:500;color:${INK};">${brand}</td>
+                    <td valign="middle" style="font-family:${BODY_FONT};font-size:16px;font-weight:600;color:${INK};">${brand}</td>
                     <td align="right" valign="middle" style="white-space:nowrap;">
                       <table role="presentation" align="right" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
                         <tr>
@@ -192,7 +192,7 @@ export const renderPaymentEmail = (email: PaymentEmail): string => {
               <td class="pad" style="padding:24px 28px 26px;">
                 <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;">
                   <tr>
-                    <td bgcolor="${tone.bg}" style="border-radius:999px;padding:5px 12px;font-family:${BODY_FONT};font-size:12px;font-weight:500;line-height:16px;color:${tone.text};white-space:nowrap;"><span style="color:${tone.dot};font-size:11px;">●</span>&nbsp;&nbsp;${escapeHtml(email.pill.label)}</td>
+                    <td bgcolor="${tone.bg}" style="border-radius:999px;padding:5px 12px;font-family:${BODY_FONT};font-size:12px;font-weight:600;line-height:16px;color:${tone.text};white-space:nowrap;"><span style="color:${tone.dot};font-size:11px;">●</span>&nbsp;&nbsp;${escapeHtml(email.pill.label)}</td>
                   </tr>
                 </table>
                 <h1 class="headline" style="margin:14px 0 8px;font-family:${BODY_FONT};font-size:26px;line-height:31px;font-weight:500;letter-spacing:-0.3px;color:${INK};">${escapeHtml(email.headline)}</h1>
