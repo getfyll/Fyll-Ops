@@ -30,10 +30,13 @@ function client(options: { badPassword?: boolean; badSavedSession?: boolean; bus
         data: { user: options.badSavedSession ? null : authUser },
       }),
     },
+    // profiles and businesses are read with maybeSingle(); team_members as a list (one sign-in, several businesses).
     from: (table: string) => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({
-        data: rows[table], error: options.queryError ? new Error('Denied') : null,
-      }) }) }),
+      select: () => ({ eq: () => {
+        const error = options.queryError ? new Error('Denied') : null;
+        const list = Promise.resolve({ data: rows[table] ? [rows[table]] : [], error });
+        return Object.assign(list, { maybeSingle: async () => ({ data: rows[table], error }) });
+      } }),
     }),
   } as unknown as SupabaseClient;
 }

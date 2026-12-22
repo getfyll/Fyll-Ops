@@ -13,16 +13,16 @@ describe('quick actions', () => {
   });
 
   test('staff cannot add products or record expenses', () => {
-    expect(keys('staff')).toEqual(['order', 'payment', 'scan']);
+    expect(keys('staff')).toEqual(['order', 'payment', 'scan', 'request']);
   });
 
   test('admins and managers also get Add product and New expense', () => {
-    expect(keys('admin')).toEqual(['order', 'payment', 'scan', 'product', 'expense']);
-    expect(keys('manager')).toEqual(['order', 'payment', 'scan', 'product', 'expense']);
+    expect(keys('admin')).toEqual(['order', 'payment', 'scan', 'request', 'product', 'expense']);
+    expect(keys('manager')).toEqual(['order', 'payment', 'scan', 'request', 'product', 'expense']);
   });
 
   test('New expense is hidden when finance is switched off', () => {
-    expect(keys('admin', false)).toEqual(['order', 'payment', 'scan', 'product']);
+    expect(keys('admin', false)).toEqual(['order', 'payment', 'scan', 'request', 'product']);
   });
 
   test('New expense opens the Expenses section of Finance', () => {

@@ -57,7 +57,8 @@ describe('verified dashboard snapshot', () => {
     expect(snapshot.customerCount).toBe(2);
     expect(snapshot.openCasesCount).toBe(1);
     expect(snapshot.activePartnerJobsCount).toBe(1);
-    expect(snapshot.fulfillment).toEqual({ processing: 1, dispatch: 0, delivered: 2 });
+    // Delivered only counts the last 30 days: order-previous (20 Aug) is 37 days before asOf.
+    expect(snapshot.fulfillment).toEqual({ processing: 1, dispatch: 0, delivered: 1 });
   });
 
   test('stores the secondary Home sections from the complete datasets', () => {
