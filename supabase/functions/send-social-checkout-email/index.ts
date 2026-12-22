@@ -261,8 +261,9 @@ const buildOrderEmailLines = ({
 }
 
 // The real fyll artwork (assets/fyll-ink.png), served by the web app.
-const FYLL_LOGO_URL = `${(APP_BASE_URL || 'https://dashboard.fyll.app').replace(/\/+$/, '')}/fyll-ink-email.png`
-const CHECK_ICON_URL = `${(APP_BASE_URL || 'https://dashboard.fyll.app').replace(/\/+$/, '')}/email-check.png`
+const EMAIL_ASSETS_BASE = `${(SUPABASE_URL || '').replace(/\/+$/, '')}/functions/v1/fyll-email-assets`
+const FYLL_LOGO_URL = `${EMAIL_ASSETS_BASE}/fyll-ink.png`
+const CHECK_ICON_URL = `${EMAIL_ASSETS_BASE}/check.png`
 const HELP_URL = 'https://fyll.app/support'
 const PRIVACY_URL = 'https://fyll.app/privacy'
 
