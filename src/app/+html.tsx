@@ -228,7 +228,7 @@ const iosInstallPromptStyles = `
 const pwaBootScript = `
 (function () {
   var DISMISS_KEY = 'fyll_ios_install_prompt_hidden_until';
-  var DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
+  var DISMISS_MS = 10 * 365 * 24 * 60 * 60 * 1000; // closed once, gone for good on this phone
 
   function isIosDevice() {
     var ua = window.navigator.userAgent.toLowerCase();

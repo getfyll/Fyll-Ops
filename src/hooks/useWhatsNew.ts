@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import { closeInAccount, isClosedInAccount } from '@/lib/dismissed-notices';
 import { storage } from '@/lib/storage';
 import useWhatsNewStore from '@/lib/state/whats-new-store';
 import { CURRENT_RELEASE, compareVersions, type Release } from '@/lib/release-notes';
@@ -57,6 +58,14 @@ export function useWhatsNew(enabled: boolean) {
         const lastSeen = await storage.getItem(LAST_SEEN_KEY);
         if (cancelled) return;
         if (!lastSeen || compareVersions(CURRENT_RELEASE.version, lastSeen) > 0) {
+          // Already seen on another device: don't show the same notes again here.
+          const accountKey = `whatsNew:${CURRENT_RELEASE.version}`;
+          if (await isClosedInAccount(accountKey)) {
+            await storage.setItem(LAST_SEEN_KEY, CURRENT_RELEASE.version);
+            return;
+          }
+          if (cancelled) return;
+          void closeInAccount(accountKey);
           setState((current) => current ?? { mode: 'seen', release: CURRENT_RELEASE });
           // Shown once per version on this device: record it now, not on Continue, so closing the tab
           // or logging out does not bring it back. The bell keeps it for anyone who wants to reread it.

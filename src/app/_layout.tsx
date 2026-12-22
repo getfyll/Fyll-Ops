@@ -955,7 +955,10 @@ export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !('Notification' in window)) return;
     setNotificationPermission(window.Notification.permission);
-    setNotificationPromptDismissed(window.sessionStorage.getItem('fyll-notification-prompt-dismissed') === '1');
+    // Closing the prompt hides it for good on this browser (notifications are allowed per browser).
+    let dismissedPrompt = false;
+    try { dismissedPrompt = window.localStorage.getItem('fyll-notification-prompt-dismissed') === '1'; } catch { /* private mode */ }
+    setNotificationPromptDismissed(dismissedPrompt);
   }, [isAuthenticated, isReady]);
 
   const showNotificationPrompt = Platform.OS === 'web'
@@ -977,7 +980,9 @@ export default function RootLayout() {
 
   const dismissNotificationPrompt = () => {
     setNotificationPromptDismissed(true);
-    if (typeof window !== 'undefined') window.sessionStorage.setItem('fyll-notification-prompt-dismissed', '1');
+    if (typeof window !== 'undefined') {
+      try { window.localStorage.setItem('fyll-notification-prompt-dismissed', '1'); } catch { /* private mode */ }
+    }
   };
 
   return (

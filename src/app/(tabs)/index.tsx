@@ -59,6 +59,7 @@ import { InteractiveLineChart } from '@/components/stats/InteractiveLineChart';
 import { InteractiveBarChart } from '@/components/stats/InteractiveBarChart';
 import { SkeletonBox } from '@/components/SkeletonLoader';
 import { storage } from '@/lib/storage';
+import { useDismissedNotice } from '@/lib/dismissed-notices';
 import { createOrderStatusColorMap, getOrderStatusColor } from '@/lib/order-status-colors';
 import { taskData, type Task } from '@/lib/supabase/tasks';
 import { triggerTaskEventReminders } from '@/hooks/useWebPushNotifications';
@@ -1331,8 +1332,13 @@ function DashboardScreen() {
   const [markAllToast, setMarkAllToast] = useState<string | null>(null);
   const markAllToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [eventNowTick, setEventNowTick] = useState(() => Date.now());
-  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
-  const [onboardingDismissedLoaded, setOnboardingDismissedLoaded] = useState(false);
+  // "Finish setting up", once closed, stays closed for this business on every device and log in.
+  const onboardingNotice = useDismissedNotice(
+    businessId ? `setup:${businessId}` : null,
+    async () => (businessId ? (await storage.getItem(getOnboardingDismissedKey(businessId))) === 'true' : false),
+  );
+  const onboardingDismissed = onboardingNotice.dismissed;
+  const onboardingDismissedLoaded = onboardingNotice.ready;
   const shouldShowHomeTaskCard = canUseTasks && (!isWebDesktop || userRole === 'staff');
 
   useEffect(() => {
@@ -1340,12 +1346,8 @@ function DashboardScreen() {
 
     if (!businessId) {
       setOrderNotificationsSeenAt(0);
-      setOnboardingDismissed(false);
-      setOnboardingDismissedLoaded(false);
       return;
     }
-
-    setOnboardingDismissedLoaded(false);
 
     void storage.getItem(getOrderNotificationsSeenKey(businessId)).then((value) => {
       if (isCancelled) return;
@@ -1356,16 +1358,6 @@ function DashboardScreen() {
       setOrderNotificationsSeenAt(0);
     });
 
-    void storage.getItem(getOnboardingDismissedKey(businessId)).then((value) => {
-      if (isCancelled) return;
-      setOnboardingDismissed(value === 'true');
-    }).catch(() => {
-      if (isCancelled) return;
-      setOnboardingDismissed(false);
-    }).finally(() => {
-      if (isCancelled) return;
-      setOnboardingDismissedLoaded(true);
-    });
 
     return () => {
       isCancelled = true;
@@ -1890,7 +1882,7 @@ function DashboardScreen() {
   const shouldShowDashboardMetricsSkeleton = !dashboardMetrics;
 
   const handleDismissOnboarding = () => {
-    setOnboardingDismissed(true);
+    onboardingNotice.dismiss();
     if (businessId) {
       void storage.setItem(getOnboardingDismissedKey(businessId), 'true');
     }

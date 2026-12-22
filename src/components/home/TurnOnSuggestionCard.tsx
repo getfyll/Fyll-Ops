@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import useFyllStore from '@/lib/state/fyll-store';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { pickToolSuggestion } from '@/lib/tool-suggestions';
 import { setMerchantFeature } from '@/lib/business-features';
+import { useDismissedNotices } from '@/lib/dismissed-notices';
 
 const DISMISS_KEY = 'fyll.turnOn.dismissed';
 
@@ -25,32 +26,44 @@ export function TurnOnSuggestionCard() {
   const customers = useFyllStore((s) => s.customers.length);
   const { featureAccess, platformFeatureAccess, isLoading } = useBusinessSettings();
   const isAdmin = role === 'admin';
-  const queryKey = ['turn-on-dismissed', businessId ?? ''];
-
-  const dismissed = useQuery({
-    queryKey,
+  const prefix = `turnOn:${businessId ?? ''}:`;
+  // "Not now" is saved in the account, so a tool waved off stays hidden on every device and log in.
+  const notices = useDismissedNotices();
+  const legacy = useQuery({
+    queryKey: ['turn-on-dismissed', businessId ?? ''],
     enabled: isAdmin && !!businessId,
     queryFn: async () => {
       const raw = await AsyncStorage.getItem(`${DISMISS_KEY}:${businessId ?? ''}`);
       return (raw ? JSON.parse(raw) : []) as string[];
     },
   });
+  const dismissedKeys = new Set([
+    ...(legacy.data ?? []),
+    ...Object.keys(notices.account).filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)),
+  ]);
 
-  const notNow = useMutation({
-    mutationFn: async (key: string) => {
-      const next = Array.from(new Set([...(dismissed.data ?? []), key]));
-      queryClient.setQueryData(queryKey, next);
-      await AsyncStorage.setItem(`${DISMISS_KEY}:${businessId ?? ''}`, JSON.stringify(next));
-    },
-  });
+  // Tools waved off before this was saved in the account: copy them there once.
+  const legacyOnly = (legacy.data ?? []).filter((key) => !notices.account[`${prefix}${key}`]).join(',');
+  useEffect(() => {
+    if (!notices.ready || !legacyOnly) return;
+    legacyOnly.split(',').forEach((key) => { void notices.dismiss(`${prefix}${key}`); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notices.ready, legacyOnly, prefix]);
+
+  const notNow = (key: string) => {
+    void notices.dismiss(`${prefix}${key}`);
+    const next = Array.from(new Set([...(legacy.data ?? []), key]));
+    queryClient.setQueryData(['turn-on-dismissed', businessId ?? ''], next);
+    void AsyncStorage.setItem(`${DISMISS_KEY}:${businessId ?? ''}`, JSON.stringify(next)).catch(() => undefined);
+  };
 
   const turnOn = useMutation({
     mutationFn: async (key: string) => { if (businessId) await setMerchantFeature(businessId, key, true); },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['businessSettings'] }),
   });
 
-  if (!isAdmin || isLoading || !dismissed.data) return null;
-  const suggestion = pickToolSuggestion({ orders, products, customers, team }, featureAccess, platformFeatureAccess, new Set(dismissed.data));
+  if (!isAdmin || isLoading || !legacy.data || !notices.ready) return null;
+  const suggestion = pickToolSuggestion({ orders, products, customers, team }, featureAccess, platformFeatureAccess, dismissedKeys);
   if (!suggestion) return null;
 
   return (
@@ -76,7 +89,7 @@ export function TurnOnSuggestionCard() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => notNow.mutate(suggestion.key)}
+          onPress={() => notNow(suggestion.key)}
           style={(s) => ({ height: 38, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(s) || s.pressed ? palette.softFill : 'transparent' })}
         >
           <Text style={[HOME_BUTTON_TEXT_STYLE, { color: palette.text }]}>Not now</Text>

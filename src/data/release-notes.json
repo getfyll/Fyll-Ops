@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.16.2",
+      "date": "2026-12-22T20:00:00Z",
+      "features": [],
+      "fixes": [
+        "Banners you close, like Finish setting up and All your businesses in one place, now stay closed on every device and every time you log in."
+      ]
+    },
+    {
       "version": "2.16.1",
       "date": "2026-12-22T18:00:00Z",
       "features": [],

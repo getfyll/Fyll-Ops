@@ -1,7 +1,8 @@
 import React from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { useDismissedNotice } from '@/lib/dismissed-notices';
 import { Building2, X } from 'lucide-react-native';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { HOME_BODY_SIZE, HOME_BUTTON_TEXT_STYLE, HOME_TITLE_SIZE, HomeCard } from '@/components/home/home-ui';
@@ -18,29 +19,22 @@ export const openBusinessConsole = () => {
 
 // Points owners and admins to business.fyll.app, where they manage all their businesses.
 // Hidden for managers and staff, for someone already signed in with an owner account,
-// and for good once dismissed (remembered per user on this device).
+// and for good once closed (saved in their account, so it stays closed on every device and log in).
 export function BusinessConsoleCard() {
   const palette = usePaymentsPalette();
-  const queryClient = useQueryClient();
   const userId = useAuthStore((s) => s.currentUser?.id ?? '');
   const role = useAuthStore((s) => s.currentUser?.role ?? null);
   const isAdmin = role === 'admin';
-  const key = `${DISMISS_KEY}:${userId}`;
+  const legacyKey = `${DISMISS_KEY}:${userId}`;
+  const notice = useDismissedNotice(isAdmin && userId ? 'console' : null, async () => (await AsyncStorage.getItem(legacyKey)) === '1');
 
   const state = useQuery({
-    queryKey: ['business-console-card', userId],
+    queryKey: ['business-console-primary', userId],
     enabled: isAdmin && !!userId,
-    queryFn: async () => {
-      const [dismissed, isPrimary] = await Promise.all([AsyncStorage.getItem(`${DISMISS_KEY}:${userId}`), fetchIsPrimaryAccount()]);
-      return { show: dismissed !== '1' && !isPrimary };
-    },
-  });
-  const dismiss = useMutation({
-    mutationFn: async () => { await AsyncStorage.setItem(key, '1'); },
-    onMutate: () => { queryClient.setQueryData(['business-console-card', userId], { show: false }); },
+    queryFn: async () => ({ isPrimary: await fetchIsPrimaryAccount() }),
   });
 
-  if (!isAdmin || !state.data?.show) return null;
+  if (!isAdmin || !notice.ready || notice.dismissed || !state.data || state.data.isPrimary) return null;
 
   return (
     <HomeCard style={{ flexGrow: 0 }}>
@@ -56,7 +50,7 @@ export function BusinessConsoleCard() {
           accessibilityRole="button"
           accessibilityLabel="Dismiss"
           hitSlop={8}
-          onPress={() => dismiss.mutate()}
+          onPress={notice.dismiss}
           style={(s) => ({ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(s) || s.pressed ? palette.softFill : 'transparent' })}
         >
           <X size={16} color={palette.faint} strokeWidth={2.2} />
