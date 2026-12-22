@@ -1,6 +1,6 @@
 import { isReservedHandle } from '@/lib/reserved-handles';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, Share, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
@@ -31,7 +31,11 @@ import {
   Ticket,
   Users,
   X,
+  BarChart3,
 } from 'lucide-react-native';
+import { ShoppersPanel } from '@/components/platform-admin/ShoppersPanel';
+import { CommercePanel } from '@/components/platform-admin/CommercePanel';
+import type { ConsoleTheme } from '@/components/platform-admin/console-kit';
 
 import useAuthStore from '@/lib/state/auth-store';
 import { supabase } from '@/lib/supabase';
@@ -95,7 +99,7 @@ type PlatformInvite = {
   email_sent_at: string | null;
 };
 
-type AdminTab = 'overview' | 'businesses' | 'invites' | 'requests';
+type AdminTab = 'overview' | 'commerce' | 'shoppers' | 'businesses' | 'invites' | 'requests';
 
 type ChangeRequest = {
   id: string;
@@ -254,6 +258,9 @@ export default function PlatformAdminScreen() {
   const inactiveTabFg = textMuted;
   const wordmarkTint = isDark ? '#FAFAFA' : '#111111';
   const shellMaxWidth = 1440;
+  const { width: screenWidth } = useWindowDimensions();
+  // Six tabs plus the account controls don't fit one row below this; the tabs get their own scrolling row.
+  const compactHeader = screenWidth < 1180;
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [changeRequests, setChangeRequests] = useState<ChangeRequest[]>([]);
@@ -837,10 +844,28 @@ export default function PlatformAdminScreen() {
 
   const tabs: Array<{ key: AdminTab; label: string; icon: React.ReactNode }> = [
     { key: 'overview', label: 'Overview', icon: <LayoutGrid size={16} color={tab === 'overview' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
+    { key: 'commerce', label: 'Commerce', icon: <BarChart3 size={16} color={tab === 'commerce' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
+    { key: 'shoppers', label: 'Shoppers', icon: <Users size={16} color={tab === 'shoppers' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
     { key: 'businesses', label: 'Businesses', icon: <Building2 size={16} color={tab === 'businesses' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
     { key: 'invites', label: 'Invites', icon: <Ticket size={16} color={tab === 'invites' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
     { key: 'requests', label: pendingRequestCount > 0 ? `Requests (${pendingRequestCount})` : 'Requests', icon: <Pencil size={16} color={tab === 'requests' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
   ];
+
+  const consoleTheme: ConsoleTheme = {
+    isDark,
+    cardBg,
+    elevatedCardBg,
+    controlBg,
+    borderColor,
+    softBorderColor,
+    textPrimary,
+    textSecondary,
+    textMuted,
+    textFaint,
+    iconMuted,
+    activeTabBg,
+    activeTabFg,
+  };
 
   const renderTopMetric = (title: string, value: string | number, subtitle: string, icon: React.ReactNode) => (
     <View
@@ -2103,6 +2128,7 @@ export default function PlatformAdminScreen() {
                 <Text style={{ color: textMuted, fontSize: 11, letterSpacing: 1 }}>ADMIN</Text>
               </View>
 
+              {compactHeader ? null : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 {tabs.map((item) => {
                   const selected = tab === item.key;
@@ -2129,10 +2155,11 @@ export default function PlatformAdminScreen() {
                   );
                 })}
               </View>
+              )}
             </View>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-              <Text style={{ color: textMuted, fontSize: 14 }}>{platformAdmin?.email || ''}</Text>
+              {compactHeader ? null : <Text style={{ color: textMuted, fontSize: 14 }}>{platformAdmin?.email || ''}</Text>}
               <Pressable onPress={() => { void handleRefresh(); }}>
                 <RefreshCcw size={16} color={iconMuted} strokeWidth={2} />
               </Pressable>
@@ -2142,6 +2169,32 @@ export default function PlatformAdminScreen() {
               </Pressable>
             </View>
           </View>
+          {compactHeader ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 12, gap: 8 }}>
+              {tabs.map((item) => {
+                const selected = tab === item.key;
+                return (
+                  <Pressable
+                    key={item.key}
+                    onPress={() => setTab(item.key)}
+                    style={{
+                      height: 36,
+                      paddingHorizontal: 14,
+                      borderRadius: 999,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: selected ? activeTabBg : 'transparent',
+                      borderWidth: selected ? 0 : 1,
+                      borderColor: selected ? 'transparent' : borderColor,
+                    }}
+                  >
+                    {item.icon}
+                    <Text style={{ color: selected ? activeTabFg : inactiveTabFg, fontSize: 13, fontWeight: selected ? '600' : '500', marginLeft: 8 }}>{item.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : null}
         </View>
 
         {!platformAdmin?.is_admin ? (
@@ -2182,6 +2235,8 @@ export default function PlatformAdminScreen() {
                 ) : null}
 
                 {tab === 'overview' ? renderOverview() : null}
+                {tab === 'commerce' ? <CommercePanel t={consoleTheme} /> : null}
+                {tab === 'shoppers' ? <ShoppersPanel t={consoleTheme} /> : null}
                 {tab === 'businesses' ? renderBusinesses() : null}
                 {tab === 'invites' ? renderInvites() : null}
                 {tab === 'requests' ? renderRequests() : null}

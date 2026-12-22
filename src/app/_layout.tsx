@@ -637,7 +637,10 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
     if (isPlatformAdminHost) {
       const platformAdminRoutes = new Set(['platform-admin', 'platform-admin-login']);
       if (!platformAdminRoutes.has(firstSegment)) {
-        if (firstSegment === '' || firstSegment === 'login') {
+        // "/" resolves to the (tabs) home route, so a bare console.fyll.app visit arrives as ['(tabs)'], not ''.
+        const isBareVisit = firstSegment === '' || firstSegment === 'login'
+          || (firstSegment === '(tabs)' && (secondSegment === '' || secondSegment === 'index'));
+        if (isBareVisit) {
           // Bare console.fyll.app visit — send to the admin login/dashboard.
           router.replace(isAuthenticated ? '/platform-admin' : '/platform-admin-login');
         } else if (typeof window !== 'undefined') {
