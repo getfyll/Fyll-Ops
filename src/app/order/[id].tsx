@@ -31,6 +31,8 @@ import { ResolvedAttachmentImage } from '@/components/ResolvedAttachmentImage';
 import { getOrderQcChecklist, isOrderQcChecklistComplete, sanitizeOrderQcRequirements } from '@/lib/order-qc';
 import { sortOrderStatusesForFulfillment } from '@/lib/order-status';
 import { OrderFulfillmentSection } from '@/components/OrderFulfillmentSection';
+import { OrderReviewSection } from '@/components/OrderReviewSection';
+import { showsReviewSection } from '@/lib/review-links';
 import { OrderQcModal } from '@/components/OrderQcModal';
 import { FulfillmentEditModal } from '@/components/FulfillmentEditModal';
 import { PartnerJobFormModal, type PartnerJobFormPrefill } from '@/components/PartnerJobFormModal';
@@ -2226,6 +2228,12 @@ function OrderDetailScreen() {
           onEditFulfillment={() => setShowFulfillmentModal(true)}
         />
       </View>
+      {/* Delivered orders only, once Fyll Reviews is live. */}
+      {showsReviewSection(order) ? (
+        <View style={sectionCardStyle}>
+          <OrderReviewSection order={order} onToast={showToast} />
+        </View>
+      ) : null}
     </>
   );
 

@@ -41,6 +41,8 @@ import { ResolvedAttachmentImage } from '@/components/ResolvedAttachmentImage';
 import { getOrderQcChecklist, isOrderQcChecklistComplete, sanitizeOrderQcRequirements } from '@/lib/order-qc';
 import { sortOrderStatusesForFulfillment } from '@/lib/order-status';
 import { OrderFulfillmentSection } from '@/components/OrderFulfillmentSection';
+import { OrderReviewSection } from '@/components/OrderReviewSection';
+import { showsReviewSection } from '@/lib/review-links';
 import { FulfillmentEditModal } from '@/components/FulfillmentEditModal';
 import { formatAddressValue, normalizeDeliveryStateValue } from '@/lib/format-address';
 import { formatDeliveryLocation } from '@/lib/format-address';
@@ -1859,6 +1861,13 @@ export function OrderDetailPanel({ orderId, onClose, disableRootFlex = false }: 
           onEditFulfillment={() => setShowFulfillmentModal(true)}
         />
       </DetailSection>
+
+      {/* Delivered orders only, once Fyll Reviews is live. */}
+      {showsReviewSection(order) ? (
+        <DetailSection title="">
+          <OrderReviewSection order={order} onToast={showToast} />
+        </DetailSection>
+      ) : null}
 
       {order.customerNote?.trim() ? (
         <DetailSection title="Customer Note">

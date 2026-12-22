@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.16.0",
+      "date": "2026-12-22T14:00:00Z",
+      "features": [
+        "Delivered orders have a new Review section. Send the customer a review link on WhatsApp or copy it, and see when they've reviewed and what they rated."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.15.2",
       "date": "2026-12-22T00:30:00Z",
       "features": [],
