@@ -215,7 +215,7 @@ export const renderPaymentEmail = (email: PaymentEmail): string => {
                 <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;margin-bottom:8px;">
                   <tr>
                     <td valign="middle" style="padding-right:8px;font-family:${BODY_FONT};font-size:13px;color:${MUTED};">Secured by</td>
-                    <td valign="middle"><img src="${escapeHtml(email.fyllLogoUrl)}" alt="fyll" width="32" height="18" style="display:block;width:32px;height:18px;border:0;" /></td>
+                    <td valign="middle"><img src="${escapeHtml(email.fyllLogoUrl)}" alt="fyll" width="23" height="13" style="display:block;width:23px;height:13px;border:0;" /></td>
                   </tr>
                 </table>
                 ${escapeHtml(email.footerNote)}<br />
