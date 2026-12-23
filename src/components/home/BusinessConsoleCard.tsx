@@ -8,6 +8,7 @@ import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered, usePaymentsPalett
 import { HOME_BODY_SIZE, HOME_BUTTON_TEXT_STYLE, HOME_TITLE_SIZE, HomeCard } from '@/components/home/home-ui';
 import useAuthStore from '@/lib/state/auth-store';
 import { fetchIsPrimaryAccount } from '@/lib/primary-account';
+import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 
 export const BUSINESS_CONSOLE_URL = 'https://business.fyll.app';
 const DISMISS_KEY = 'fyll.consoleCard.dismissed';
@@ -20,11 +21,13 @@ export const openBusinessConsole = () => {
 // Points owners and admins to business.fyll.app, where they manage all their businesses.
 // Hidden for managers and staff, for someone already signed in with an owner account,
 // and for good once closed (saved in their account, so it stays closed on every device and log in).
+// Never shown on free Fyll Lite: one business, no business console, until Fyll switches Fyll Ops on.
 export function BusinessConsoleCard() {
   const palette = usePaymentsPalette();
+  const { isLiteLocked } = useBusinessSettings();
   const userId = useAuthStore((s) => s.currentUser?.id ?? '');
   const role = useAuthStore((s) => s.currentUser?.role ?? null);
-  const isAdmin = role === 'admin';
+  const isAdmin = role === 'admin' && !isLiteLocked;
   const legacyKey = `${DISMISS_KEY}:${userId}`;
   const notice = useDismissedNotice(isAdmin && userId ? 'console' : null, async () => (await AsyncStorage.getItem(legacyKey)) === '1');
 

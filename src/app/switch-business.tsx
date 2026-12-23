@@ -13,6 +13,7 @@ import { switchBusiness, switchToSavedBusiness, validateSavedBusinessSession } f
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { PrimaryBusinessSwitcher } from '@/components/PrimaryBusinessSwitcher';
 import { fetchIsPrimaryAccount } from '@/lib/primary-account';
+import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 
 export default function SwitchBusinessScreen() {
   const router = useRouter();
@@ -41,6 +42,14 @@ export default function SwitchBusinessScreen() {
   // and must never be saved as a per-business session below.
   const isPrimaryQuery = useQuery({ queryKey: ['is-primary-account'], queryFn: fetchIsPrimaryAccount, staleTime: 60_000 });
   const isPrimary = isPrimaryQuery.data === true;
+
+  // Free Fyll Lite is one business: no adding or claiming another. Someone who already has other businesses saved
+  // on this device can still move between them; everyone else goes back.
+  const { isLiteLocked } = useBusinessSettings();
+  const hasOtherSaved = businesses.some((b) => !(b.businessId === businessId && b.userId === userId));
+  useEffect(() => {
+    if (isLiteLocked && isPrimaryQuery.isSuccess && !isPrimary && !hasOtherSaved) router.replace(returnRoute as never);
+  }, [isLiteLocked, isPrimaryQuery.isSuccess, isPrimary, hasOtherSaved, router, returnRoute]);
 
   const currentBusiness = useQuery({
     queryKey: ['switcher-current-business', businessId, userId],
@@ -221,8 +230,8 @@ export default function SwitchBusinessScreen() {
                     </View>
                   );
                 })}
-                <SwitcherDivider />
-                <SwitcherActionRow label="Add a business" Icon={Plus} onPress={() => openLogin(null)} />
+                {isLiteLocked ? null : <SwitcherDivider />}
+                {isLiteLocked ? null : <SwitcherActionRow label="Add a business" Icon={Plus} onPress={() => openLogin(null)} />}
               </SwitcherCard>
               <SwitcherNote>These businesses are saved on this device. Each keeps its own orders, team and settings.</SwitcherNote>
             </>

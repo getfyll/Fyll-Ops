@@ -614,7 +614,7 @@ export default function SettingsScreen() {
   const appVersion = CURRENT_RELEASE.version;
   const appBuild = Application.nativeBuildVersion;
   const appVersionLabel = appBuild ? `Version ${appVersion} · Build ${appBuild}` : `Version ${appVersion}`;
-  const { businessName, businessSlug, featureAccess, pickupSettings, isLite } = useBusinessSettings();
+  const { businessName, businessSlug, featureAccess, pickupSettings, isLite, isLiteLocked } = useBusinessSettings();
   const isServices = useIsServices();
   const { section: sectionParam, menu: menuParam, panel: panelParam } = useLocalSearchParams<{ section?: SettingsSection; menu?: WebSettingsMenuKey; panel?: string }>();
   const normalizedSectionParam = normalizeSettingsSectionParam(sectionParam);
@@ -5837,9 +5837,9 @@ export default function SettingsScreen() {
           { key: 'business', title: 'Your business', detail: 'Name, logo and WhatsApp number', Icon: Building2, onPress: () => openSettingsPanel('business-settings', '/business-settings?from=settings') },
           { key: 'bank', title: 'Bank accounts', detail: 'Where customers pay you', Icon: Landmark, onPress: () => openSettingsPanel('payment-accounts', { pathname: '/payment-accounts', params: { from: 'settings' } }) },
           { key: 'products', title: 'Products', detail: 'What you sell, saved from your bills', Icon: Package, onPress: () => router.push('/lite-products' as never) },
-          ...(userRole === 'admin' ? [{ key: 'business-console', title: 'Fyll Business console', detail: 'Manage all your businesses at business.fyll.app', Icon: ExternalLink, onPress: openBusinessConsole }] : []),
+          ...(userRole === 'admin' && !isLiteLocked ? [{ key: 'business-console', title: 'Fyll Business console', detail: 'Manage all your businesses at business.fyll.app', Icon: ExternalLink, onPress: openBusinessConsole }] : []),
           { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
-          { key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') },
+          ...(isLiteLocked ? [] : [{ key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') }]),
           { key: 'log-out', title: 'Log out', detail: 'Sign out of this device', Icon: LogOut, onPress: handleLogout },
         ]}
       />

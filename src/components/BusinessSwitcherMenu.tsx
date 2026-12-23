@@ -9,12 +9,15 @@ import { useBusinessSwitcherStore } from '@/lib/state/business-switcher-store';
 import { fetchIsPrimaryAccount, fetchMyBusinesses } from '@/lib/primary-account';
 import { switchPrimaryBusiness, switchToSavedBusiness } from '@/lib/switch-business';
 import { areBusinessIdsEquivalent } from '@/lib/business-id';
+import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 
 type Entry = { key: string; businessId: string; name: string; canQuickSwitch: boolean; switchTo: () => Promise<void> };
 
 // The sidebar's business button: opens a menu right under it with every business this person can open, the one
 // in use ticked, then Add a business, Claim an existing business (one sign-in for several businesses) and Sign out.
 // Switching works as on the Switch business page; anything that needs a sign-in opens that page.
+// Free Fyll Lite gets no Add or Claim: the menu only lists businesses this person already has, and only when there is
+// more than one.
 export function BusinessSwitcherMenu({ businessName, modeName, isCollapsed, onLogout }: { businessName: string; modeName: string; isCollapsed: boolean; onLogout: () => void }) {
   const router = useRouter();
   const palette = usePaymentsPalette();
@@ -27,6 +30,7 @@ export function BusinessSwitcherMenu({ businessName, modeName, isCollapsed, onLo
   const userId = useAuthStore((s) => s.currentUser?.id);
   const userName = useAuthStore((s) => s.currentUser?.name ?? '');
   const saved = useBusinessSwitcherStore((s) => s.businesses);
+  const { isLiteLocked } = useBusinessSettings();
 
   const isPrimaryQuery = useQuery({ queryKey: ['is-primary-account'], queryFn: fetchIsPrimaryAccount, staleTime: 60_000 });
   const isPrimary = isPrimaryQuery.data === true;
@@ -55,6 +59,7 @@ export function BusinessSwitcherMenu({ businessName, modeName, isCollapsed, onLo
       })),
     ];
   const count = entries.length;
+  const showList = !isLiteLocked || count > 1;
   const firstName = userName.trim().split(/\s+/)[0];
   const title = isPrimary && firstName ? `${firstName}'s account` : businessName || 'Your business';
   const subtitle = count > 1 ? `${count} businesses` : isPrimary ? '1 business' : 'Business';
@@ -147,9 +152,9 @@ export function BusinessSwitcherMenu({ businessName, modeName, isCollapsed, onLo
               Platform.OS === 'web' ? ({ boxShadow: '0 8px 16px rgba(0,0,0,0.08)' } as object) : { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
             ]}
           >
-            <Text style={{ color: palette.faint, fontSize: 12, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8 }}>Switch business</Text>
-            {isPrimary && primaryList.isLoading ? <ActivityIndicator style={{ marginVertical: 14 }} color={palette.muted} /> : null}
-            {entries.map((entry) => {
+            {showList ? <Text style={{ color: palette.faint, fontSize: 12, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8 }}>Switch business</Text> : null}
+            {showList && isPrimary && primaryList.isLoading ? <ActivityIndicator style={{ marginVertical: 14 }} color={palette.muted} /> : null}
+            {(showList ? entries : []).map((entry) => {
               const active = areBusinessIdsEquivalent(entry.businessId, businessId);
               const pending = switchTo.isPending && switchTo.variables?.key === entry.key;
               return (
@@ -175,9 +180,9 @@ export function BusinessSwitcherMenu({ businessName, modeName, isCollapsed, onLo
               );
             })}
             {switchTo.error ? <Text style={{ color: palette.danger, fontSize: 13, paddingHorizontal: 12, paddingVertical: 6 }}>{switchTo.error instanceof Error ? switchTo.error.message : 'Could not switch. Try again.'}</Text> : null}
-            <View style={{ height: 1, backgroundColor: palette.hairline, marginVertical: 6, marginHorizontal: 4 }} />
-            {footerRow('add', 'Add a business', Plus, () => go('/switch-business'), 'lime')}
-            {isPrimary ? footerRow('claim', 'Claim an existing business', Link2, () => go('/switch-business'), 'lime') : null}
+            {showList ? <View style={{ height: 1, backgroundColor: palette.hairline, marginVertical: 6, marginHorizontal: 4 }} /> : null}
+            {isLiteLocked ? null : footerRow('add', 'Add a business', Plus, () => go('/switch-business'), 'lime')}
+            {isPrimary && !isLiteLocked ? footerRow('claim', 'Claim an existing business', Link2, () => go('/switch-business'), 'lime') : null}
             {footerRow('sign-out', 'Sign out', LogOut, () => { setOpen(false); onLogout(); }, 'muted')}
           </Pressable>
         </Pressable>

@@ -10,6 +10,7 @@ import { resolveStorefrontSlug } from '@/lib/storefront-url';
 import {
   DEFAULT_BUSINESS_FEATURE_ACCESS,
   applyMerchantFeatureSwitches,
+  isBusinessFeatureEnabled,
   normalizeBusinessFeatureAccess,
   normalizeMerchantFeatureSwitches,
   type BusinessFeatureAccess,
@@ -70,6 +71,8 @@ interface BusinessSettingsResult {
   enabledFeatures: MerchantFeatureSwitches;
   appMode: AppMode;
   isLite: boolean;
+  /** Fyll has Fyll Ops switched off (every free sign-up): Lite only, one business, no business console. */
+  isLiteLocked: boolean;
   isLoading: boolean;
   updateBusinessName: (name: string) => Promise<{ success: boolean; error?: string }>;
   updateBusinessLogo: (logoUri: string | null) => Promise<void>;
@@ -663,6 +666,7 @@ export function useBusinessSettings(): BusinessSettingsResult {
       enabledFeatures: settings.enabledFeatures ?? {},
       appMode,
       isLite: appMode === 'lite',
+      isLiteLocked: !isBusinessFeatureEnabled(normalizeBusinessFeatureAccess(settings.featureAccess), 'fyllOps'),
       hasWooCommerceConnection: Boolean(
         settings.woocommerceStoreUrl.trim()
         && settings.woocommerceConsumerKey.trim()
