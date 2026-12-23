@@ -26,6 +26,7 @@ import {
   type ConsoleTheme,
   type RangeDays,
 } from './console-kit';
+import { LiveNowCard, PointsCard, useLiveData } from './LiveNow';
 
 export type ShoppersData = {
   ok: boolean;
@@ -48,6 +49,7 @@ type SortKey = 'accountBuyers' | 'buyers' | 'share' | 'signedUpHere';
 export function ShoppersPanel({ t }: { t: ConsoleTheme }) {
   const [range, setRange] = useState<RangeDays>(30);
   const { data, loading, error } = useConsoleRpc<ShoppersData>(loadShoppers, range);
+  const live = useLiveData(range);
   const { width } = useWindowDimensions();
   const wide = width >= 1100;
   const mid = width >= 760;
@@ -111,6 +113,8 @@ export function ShoppersPanel({ t }: { t: ConsoleTheme }) {
     <View style={{ gap: 24, opacity: loading ? 0.6 : 1 }}>
       {header}
       {error ? <ErrorBlock message={error} /> : null}
+
+      <LiveNowCard t={t} data={live.data} error={live.error} />
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
         <KpiTile
@@ -333,6 +337,10 @@ export function ShoppersPanel({ t }: { t: ConsoleTheme }) {
           ))}
           <StatRow t={t} label="Stores live on Fyll" value={formatCount(data.company.storesLive)} hint={`${formatCount(data.company.businesses)} businesses in total`} />
         </Card>
+
+        <View style={{ flex: wide ? 1 : undefined }}>
+          <PointsCard t={t} data={live.data} rangeDays={data.rangeDays} />
+        </View>
       </View>
 
       <Footnote t={t}>
