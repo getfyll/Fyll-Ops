@@ -32,8 +32,10 @@ import {
   Users,
   X,
   BarChart3,
+  Flag,
 } from 'lucide-react-native';
 import { ShoppersPanel } from '@/components/platform-admin/ShoppersPanel';
+import { OnboardingPanel } from '@/components/platform-admin/OnboardingPanel';
 import { CommercePanel } from '@/components/platform-admin/CommercePanel';
 import type { ConsoleTheme } from '@/components/platform-admin/console-kit';
 
@@ -99,7 +101,7 @@ type PlatformInvite = {
   email_sent_at: string | null;
 };
 
-type AdminTab = 'overview' | 'commerce' | 'shoppers' | 'businesses' | 'invites' | 'requests';
+type AdminTab = 'overview' | 'commerce' | 'shoppers' | 'businesses' | 'onboarding' | 'invites' | 'requests';
 
 type ChangeRequest = {
   id: string;
@@ -847,6 +849,7 @@ export default function PlatformAdminScreen() {
     { key: 'commerce', label: 'Commerce', icon: <BarChart3 size={16} color={tab === 'commerce' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
     { key: 'shoppers', label: 'Shoppers', icon: <Users size={16} color={tab === 'shoppers' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
     { key: 'businesses', label: 'Businesses', icon: <Building2 size={16} color={tab === 'businesses' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
+    { key: 'onboarding', label: 'Onboarding', icon: <Flag size={16} color={tab === 'onboarding' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
     { key: 'invites', label: 'Invites', icon: <Ticket size={16} color={tab === 'invites' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
     { key: 'requests', label: pendingRequestCount > 0 ? `Requests (${pendingRequestCount})` : 'Requests', icon: <Pencil size={16} color={tab === 'requests' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
   ];
@@ -2237,6 +2240,7 @@ export default function PlatformAdminScreen() {
                 {tab === 'overview' ? renderOverview() : null}
                 {tab === 'commerce' ? <CommercePanel t={consoleTheme} /> : null}
                 {tab === 'shoppers' ? <ShoppersPanel t={consoleTheme} /> : null}
+                {tab === 'onboarding' ? <OnboardingPanel t={consoleTheme} /> : null}
                 {tab === 'businesses' ? renderBusinesses() : null}
                 {tab === 'invites' ? renderInvites() : null}
                 {tab === 'requests' ? renderRequests() : null}
