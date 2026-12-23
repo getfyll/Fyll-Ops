@@ -101,13 +101,16 @@ interface AuthStore {
   isOfflineMode: boolean;
   currentUser: AuthUser | null;
   businessId: string | null;
+  /** Fyll staff signed in to console.fyll.app with an account that has no business of its own. */
+  isStaffConsoleSession: boolean;
 
   // Team management
   teamMembers: TeamMember[];
   pendingInvites: PendingInvite[];
 
   // Actions
-  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  /** staffConsole: the console.fyll.app sign-in, where Fyll staff need no business of their own. */
+  login: (email: string, password: string, options?: { staffConsole?: boolean }) => Promise<{ success: boolean; error?: string }>;
   /** accessCode is optional: founder links carry one; free Fyll Lite sign-ups (Get started) have none. */
   signup: (input: { businessName: string; name: string; email: string; password: string; accessCode?: string }) => Promise<{ success: boolean; error?: string }>;
   signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
@@ -308,6 +311,15 @@ const ensureCachedDataMatchesBusiness = async (
   }
 };
 
+// Fyll staff on platform_admins may have no business. Only the console sign-in (and a session it started) lets them in that way.
+const staffConsoleUser = async (authUser: { id: string; email?: string | null }): Promise<AuthUser | null> => {
+  const { data, error } = await supabase.rpc('platform_admin_me');
+  const row = (Array.isArray(data) ? data[0] : data) as { email?: string; is_admin?: boolean } | null;
+  if (error || !row?.is_admin) return null;
+  const email = (row.email || authUser.email || '').trim().toLowerCase();
+  return { id: authUser.id, email, name: email.split('@')[0] || 'Fyll staff', role: normalizeRole('admin'), businessId: '' };
+};
+
 const useAuthStore = create<AuthStore>()(
   persist(
     (set, get) => ({
@@ -316,6 +328,7 @@ const useAuthStore = create<AuthStore>()(
       isOfflineMode: false,
       currentUser: null,
       businessId: null,
+      isStaffConsoleSession: false,
       teamMembers: [],
       pendingInvites: [],
       setOfflineMode: (isOffline) => set({ isOfflineMode: isOffline }),
@@ -386,8 +399,13 @@ const useAuthStore = create<AuthStore>()(
           });
           if (!stillCurrent()) return { success: false, error: 'Session changed.' };
           if (!businessId) {
+            const staff = get().isStaffConsoleSession ? await staffConsoleUser(authUser) : null;
+            if (staff) {
+              set({ isAuthenticated: true, currentUser: staff, businessId: null, isOfflineMode: false, isAuthLoading: false });
+              return { success: true };
+            }
             await supabase.auth.signOut({ scope: 'local' });
-            set({ isAuthLoading: false });
+            set({ isAuthLoading: false, isStaffConsoleSession: false });
             return { success: false, error: 'Account data not found. Please contact support.' };
           }
 
@@ -479,7 +497,7 @@ const useAuthStore = create<AuthStore>()(
         }
       },
 
-      login: async (email, password) => {
+      login: async (email, password, options) => {
         try {
           set({ isAuthLoading: true });
           assertSupabaseConfig();
@@ -526,6 +544,11 @@ const useAuthStore = create<AuthStore>()(
           });
 
           if (!businessId) {
+            const staff = options?.staffConsole ? await staffConsoleUser(authData.user) : null;
+            if (staff) {
+              set({ isAuthenticated: true, currentUser: staff, businessId: null, isStaffConsoleSession: true, isOfflineMode: false, isAuthLoading: false });
+              return { success: true };
+            }
             const isPrimary = await fetchIsPrimaryAccount();
             await supabase.auth.signOut({ scope: 'local' });
             set({ isAuthLoading: false });
@@ -798,6 +821,7 @@ const useAuthStore = create<AuthStore>()(
           isOfflineMode: false,
           currentUser: null,
           businessId: null,
+          isStaffConsoleSession: false,
           teamMembers: [],
           pendingInvites: [],
         });

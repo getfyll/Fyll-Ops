@@ -41,7 +41,7 @@ export default function PlatformAdminLoginScreen() {
     setError('');
 
     try {
-      const result = await login(email.trim(), password);
+      const result = await login(email.trim(), password, { staffConsole: true });
       if (result.success) {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         router.replace('/platform-admin');
