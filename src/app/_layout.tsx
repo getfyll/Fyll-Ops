@@ -397,7 +397,10 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
   const isNavigationReady = isHydrated && !isBootstrappingApp && !isSwitchingBusiness;
   const showServicesHostNotice = isNavigationReady && isOnServicesHost() && isAuthenticated && !inPublicRoute && !isServices
     && !isLoadingBusinessSettings && !isOfflineMode && firstSegment !== 'switch-business';
+  // The Fyll Console (console.fyll.app, /platform-admin) is for Fyll founders and developers: no business-app extras there.
+  const isFyllConsole = isPlatformAdminHost || firstSegment === 'platform-admin' || firstSegment === 'platform-admin-login';
   const showGlobalFloatingActions = Platform.OS === 'web'
+    && !isFyllConsole
     && isDesktop
     && isAuthenticated
     && !inPublicRoute
@@ -407,7 +410,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
     && !pathname.startsWith('/(tabs)/threads')
     && !pathname.startsWith('/finance')
     && !pathname.startsWith('/(tabs)/finance');
-  const whatsNew = useWhatsNew(isAuthenticated && !inPublicRoute && isNavigationReady);
+  const whatsNew = useWhatsNew(isAuthenticated && !inPublicRoute && isNavigationReady && !isFyllConsole);
   const isBottomActionRoute = firstSegment === 'new-order'
     || firstSegment === 'scan'
     || firstSegment === 'fulfillment-pipeline'
@@ -864,7 +867,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
         <RootMobileBottomNav visible={showRootMobileBottomNav} variant={firstSegment === 'fyll-print' ? 'focus' : (firstSegment === 'partners' || firstSegment === 'partner-bills' || (firstSegment === 'insights' && secondSegment?.startsWith('partner'))) ? 'partners' : firstSegment === 'insights' ? 'business' : 'full'} />
         {showServicesHostNotice ? <ServicesHostNotice /> : null}
         {showGlobalFloatingActions && !isServices ? <GlobalFloatingActions /> : null}
-        <WhatsNewModal state={isServices && whatsNew.state?.mode !== 'update' ? null : whatsNew.state} onDismiss={whatsNew.dismiss} onUpdate={whatsNew.applyUpdate} />
+        <WhatsNewModal state={isFyllConsole || (isServices && whatsNew.state?.mode !== 'update') ? null : whatsNew.state} onDismiss={whatsNew.dismiss} onUpdate={whatsNew.applyUpdate} />
         <PrinterSettingsSheet />
         <DirectPrintHost />
         <LaunchSplash ready />
