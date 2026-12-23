@@ -678,6 +678,9 @@ const useAuthStore = create<AuthStore>()(
               data: {
                 name: name.trim(),
                 businessName: businessName.trim(),
+                // The database checks this when it creates the business: a valid founder code gets full Fyll Ops,
+                // no code (or a bad one) gets free Fyll Lite. See supabase/migrations/20261223120000_fyll_lite_lock.sql.
+                ...(normalizedAccessCode ? { accessCode: normalizedAccessCode } : {}),
               },
             },
           });
