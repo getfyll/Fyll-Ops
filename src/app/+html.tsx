@@ -88,12 +88,13 @@ const partnerBrandingScript = `
       el.setAttribute('content', content);
     };
     setMeta('apple-mobile-web-app-title', isServices ? 'Fyll Services' : 'Fyll Partner');
-    if (isServices) return;
 
     var setLinkHref = function (selector, href) {
       var el = document.querySelector(selector);
       if (el) el.setAttribute('href', href);
     };
+    // Added to the Home Screen, Fyll Services opens straight into the app under its own name.
+    if (isServices) { setLinkHref('link[rel="manifest"]', '/manifest-services.json'); return; }
     setLinkHref('link[rel="icon"]', '/favicon-partner-32.png');
     setLinkHref('link[rel="shortcut icon"]', '/favicon-partner-32.png');
     setLinkHref('link[rel="apple-touch-icon"]', '/icons/apple-touch-icon-partner-180.png');

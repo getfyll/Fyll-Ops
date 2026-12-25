@@ -14,7 +14,7 @@ import type { Quote } from '@/lib/quotes';
 import { useInvoices } from '@/lib/invoices-api';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useTabBarHeight } from '@/lib/useTabBarHeight';
-import { DocRow, ListPanel, Muted, PageTitle, SimpleScreen } from '@/components/services/simple-ui';
+import { DocRow, ListPanel, Muted, PageTitle, SIDE, SimpleScreen } from '@/components/services/simple-ui';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 
 type Filter = 'open' | 'paid' | 'all';
@@ -160,7 +160,7 @@ function SimpleInvoicesList() {
             <Text style={{ color: palette.textSoft, fontSize: 13, fontWeight: '600' }}>Sort</Text>
           </Pressable>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginRight: -16 }} contentContainerStyle={{ gap: 8, paddingRight: 16, alignItems: 'center' }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginRight: -SIDE }} contentContainerStyle={{ gap: 8, paddingRight: SIDE, alignItems: 'center' }}>
           {SIMPLE_FILTERS.map((item) => (
             <FilterPill key={item.key} label={item.label} count={counts[item.key]} active={filter === item.key} onPress={() => setFilter(item.key)} palette={palette} textSize={12} />
           ))}

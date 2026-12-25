@@ -15,6 +15,9 @@ import { useTabBarHeight } from '@/lib/useTabBarHeight';
 // The simple Fyll Services screens (Home, New invoice, Send, Check, Paid): a plain page,
 // plain cards, big pill buttons. Dark matches the design; light uses the same layout with light colours.
 
+/** Space at the left and right of every simple screen. */
+export const SIDE = 22;
+
 export function useSimpleColors() {
   const palette = usePaymentsPalette();
   const dark = palette.isDark;
@@ -58,13 +61,13 @@ export function SimpleScreen({ children, footer, withTabBar = false, refreshCont
             keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
             refreshControl={refreshControl as React.ComponentProps<typeof ScrollView>['refreshControl']}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: withTabBar ? tabBarHeight + 24 : 32, gap: 16, width: '100%', maxWidth: 560, alignSelf: 'center' }}
+            contentContainerStyle={{ paddingHorizontal: SIDE, paddingTop: 18, paddingBottom: withTabBar ? tabBarHeight + 24 : 32, gap: 16, width: '100%', maxWidth: 560, alignSelf: 'center' }}
           >
             {children}
           </ScrollView>
           {footer ? (
             <SafeAreaView edges={['bottom']} style={{ backgroundColor: c.bar, borderTopWidth: 1, borderTopColor: c.line }}>
-              <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, gap: 8, width: '100%', maxWidth: 560, alignSelf: 'center' }}>{footer}</View>
+              <View style={{ paddingHorizontal: SIDE, paddingTop: 12, paddingBottom: 12, gap: 8, width: '100%', maxWidth: 560, alignSelf: 'center' }}>{footer}</View>
             </SafeAreaView>
           ) : null}
         </SafeAreaView>
