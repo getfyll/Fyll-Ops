@@ -6,6 +6,7 @@ import useAuthStore from '@/lib/state/auth-store';
 import { supabase } from '@/lib/supabase';
 import { supabaseData } from '@/lib/supabase/data';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
+import { isOnServicesHost } from '@/lib/services-host';
 
 // Staff-side access to the two Fyll Services tables.
 const BOOKINGS = 'service_bookings';
@@ -15,8 +16,17 @@ export class FriendlyError extends Error {}
 export const errorText = (error: unknown) =>
   error instanceof FriendlyError ? error.message : 'That did not save. Check your connection and try again.';
 
-/** Fyll Services is switched on per business from the Fyll console. */
-export const useIsServices = () => useBusinessSettings().featureAccess.bookings === true;
+/**
+ * Fyll Services is switched on per business from the Fyll console.
+ * On services.fyll.app the app assumes Services until the business's settings arrive, so a refresh
+ * never flashes the Fyll Ops dashboard first. A business without Services then gets the usual notice.
+ */
+export const useIsServices = () => {
+  const { featureAccess, isLoading } = useBusinessSettings();
+  const businessId = useAuthStore((s) => s.businessId);
+  if (featureAccess.bookings === true) return true;
+  return isOnServicesHost() && (isLoading || !businessId);
+};
 
 const useBusinessId = () => useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
 

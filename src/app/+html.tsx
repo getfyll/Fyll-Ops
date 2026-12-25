@@ -282,7 +282,7 @@ const pwaBootScript = `
     el.id = 'ios-install-coachmark';
     el.innerHTML =
       '<button class="close" aria-label="Dismiss">×</button>' +
-      '<p class="title">Install Fyll on your Home Screen</p>' +
+      '<p class="title">Install ' + (/^services\.(fyll\.app|localhost)$/.test(window.location.hostname.replace(/^www\./, '')) ? 'Fyll Services' : 'Fyll') + ' on your Home Screen</p>' +
       '<p class="body">Tap <span class="icon">↑</span> Share, then <span class="icon">⊞</span> Add to Home Screen.</p>';
     var close = el.querySelector('.close');
     if (close) {

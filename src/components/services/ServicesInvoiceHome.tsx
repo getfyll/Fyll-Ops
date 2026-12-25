@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronRight, Plus, Sparkles } from 'lucide-react-native';
 import { BusinessConsoleCard } from '@/components/home/BusinessConsoleCard';
+import { StatStrip } from '@/components/services/simple-ui';
+import { InvoiceTable } from '@/components/services/InvoicesScreen';
 import { SkeletonBox } from '@/components/SkeletonLoader';
 import { FYLL_LIME, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { InvoiceRow } from '@/components/services/invoices-ui';
@@ -114,18 +116,24 @@ function DesktopInvoiceHome() {
     </View>
   ) : (
     <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: isMobile ? 10 : 16 }}>
-        {isMobile ? <>{paidTile}{collectTile}{confirmTile}</> : <>{paidTile}{confirmTile}{collectTile}</>}
-      </View>
+      {isMobile ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{paidTile}{collectTile}{confirmTile}</View>
+      ) : (
+        <StatStrip tiles={[
+          { label: 'Paid to you', value: formatMoney(money.collected), money: true, sub: paidCount ? `${paidCount} ${paidCount === 1 ? 'payment' : 'payments'} in ${monthName}` : `Nothing yet in ${monthName}` },
+          { label: 'To check', value: formatMoney(checkTotal), money: true, dot: palette.tones.review.dot, sub: toCheck.length ? `${toCheck.length} ${toCheck.length === 1 ? 'receipt' : 'receipts'} waiting` : 'All caught up', onPress: toCheck.length === 1 ? () => open(toCheck[0].id) : undefined },
+          { label: 'Still to collect', value: formatMoney(money.toCome), money: true, dot: palette.tones.awaiting.dot, sub: owingPeople ? `From ${owingPeople} ${owingPeople === 1 ? 'customer' : 'customers'}` : 'Nobody owes you', onPress: () => router.push('/(tabs)/invoices' as never) },
+        ]} />
+      )}
       {toCheck.length ? (
         <View style={{ gap: 10 }}>
           {section('Receipts to check')}
-          {toCheck.map((invoice) => <InvoiceRow key={invoice.id} invoice={invoice} onPress={() => open(invoice.id)} />)}
+          {isMobile ? toCheck.map((invoice) => <InvoiceRow key={invoice.id} invoice={invoice} onPress={() => open(invoice.id)} />) : <InvoiceTable invoices={toCheck} />}
         </View>
       ) : null}
       <View style={{ gap: 10 }}>
         {section('Still to pay', query.invoices.length ? <TextButton label="All invoices" onPress={() => router.push('/(tabs)/invoices' as never)} /> : undefined)}
-        {owing.length ? owing.slice(0, 6).map((invoice) => <InvoiceRow key={invoice.id} invoice={invoice} onPress={() => open(invoice.id)} />) : (
+        {owing.length ? (isMobile ? owing.slice(0, 6).map((invoice) => <InvoiceRow key={invoice.id} invoice={invoice} onPress={() => open(invoice.id)} />) : <InvoiceTable invoices={owing.slice(0, 6)} />) : (
           <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, padding: 18, gap: 12, alignItems: 'flex-start' }}>
             <Text style={{ color: palette.muted, fontSize: 14, lineHeight: 20 }}>{query.invoices.length ? 'Everyone has paid. Nice.' : 'Send your first invoice with a pay link. When they pay, you get told here.'}</Text>
             {query.invoices.length ? null : <ServicesButton label="New invoice" Icon={Plus} onPress={newInvoice} />}
@@ -141,7 +149,7 @@ function DesktopInvoiceHome() {
         <ScrollView
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={query.isRefetching && !query.isLoading} onRefresh={() => { void query.refetch(); }} tintColor={palette.muted} />}
-          contentContainerStyle={{ paddingHorizontal: isMobile ? 16 : 32, paddingTop: isDesktop ? 32 : 18, paddingBottom: isDesktop ? 48 : tabBarHeight + 24, gap: isMobile ? 22 : 28, width: '100%', maxWidth: 1180 }}
+          contentContainerStyle={{ paddingHorizontal: isMobile ? 16 : 28, paddingTop: isDesktop ? 36 : 18, paddingBottom: isDesktop ? 48 : tabBarHeight + 24, gap: isMobile ? 22 : 18, width: '100%', maxWidth: 1456 }}
         >
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
             <View style={{ gap: 4, flexShrink: 1 }}>

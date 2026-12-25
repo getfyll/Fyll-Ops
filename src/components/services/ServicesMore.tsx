@@ -1,21 +1,36 @@
 import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
-import { isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { LegalFooter } from '@/components/LegalFooter';
+import { FYLL_LIME, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { usePageHeadingStyle } from '@/lib/page-heading';
+import useFyllStore, { type ThemeMode } from '@/lib/state/fyll-store';
+import { useResolvedThemeMode } from '@/lib/theme';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useTabBarHeight } from '@/lib/useTabBarHeight';
 
-// Fyll Services' More tab: only the settings a service business needs.
+const THEMES: { mode: ThemeMode; label: string }[] = [
+  { mode: 'system', label: 'System' },
+  { mode: 'light', label: 'Light' },
+  { mode: 'dark', label: 'Dark' },
+];
+
+// Fyll Services' More tab: only the settings a service business needs, the theme, and the legal footer.
 export function ServicesMore({ rows }: { rows: { key: string; title: string; detail: string; Icon: LucideIcon; onPress: () => void }[] }) {
   const palette = usePaymentsPalette();
   const { isMobile } = useBreakpoint();
   const tabBarHeight = useTabBarHeight();
+  const heading = usePageHeadingStyle(isMobile);
+  const themeMode = useFyllStore((s) => s.themeMode);
+  const setThemeMode = useFyllStore((s) => s.setThemeMode);
+  const resolved = useResolvedThemeMode();
   return (
     <View style={{ flex: 1, backgroundColor: palette.page }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: isMobile ? 20 : 32, paddingTop: 24, paddingBottom: tabBarHeight + 24, gap: 22, width: '100%', maxWidth: 760 }}>
-          <Text style={{ color: palette.text, fontSize: 22, fontWeight: '600' }}>More</Text>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: isMobile ? 16 : 28, paddingTop: isMobile ? 14 : 36, paddingBottom: tabBarHeight + 24, gap: 18, width: '100%', maxWidth: 760, alignSelf: isMobile && Platform.OS === 'web' ? 'center' : undefined }}>
+          <Text accessibilityRole="header" style={{ color: palette.text, ...heading }}>More</Text>
           <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, overflow: 'hidden' }}>
             {rows.map((row, index) => (
               <Pressable key={row.key} accessibilityRole="button" onPress={row.onPress} style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingHorizontal: 18, paddingVertical: 12, borderTopWidth: index ? 1 : 0, borderTopColor: palette.hairline, backgroundColor: isHovered(state) || state.pressed ? palette.cardHover : 'transparent' })}>
@@ -27,6 +42,33 @@ export function ServicesMore({ rows }: { rows: { key: string; title: string; det
                 <ChevronRight size={18} color={palette.faint} strokeWidth={2.2} />
               </Pressable>
             ))}
+          </View>
+
+          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, padding: 16, gap: 14 }}>
+            <View style={{ gap: 2 }}>
+              <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }}>Appearance</Text>
+              <Text style={{ color: palette.muted, fontSize: 13 }}>{themeMode === 'system' ? `Following your device, ${resolved === 'dark' ? 'dark' : 'light'} now` : `${themeMode === 'dark' ? 'Dark' : 'Light'} mode`}</Text>
+            </View>
+            <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 5, padding: 4, borderRadius: 999, backgroundColor: palette.softFill, borderWidth: 1, borderColor: palette.border }}>
+              {THEMES.map((option) => {
+                const selected = themeMode === option.mode;
+                return (
+                  <Pressable
+                    key={option.mode}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    onPress={() => { if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setThemeMode(option.mode); }}
+                    style={(state) => ({ flex: 1, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? FYLL_LIME : isHovered(state) || state.pressed ? palette.cardHover : 'transparent' })}
+                  >
+                    <Text style={{ color: selected ? FYLL_LIME_INK : palette.muted, fontSize: 13, fontWeight: '600' }}>{option.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={{ paddingTop: 12, paddingBottom: 8 }}>
+            <LegalFooter align="center" product="Services" dark={palette.isDark} color={palette.faint} hoverColor={palette.muted} />
           </View>
         </ScrollView>
       </SafeAreaView>

@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { DesktopSidebar } from '@/components/DesktopSidebar';
-import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { invoiceStage } from '@/lib/invoices';
 import type { Quote } from '@/lib/quotes';
 import { usePageHeadingStyle } from '@/lib/page-heading';
@@ -15,8 +15,9 @@ import { useTabBarHeight } from '@/lib/useTabBarHeight';
 // The simple Fyll Services screens (Home, New invoice, Send, Check, Paid): a plain page,
 // plain cards, big pill buttons. Dark matches the design; light uses the same layout with light colours.
 
-/** Space at the left and right of every simple screen. */
-export const SIDE = 22;
+/** Space at the left and right of every simple screen, and the column width on the web: the same as Customers. */
+export const SIDE = 16;
+const COLUMN = Platform.OS === 'web' ? 760 : undefined;
 
 export function useSimpleColors() {
   const palette = usePaymentsPalette();
@@ -45,8 +46,10 @@ export function useSimpleColors() {
 export type SimpleColors = ReturnType<typeof useSimpleColors>;
 
 /** One simple screen: a plain page, a scrolling column, and an optional pinned footer. */
-export function SimpleScreen({ children, footer, withTabBar = false, refreshControl }: {
+export function SimpleScreen({ children, footer, withTabBar = false, refreshControl, wide = false }: {
   children: React.ReactNode; footer?: React.ReactNode; withTabBar?: boolean; refreshControl?: React.ReactElement;
+  /** A computer page as wide as Customers (1456px, 28px sides) in place of the phone column. */
+  wide?: boolean;
 }) {
   const c = useSimpleColors();
   const { isDesktop } = useBreakpoint();
@@ -61,13 +64,15 @@ export function SimpleScreen({ children, footer, withTabBar = false, refreshCont
             keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
             refreshControl={refreshControl as React.ComponentProps<typeof ScrollView>['refreshControl']}
-            contentContainerStyle={{ paddingHorizontal: SIDE, paddingTop: 18, paddingBottom: withTabBar ? tabBarHeight + 24 : 32, gap: 16, width: '100%', maxWidth: 560, alignSelf: 'center' }}
+            contentContainerStyle={wide
+              ? { paddingHorizontal: 28, paddingTop: 36, paddingBottom: 48, gap: 18, width: '100%', maxWidth: 1456 }
+              : { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: withTabBar ? tabBarHeight + 24 : 32, gap: 14, width: '100%', maxWidth: COLUMN, alignSelf: 'center' }}
           >
             {children}
           </ScrollView>
           {footer ? (
             <SafeAreaView edges={['bottom']} style={{ backgroundColor: c.bar, borderTopWidth: 1, borderTopColor: c.line }}>
-              <View style={{ paddingHorizontal: SIDE, paddingTop: 12, paddingBottom: 12, gap: 8, width: '100%', maxWidth: 560, alignSelf: 'center' }}>{footer}</View>
+              <View style={{ paddingHorizontal: SIDE, paddingTop: 12, paddingBottom: 12, gap: 8, width: '100%', maxWidth: COLUMN, alignSelf: 'center' }}>{footer}</View>
             </SafeAreaView>
           ) : null}
         </SafeAreaView>
@@ -90,6 +95,34 @@ export function BackCircle({ onPress }: { onPress?: () => void }) {
 export function Title({ children, style }: { children: React.ReactNode; style?: object }) {
   const c = useSimpleColors();
   return <Text accessibilityRole="header" style={[{ color: c.text, fontSize: 20, lineHeight: 24, fontWeight: '600', letterSpacing: -0.4 }, style]}>{children}</Text>;
+}
+
+/** The figures strip from the top of Customers on a computer: one card split into columns. */
+export interface StatTile { label: string; value: string; sub: string; dot?: string; money?: boolean; onPress?: () => void }
+export function StatStrip({ tiles }: { tiles: StatTile[] }) {
+  const palette = usePaymentsPalette();
+  return (
+    <View style={{ flexDirection: 'row', borderRadius: 20, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, overflow: 'hidden' }}>
+      {tiles.map((tile, index) => (
+        <Pressable
+          key={tile.label}
+          accessibilityRole={tile.onPress ? 'button' : undefined}
+          disabled={!tile.onPress}
+          onPress={tile.onPress}
+          style={(state) => ({ flex: index === 0 ? 1.3 : 1, minWidth: 0, gap: 4, paddingVertical: 18, paddingHorizontal: 22, borderLeftWidth: index === 0 ? 0 : 1, borderLeftColor: palette.hairline, justifyContent: 'center', backgroundColor: tile.onPress && isHovered(state) ? palette.cardHover : 'transparent' })}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {tile.dot ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: tile.dot }} /> : null}
+            <Text style={{ color: palette.muted, fontSize: 12, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase' }} numberOfLines={1}>{tile.label}</Text>
+          </View>
+          {tile.money
+            ? <MoneyText style={{ color: palette.text, fontSize: index === 0 ? 28 : 24, letterSpacing: -0.5 }} numberOfLines={1}>{tile.value}</MoneyText>
+            : <Text style={{ color: palette.text, fontSize: index === 0 ? 28 : 22, fontWeight: '600', letterSpacing: -0.5, fontVariant: ['tabular-nums'] }}>{tile.value}</Text>}
+          <Text style={{ color: palette.faint, fontSize: 13 }} numberOfLines={1}>{tile.sub}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
 }
 
 /** A tab's page title (Home, Invoices): the same 24px Public Sans Bold as Customers and More. */
