@@ -515,7 +515,7 @@ export function SingleSheet({ wide, left, children, footer }: { wide: boolean; l
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 16, paddingHorizontal: 16 }}>
         <View style={{ width: 40, height: 40 }}>{left}</View>
-        <View style={{ flex: 1, alignItems: 'center' }}><Lockup /></View>
+        <View style={{ flex: 1, alignItems: 'center' }}><Lockup size={wide ? 18 : 16} /></View>
         <View style={{ width: 40 }} />
       </View>
       <ScrollView
