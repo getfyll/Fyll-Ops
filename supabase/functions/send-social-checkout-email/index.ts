@@ -308,7 +308,8 @@ const buildEmailContent = ({
   payNumber?: number
 }) => {
   const firstName = getFirstName(customerName)
-  const paymentLabel = `SC-${checkoutCode}`
+  // Fyll Pay payments use the receipt page's number (pay.fyll.app/r shows FR-<code>), so the two match.
+  const paymentLabel = fyllPay ? `FR-${checkoutCode}` : `SC-${checkoutCode}`
   const amountLabel = formatCurrency(amount)
   const bill = splitBillNote(billNote === 'No bill details provided.' ? '' : billNote)
   const billLines = bill.lines.length > 0 ? bill.lines : [{ name: 'Payment', amount }]
@@ -323,8 +324,10 @@ const buildEmailContent = ({
     formatMoney: formatCurrency,
   }
   const dated = (value?: string) => formatEmailDate(value || new Date().toISOString())
+  // Once paid, a Fyll Pay payment's reference is its receipt number.
+  const refLabel = fyllPay && type === 'payment_confirmed' ? 'Receipt no.' : 'Reference'
   const payNo = payNumber && payNumber > 0 ? `#${String(payNumber).padStart(3, '0')}` : ''
-  const metaRows = [...(payNo ? [{ label: 'Payment number', value: payNo }] : []), { label: 'Reference', value: paymentLabel }]
+  const metaRows = [...(payNo ? [{ label: 'Payment number', value: payNo }] : []), { label: refLabel, value: paymentLabel }]
 
   if (type === 'payment_submitted') {
     return {
@@ -358,7 +361,7 @@ const buildEmailContent = ({
         `${businessName} is checking your transfer. We'll email you once it's confirmed.`,
         '',
         ...(payNo ? [`Payment number: ${payNo}`] : []),
-        `Reference: ${paymentLabel}`,
+        `${refLabel}: ${paymentLabel}`,
         `Track your payment: ${checkoutUrl}`,
       ].join('\n'),
     }
@@ -403,7 +406,7 @@ const buildEmailContent = ({
         ...(fyllPay ? [] : [`${businessName} will get your order ready.`]),
         '',
         ...(payNo ? [`Payment number: ${payNo}`] : []),
-        `Reference: ${paymentLabel}`,
+        `${refLabel}: ${paymentLabel}`,
         ...(fyllPay ? [] : [`Track your order: ${checkoutUrl}`]),
         `Receipt: ${receiptUrl}`,
       ].join('\n'),
@@ -437,7 +440,7 @@ const buildEmailContent = ({
         `${businessName} couldn't find your payment of ${amountLabel} yet.`,
         'Check the transfer left your bank, then send a clear screenshot of the receipt. Still stuck? Reply to this email.',
         '',
-        `Reference: ${paymentLabel}`,
+        `${refLabel}: ${paymentLabel}`,
         `Payment link: ${checkoutUrl}`,
       ].join('\n'),
     }
