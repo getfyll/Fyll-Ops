@@ -45,12 +45,12 @@ export function ServicesSetupPrompt() {
 
 // Fyll Services' Home when bookings are off, laid out like Fyll Pay's: a plain title, three money tiles
 // (paid, still to collect, and one dark tile for what is waiting on her), then the lists.
+// One Home for phones and computers (SimpleInvoiceHome). The older computer Home below is kept, unused, until it is removed.
 export function ServicesInvoiceHome() {
-  const { isMobile } = useBreakpoint();
-  return isMobile ? <SimpleInvoiceHome /> : <DesktopInvoiceHome />;
+  return <SimpleInvoiceHome />;
 }
 
-function DesktopInvoiceHome() {
+export function DesktopInvoiceHome() {
   const palette = usePaymentsPalette();
   const router = useRouter();
   const { isMobile, isDesktop } = useBreakpoint();

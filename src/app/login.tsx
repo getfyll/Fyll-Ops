@@ -88,7 +88,9 @@ export default function LoginScreen() {
   }, [inviteParam]);
 
   useEffect(() => {
-    if (!onServices && (signupParam === '1' || signupParam === 'true')) {
+    if (signupParam === '1' || signupParam === 'true') {
+      // services.fyll.app/login?signup=1 opens the free Fyll Services sign-up, with no founder code step.
+      if (onServices) setSignupAccessCodeVerified(true);
       setMode('signup');
     }
   }, [onServices, signupParam]);
@@ -308,7 +310,8 @@ export default function LoginScreen() {
   };
 
   const handleSignup = async () => {
-    if (!signupAccessCodeVerified) {
+    // Fyll Services sign-up is free and needs no founder code.
+    if (!onServices && !signupAccessCodeVerified) {
       setSignupError('Verify your access code first');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
@@ -346,14 +349,14 @@ export default function LoginScreen() {
       name: signupName.trim(),
       email: signupEmail.trim(),
       password: signupPassword,
-      accessCode: signupAccessCode.trim(),
+      ...(onServices ? { product: 'services' as const } : { accessCode: signupAccessCode.trim() }),
     });
 
     setIsLoading(false);
 
     if (result.success) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.replace(loginRedirectPath === '/(tabs)' ? '/welcome' : loginRedirectPath);
+      router.replace((onServices ? '/services-setup?first=1' : loginRedirectPath === '/(tabs)' ? '/welcome' : loginRedirectPath) as never);
     } else {
       setSignupError(result.error || 'Failed to create account');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -549,15 +552,15 @@ export default function LoginScreen() {
               setAuthHeroUri(AUTH_HERO_FALLBACK_URI);
             }
           },
-          title: 'Start with a clean setup.',
-          body: 'Build your catalog, services, and cases with a focused workflow.',
-          chips: ['Fast onboarding', 'Service management', 'Case tracking'],
+          title: onServices ? 'Get paid for your work.' : 'Start with a clean setup.',
+          body: onServices ? 'Send invoices with a pay link, collect deposits and keep every customer’s details.' : 'Build your catalog, services, and cases with a focused workflow.',
+          chips: onServices ? ['Invoices', 'Deposits', 'Customer details'] : ['Fast onboarding', 'Service management', 'Case tracking'],
         }}
       >
         {/* Back Button */}
                     <Pressable
                       onPress={() => {
-                        if (signupAccessCodeVerified) {
+                        if (signupAccessCodeVerified && !onServices) {
                           setSignupAccessCodeVerified(false);
                           setSignupAccessCodeMessage('');
                           setSignupError('');
@@ -573,7 +576,7 @@ export default function LoginScreen() {
                     </Pressable>
 
                     {/* Header */}
-<AuthHeader title={signupAccessCodeVerified ? 'Create your account.' : 'VIP founder access.'} subtitle={signupAccessCodeVerified ? 'Set up your business in minutes' : 'Enter your access code to unlock founder signup'} />
+<AuthHeader title={signupAccessCodeVerified ? 'Create your account.' : 'VIP founder access.'} subtitle={signupAccessCodeVerified ? (onServices ? 'Free. Invoices and customers for your service business.' : 'Set up your business in minutes') : 'Enter your access code to unlock founder signup'} />
 
 {!signupAccessCodeVerified ? (
                       <View>
@@ -847,7 +850,9 @@ export default function LoginScreen() {
         compact={!isWide}
         rows={[
           { label: 'Joining a team?', action: 'Use your invite code', onPress: () => { setMode('invite'); resetInviteForm(); } },
-          ...(onServices ? [] : [{ label: 'New to Fyll?', action: 'Get started free', onPress: () => router.push('/get-started' as never) }]),
+          ...(onServices
+            ? [{ label: 'New to Fyll Services?', action: 'Create your account', onPress: () => { resetSignupForm(); setSignupAccessCodeVerified(true); setMode('signup'); } }]
+            : [{ label: 'New to Fyll?', action: 'Get started free', onPress: () => router.push('/get-started' as never) }]),
         ]}
       />
     </AuthShell>

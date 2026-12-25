@@ -9,7 +9,10 @@ import type { LiteRow, LiteTone } from '@/lib/lite-rows';
 import { MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { ServicesSetupPrompt } from '@/components/services/ServicesInvoiceHome';
 import { ServicesSheet, SheetBody } from '@/components/services/services-ui';
-import { BigButton, Muted, PageTitle, invoiceChip, type ChipTone, ProgressBar, SectionTitle, SimpleScreen, firstNameOf, useSimpleColors } from '@/components/services/simple-ui';
+import { BigButton, Muted, PageTitle, invoiceChip, type ChipTone, ProgressBar, SectionTitle, SimpleScreen, StatStrip, firstNameOf, useSimpleColors } from '@/components/services/simple-ui';
+import { InvoiceTable } from '@/components/services/InvoicesScreen';
+import { usePageHeadingStyle } from '@/lib/page-heading';
+import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { invoiceCollected, invoiceStage } from '@/lib/invoices';
@@ -123,9 +126,14 @@ function IconSquare({ label, onPress, badge, children }: { label: string; onPres
   );
 }
 
-// Fyll Services' Home on a phone, from the SimpleHome design: greeting, money, New invoice, the latest invoices.
+// Fyll Services' Home, the same on a phone and a computer: greeting, money, New invoice,
+// receipts that need checking, then the latest invoices.
 export function SimpleInvoiceHome() {
   const c = useSimpleColors();
+  const palette = usePaymentsPalette();
+  const { isMobile } = useBreakpoint();
+  const wide = !isMobile;
+  const heading = usePageHeadingStyle(false);
   const router = useRouter();
   const { formatMoney } = useBusinessCurrency();
   const { businessName } = useBusinessSettings();
@@ -138,15 +146,32 @@ export function SimpleInvoiceHome() {
     .filter((invoice) => ['deposit_paid', 'paid'].includes(invoiceStage(invoice)))
     .sort((a, b) => (b.paidAt ?? b.depositPaidAt ?? '').localeCompare(a.paidAt ?? a.depositPaidAt ?? ''))
     .slice(0, 3);
+  const money = allTimeMoney(query.invoices);
+  const newInvoice = () => router.push('/invoice/new' as never);
+  const seeAll = <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push('/(tabs)/invoices' as never)}><Text style={{ color: c.lime, fontSize: 14, fontWeight: '600' }}>See all</Text></Pressable>;
+  const checkRow = (invoice: Quote, after?: () => void) => (
+    <Pressable key={invoice.id} accessibilityRole="button" onPress={() => { after?.(); open(invoice); }} style={(state) => ({ minHeight: 72, borderRadius: 20, paddingVertical: 12, paddingLeft: 16, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: state.pressed || isHovered(state) ? c.softPress : c.soft })}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text style={{ color: c.text, fontSize: wide ? 14 : 16, fontWeight: '600' }} numberOfLines={1}>{firstNameOf(invoice.customerName)} says {formatMoney(invoice.depositAmount)} is paid</Text>
+        <Text style={{ color: c.muted, fontSize: 13 }} numberOfLines={1}>{invoice.depositAmount < invoice.total ? 'Deposit' : 'Payment'} for {(invoice.items[0]?.name ?? 'the invoice').toLowerCase()}. {formatQuoteTime(invoice.submittedAt)}</Text>
+      </View>
+      <View style={{ minHeight: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#D5E057', justifyContent: 'center' }}>
+        <Text style={{ color: '#1E1E1E', fontSize: 14, fontWeight: '600' }}>Check</Text>
+      </View>
+    </Pressable>
+  );
 
   return (
-    <SimpleScreen withTabBar refreshControl={<RefreshControl refreshing={query.isRefetching && !query.isLoading} onRefresh={() => { void query.refetch(); }} tintColor={c.muted} />}>
+    <SimpleScreen withTabBar wide={wide} refreshControl={<RefreshControl refreshing={query.isRefetching && !query.isLoading} onRefresh={() => { void query.refetch(); }} tintColor={c.muted} />}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ color: c.muted, fontSize: 13 }}>{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
-          <PageTitle style={{ marginTop: 1 }} numberOfLines={1}>{greeting(now.getHours())}{businessName?.trim() ? `, ${businessName.trim()}` : ''}</PageTitle>
+          {wide
+            ? <Text accessibilityRole="header" style={{ color: c.text, ...heading, marginTop: 2 }} numberOfLines={1}>{greeting(now.getHours())}{businessName?.trim() ? `, ${businessName.trim()}` : ''}</Text>
+            : <PageTitle style={{ marginTop: 1 }} numberOfLines={1}>{greeting(now.getHours())}{businessName?.trim() ? `, ${businessName.trim()}` : ''}</PageTitle>}
         </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {wide ? <View style={{ marginRight: 4 }}><BigButton small label="New invoice" Icon={Plus} onPress={newInvoice} /></View> : null}
           <IconSquare label="Search" onPress={() => router.push('/invoice/search' as never)}><Search size={21} color={c.text} strokeWidth={2} /></IconSquare>
           <IconSquare label={toCheck.length ? `Notifications, ${toCheck.length} to check` : 'Notifications'} badge={toCheck.length} onPress={() => setBell(true)}><Bell size={21} color={c.text} strokeWidth={2} /></IconSquare>
         </View>
@@ -155,8 +180,22 @@ export function SimpleInvoiceHome() {
       <ServicesSetupPrompt />
       <BusinessConsoleCard />
 
-      {query.isLoading ? <SkeletonBox width="100%" height={150} /> : <MoneyRows invoices={query.invoices} onPress={() => router.push('/invoice/money' as never)} />}
-      <BigButton label="New invoice" Icon={Plus} onPress={() => router.push('/invoice/new' as never)} />
+      {query.isLoading ? <SkeletonBox width="100%" height={wide ? 104 : 150} /> : wide ? (
+        <StatStrip tiles={[
+          { label: 'Collected', value: formatMoney(money.collected), money: true, sub: `${money.percent}% of what you invoiced`, onPress: () => router.push('/invoice/money' as never) },
+          { label: 'Balance left', value: formatMoney(money.left), money: true, dot: palette.tones.awaiting.dot, sub: 'Still to come in', onPress: () => router.push('/(tabs)/invoices' as never) },
+          { label: 'To check', value: String(toCheck.length), dot: palette.tones.review.dot, sub: toCheck.length ? 'Receipts waiting for you' : 'All caught up' },
+          { label: 'Invoiced', value: formatMoney(money.invoiced), money: true, sub: `${query.invoices.length} ${query.invoices.length === 1 ? 'invoice' : 'invoices'}` },
+        ]} />
+      ) : <MoneyRows invoices={query.invoices} onPress={() => router.push('/invoice/money' as never)} />}
+      {wide ? null : <BigButton label="New invoice" Icon={Plus} onPress={newInvoice} />}
+
+      {toCheck.length ? (
+        <View style={{ gap: 10 }}>
+          <SectionTitle>Needs you</SectionTitle>
+          <View style={{ gap: 8 }}>{toCheck.slice(0, 3).map((invoice) => checkRow(invoice))}</View>
+        </View>
+      ) : null}
 
       {query.isError && !query.data ? (
         <View style={{ gap: 12, alignItems: 'flex-start' }}>
@@ -165,8 +204,10 @@ export function SimpleInvoiceHome() {
         </View>
       ) : query.isLoading ? null : query.invoices.length ? (
         <>
-          <SectionTitle action={query.invoices.length > 6 ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push('/(tabs)/invoices' as never)}><Text style={{ color: c.lime, fontSize: 14, fontWeight: '600' }}>See all</Text></Pressable> : undefined}>Latest</SectionTitle>
-          <LiteRows rows={query.invoices.slice(0, 6).map(toLiteRow)} onOpen={(id) => { const found = query.invoices.find((item) => item.id === id); if (found) open(found); }} />
+          <SectionTitle action={query.invoices.length > 6 ? seeAll : undefined}>Latest</SectionTitle>
+          {wide
+            ? <InvoiceTable invoices={query.invoices.slice(0, 8)} />
+            : <LiteRows rows={query.invoices.slice(0, 6).map(toLiteRow)} onOpen={(id) => { const found = query.invoices.find((item) => item.id === id); if (found) open(found); }} />}
         </>
       ) : (
         <Muted>Send your first invoice with a pay link. When they pay, you get told here.</Muted>
@@ -178,17 +219,7 @@ export function SimpleInvoiceHome() {
             {toCheck.length ? (
               <View style={{ gap: 8 }}>
                 <Text style={{ color: c.muted, fontSize: 15, fontWeight: '600' }}>{toCheck.length === 1 ? '1 payment to check' : `${toCheck.length} payments to check`}</Text>
-                {toCheck.map((invoice) => (
-                  <Pressable key={invoice.id} accessibilityRole="button" onPress={() => { setBell(false); open(invoice); }} style={(state) => ({ minHeight: 76, borderRadius: 20, paddingVertical: 12, paddingLeft: 16, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: state.pressed || isHovered(state) ? c.softPress : c.soft })}>
-                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                      <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }} numberOfLines={1}>{firstNameOf(invoice.customerName)} says {formatMoney(invoice.depositAmount)} is paid</Text>
-                      <Text style={{ color: c.muted, fontSize: 13 }} numberOfLines={1}>{invoice.depositAmount < invoice.total ? 'Deposit' : 'Payment'} for {(invoice.items[0]?.name ?? 'the invoice').toLowerCase()}. {formatQuoteTime(invoice.submittedAt)}</Text>
-                    </View>
-                    <View style={{ minHeight: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#D5E057', justifyContent: 'center' }}>
-                      <Text style={{ color: '#1E1E1E', fontSize: 14, fontWeight: '600' }}>Check</Text>
-                    </View>
-                  </Pressable>
-                ))}
+                {toCheck.map((invoice) => checkRow(invoice, () => setBell(false)))}
               </View>
             ) : <Muted style={{ fontSize: 16 }}>No payments to check.</Muted>}
             {news.length ? (

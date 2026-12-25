@@ -112,7 +112,7 @@ interface AuthStore {
   /** staffConsole: the console.fyll.app sign-in, where Fyll staff need no business of their own. */
   login: (email: string, password: string, options?: { staffConsole?: boolean }) => Promise<{ success: boolean; error?: string }>;
   /** accessCode is optional: founder links carry one; free Fyll Lite sign-ups (Get started) have none. */
-  signup: (input: { businessName: string; name: string; email: string; password: string; accessCode?: string }) => Promise<{ success: boolean; error?: string }>;
+  signup: (input: { businessName: string; name: string; email: string; password: string; accessCode?: string; product?: 'services' }) => Promise<{ success: boolean; error?: string }>;
   signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
   syncWithSupabaseSession: () => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
@@ -622,7 +622,7 @@ const useAuthStore = create<AuthStore>()(
         }
       },
 
-      signup: async ({ businessName, name, email, password, accessCode }) => {
+      signup: async ({ businessName, name, email, password, accessCode, product }) => {
         try {
           set({ isAuthLoading: true });
 
@@ -681,6 +681,8 @@ const useAuthStore = create<AuthStore>()(
                 // The database checks this when it creates the business: a valid founder code gets full Fyll Ops,
                 // no code (or a bad one) gets free Fyll Lite. See supabase/migrations/20261223120000_fyll_lite_lock.sql.
                 ...(normalizedAccessCode ? { accessCode: normalizedAccessCode } : {}),
+                // From services.fyll.app: the new business starts with Fyll Services on (20261226120000_services_signup.sql).
+                ...(product ? { product } : {}),
               },
             },
           });
