@@ -1,0 +1,663 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { View, Text as NativeText, Pressable, TextInput, ActivityIndicator, Image, Platform, ScrollView, useColorScheme, type TextProps, type PressableStateCallbackType } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useFonts, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
+import { PublicSans_500Medium, PublicSans_600SemiBold } from '@expo-google-fonts/public-sans';
+import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
+import { Check, Clock, Copy, Lock, Upload, X } from 'lucide-react-native';
+import { type BankAccountSnapshot } from '@/lib/state/fyll-store';
+import { getBankAccountTransferFields } from '@/lib/bank-account-regions';
+
+// The Fyll Pay kit: every piece a customer payment page is made of (the "fyll | Pay" frame, the two-pane web
+// dialog, the dark bank card, the receipt row, the lime button, the "Confirming your payment" steps), with the
+// Fyll Pay palette, fonts and light/dark theme. Bills (src/app/checkout.tsx) and Fyll Services invoices
+// (InvoicePayScreen.tsx) are both built from it. Build every new customer payment page from these pieces, so
+// they all look the same, and change a piece here to change it everywhere.
+
+// The "fyll" artwork, the same two files the Fyll Pay app uses.
+const FYLL_INK = require('../../../assets/fyll-ink.png');
+const FYLL_LIGHT = require('../../../assets/fyll-light.png');
+// Fyll customer accounts (one account for every Fyll store).
+export const FYLL_SIGN_UP_URL = 'https://account.fyll.store';
+
+export const LIME = '#D5E057';
+export const LIME_HOVER = '#E1EB6B';
+// Text on lime (ticks, "Copied", the pay button) and on the light Copy pills stays this dark in both modes.
+export const ON_LIME = '#1E1E1E';
+
+export const LIGHT = {
+  ink: '#1E1E1E', body: '#55564E', label: '#6B6C63',
+  panel: '#F8F8F4', side: '#F8F8F4', webMain: '#FFFFFF', surface: '#FFFFFF', dialogEdge: 'transparent',
+  hairline: 'rgba(30,30,30,0.08)', softLine: 'rgba(30,30,30,0.06)', strongLine: 'rgba(30,30,30,0.1)',
+  chip: '#ECECE5', chipHover: '#E2E2DA', timer: '#EFEFE8', timerInk: '#55564E',
+  card: '#1E1E1E', cardEdge: 'transparent',
+  inputBorder: '#D6D6CC', placeholder: '#A3A39A', focus: '#9AA616', readOnly: '#F1F1EA',
+  dashed: 'rgba(30,30,30,0.22)', uploadBg: 'rgba(213,224,87,0.35)', uploadInk: '#1E1E1E',
+  receiptEdge: 'rgba(125,138,0,0.5)', removeBg: 'rgba(30,30,30,0.06)', selected: 'rgba(213,224,87,0.28)',
+  disabled: '#E6E6DE', disabledInk: '#6B6C63', solid: '#1E1E1E', onSolid: '#FFFFFF',
+  spin: '#9AA616', spinTrack: 'rgba(154,166,22,0.18)', ringTrack: 'rgba(213,224,87,0.3)',
+  error: '#DC2626', iconDisc: '#FFFFFF',
+  link: '#5F6A00', noteBg: '#F4F4EF', sideNoteBg: '#EFEFE8', fieldLabel: '#55564E',
+  page: '#EEEEE8',
+};
+export type Palette = typeof LIGHT;
+export const DARK: Palette = {
+  ink: '#F4F4EF', body: '#B9BAB0', label: '#A3A49A',
+  panel: '#1B1C18', side: '#202119', webMain: '#1B1C18', surface: '#23251F', dialogEdge: 'rgba(255,255,255,0.08)',
+  hairline: 'rgba(255,255,255,0.08)', softLine: 'rgba(255,255,255,0.06)', strongLine: 'rgba(255,255,255,0.1)',
+  chip: 'rgba(255,255,255,0.08)', chipHover: 'rgba(255,255,255,0.13)', timer: 'rgba(255,255,255,0.08)', timerInk: '#D5D6CC',
+  card: '#2A2C25', cardEdge: 'rgba(255,255,255,0.09)',
+  inputBorder: 'rgba(255,255,255,0.16)', placeholder: '#7D7E75', focus: '#D5E057', readOnly: 'rgba(255,255,255,0.04)',
+  dashed: 'rgba(255,255,255,0.2)', uploadBg: 'rgba(213,224,87,0.16)', uploadInk: '#D5E057',
+  receiptEdge: 'rgba(213,224,87,0.45)', removeBg: 'rgba(255,255,255,0.08)', selected: 'rgba(213,224,87,0.16)',
+  disabled: '#2A2B26', disabledInk: '#8C8D84', solid: '#D5E057', onSolid: '#1E1E1E',
+  spin: '#D5E057', spinTrack: 'rgba(213,224,87,0.18)', ringTrack: 'rgba(213,224,87,0.16)',
+  error: '#F87171', iconDisc: '#2A2C25',
+  link: '#D5E057', noteBg: 'rgba(255,255,255,0.06)', sideNoteBg: 'rgba(255,255,255,0.06)', fieldLabel: '#B9BAB0',
+  page: '#0E0E0D',
+};
+
+export const PaletteContext = createContext<Palette>(LIGHT);
+export const FontsContext = createContext<boolean>(false);
+// Web (the two-pane dialog) uses slightly smaller fields and a tighter Confirming panel.
+export const WideContext = createContext<boolean>(false);
+export const useC = () => useContext(PaletteContext);
+
+// Follows the device's light/dark setting, live. (Fyll Store's `fyll-theme` key isn't a signal here: the
+// Store writes "light" on every load even when nobody picked it, and on localhost both apps share storage.)
+export function useShopperTheme(): 'light' | 'dark' {
+  return useColorScheme() === 'dark' ? 'dark' : 'light';
+}
+
+export const WEB_SYSTEM_FONT = Platform.OS === 'web' ? "system-ui, -apple-system, 'Segoe UI', sans-serif" : undefined;
+export const DM_FAMILY = { '400': 'DMSans_400Regular', '500': 'DMSans_500Medium', '600': 'DMSans_600SemiBold', '700': 'DMSans_700Bold' } as const;
+export type Weight = keyof typeof DM_FAMILY;
+
+// Body text: DM Sans.
+export function T({ w = '400', style, ...props }: TextProps & { w?: Weight }) {
+  const fonts = useContext(FontsContext);
+  return <NativeText {...props} style={[fonts ? { fontFamily: DM_FAMILY[w], fontWeight: '400' } : { fontFamily: WEB_SYSTEM_FONT, fontWeight: w }, style]} />;
+}
+
+// Headings, amounts and figures: Public Sans 600.
+export function H({ style, ...props }: TextProps) {
+  const fonts = useContext(FontsContext);
+  return <NativeText {...props} style={[fonts ? { fontFamily: 'PublicSans_600SemiBold', fontWeight: '400' } : { fontFamily: WEB_SYSTEM_FONT, fontWeight: '600' }, style]} />;
+}
+
+// Buttons only: Bricolage Grotesque 600.
+export function B({ style, ...props }: TextProps) {
+  const fonts = useContext(FontsContext);
+  return <NativeText {...props} style={[fonts ? { fontFamily: 'BricolageGrotesque_600SemiBold', fontWeight: '400' } : { fontFamily: WEB_SYSTEM_FONT, fontWeight: '600' }, style]} />;
+}
+
+export const WEB_NO_OUTLINE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
+export const FOCUS_RING = Platform.OS === 'web' ? ({ boxShadow: '0 0 0 3px rgba(213,224,87,0.3)' } as object) : null;
+export const WEB_TRANSITION = Platform.OS === 'web'
+  ? ({ transitionProperty: 'background-color, border-color, transform, opacity', transitionDuration: '160ms', transitionTimingFunction: 'ease-out' } as object)
+  : null;
+export const DIALOG_SHADOW = Platform.OS === 'web'
+  ? ({ boxShadow: '0 20px 60px rgba(20,20,20,0.10)' } as object)
+  : { shadowColor: '#000000', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, shadowRadius: 24, elevation: 8 };
+
+// react-native-web reports mouse hover on Pressable state; native never sets it.
+export const isHovered = (state: PressableStateCallbackType) => (state as PressableStateCallbackType & { hovered?: boolean }).hovered === true;
+export const pressFeedback = (state: PressableStateCallbackType) => ({ transform: [{ scale: state.pressed ? 0.98 : 1 }] });
+
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function spaced(accountNumber: string): string {
+  const digits = accountNumber.replace(/\s+/g, '');
+  return /^\d{10}$/.test(digits) ? `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}` : accountNumber;
+}
+
+// "20h 30m", then "1m 05s" near the end.
+export function formatTimeLeft(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
+  return `${seconds}s`;
+}
+
+// ---------------------------------------------------------------------------
+// Small pieces shared by every screen
+// ---------------------------------------------------------------------------
+
+// "fyll | Pay", a copy of the Logo in the Fyll Pay app (src/components/ui.tsx there): the artwork, a 1px line, then
+// "Pay" in Public Sans Medium. size is the artwork's height; every other part follows from it.
+export function Lockup({ size = 18 }: { size?: number }) {
+  const dark = useC() === DARK;
+  const fonts = useContext(FontsContext);
+  const font = size * 1.12;
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel="Fyll Pay" style={{ flexDirection: 'row', alignItems: 'center', gap: Math.round(size * 0.42) }}>
+      <Image source={dark ? FYLL_LIGHT : FYLL_INK} accessibilityLabel="" resizeMode="contain" style={{ height: size, width: size * 1.765 }} />
+      <View style={{ width: 1, height: size, backgroundColor: dark ? 'rgba(255,255,255,0.28)' : '#D7D9CF' }} />
+      <NativeText
+        allowFontScaling={false}
+        numberOfLines={1}
+        style={[
+          fonts ? { fontFamily: 'PublicSans_500Medium' } : { fontFamily: WEB_SYSTEM_FONT, fontWeight: '500' },
+          { fontSize: font, lineHeight: Math.round(font * 1.3), letterSpacing: -font * 0.02, color: dark ? 'rgba(255,255,255,0.62)' : '#6B6C63' },
+        ]}
+      >
+        Pay
+      </NativeText>
+    </View>
+  );
+}
+
+export function SecuredBy({ align = 'center' }: { align?: 'center' | 'flex-start' }) {
+  const C = useC();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: align, gap: 6 }}>
+      <Lock size={12} color={C.label} strokeWidth={2.4} />
+      <T style={{ color: C.label, fontSize: 12 }}>Secured by</T>
+      <Lockup size={12} />
+    </View>
+  );
+}
+
+export function StoreLine({ name, logo }: { name: string; logo: string | null }) {
+  const C = useC();
+  const [failed, setFailed] = useState<boolean>(false);
+  useEffect(() => setFailed(false), [logo]);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' }}>
+      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.hairline, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+        {logo && !failed ? (
+          <Image source={{ uri: logo }} onError={() => setFailed(true)} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+        ) : (
+          <T w="600" style={{ color: ON_LIME, fontSize: 11 }}>{name.slice(0, 1).toUpperCase()}</T>
+        )}
+      </View>
+      <T numberOfLines={1} style={{ color: C.label, fontSize: 15, flexShrink: 1 }}>{`Pay ${name}`}</T>
+    </View>
+  );
+}
+
+// "9:56 left to pay". Turns red in the last 2 minutes.
+export function TimerPill({ label, urgent }: { label: string; urgent: boolean }) {
+  const C = useC();
+  const ink = urgent ? '#991B1B' : C.timerInk;
+  return (
+    <View
+      accessibilityRole="timer"
+      accessibilityLabel={`Link expires in ${label}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 12, borderRadius: 999, backgroundColor: urgent ? '#FEE2E2' : C.timer }}
+    >
+      <Clock size={12} color={ink} strokeWidth={2.6} />
+      <T w="600" style={{ color: ink, fontSize: 12.5, fontVariant: ['tabular-nums'] }}>{`Link expires in ${label}`}</T>
+    </View>
+  );
+}
+
+export function CircleButton({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
+  const C = useC();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={(state) => [{ width: 40, height: 40, borderRadius: 20, backgroundColor: isHovered(state) ? C.chipHover : C.chip, alignItems: 'center', justifyContent: 'center' }, pressFeedback(state), WEB_TRANSITION, WEB_NO_OUTLINE]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+// The lime pay / continue button. Grey and disabled until the step is complete.
+export function LimeButton({ label, enabled, busy = false, onPress }: { label: string; enabled: boolean; busy?: boolean; onPress: () => void }) {
+  const C = useC();
+  const lit = enabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !enabled, busy }}
+      disabled={!enabled}
+      onPress={onPress}
+      style={(state) => [
+        { height: 56, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: lit ? (enabled && isHovered(state) ? LIME_HOVER : LIME) : C.disabled },
+        enabled ? pressFeedback(state) : null,
+        WEB_TRANSITION,
+      ]}
+    >
+      {busy ? <ActivityIndicator size="small" color={ON_LIME} /> : null}
+      <B style={{ color: lit ? ON_LIME : C.disabledInk, fontSize: 16 }}>{label}</B>
+    </Pressable>
+  );
+}
+
+// Secondary full-width pill: grey ("Share proof of payment") or solid ("Sign up to Fyll").
+export function PillButton({ label, onPress, tone, icon }: { label: string; onPress: () => void; tone: 'grey' | 'solid'; icon?: React.ReactNode }) {
+  const C = useC();
+  const bg = tone === 'solid' ? C.solid : C.chip;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={(state) => [
+        { height: 56, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: tone === 'grey' && isHovered(state) ? C.chipHover : bg, opacity: tone === 'solid' && isHovered(state) ? 0.92 : 1 },
+        pressFeedback(state),
+        WEB_TRANSITION,
+      ]}
+    >
+      {icon}
+      <B style={{ color: tone === 'solid' ? C.onSolid : C.ink, fontSize: 16 }}>{label}</B>
+    </Pressable>
+  );
+}
+
+export function CopyPill({ label, copied, onPress }: { label: string; copied: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Copy ${label.toLowerCase()}`}
+      onPress={onPress}
+      style={(state) => [
+        { height: 36, paddingHorizontal: 15, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, backgroundColor: copied ? LIME : isHovered(state) ? '#FFFFFF' : '#F4F4EF' },
+        pressFeedback(state),
+        WEB_TRANSITION,
+      ]}
+    >
+      {copied ? <Check size={13} color={ON_LIME} strokeWidth={3} /> : <Copy size={13} color={ON_LIME} strokeWidth={2.2} />}
+      <B style={{ color: ON_LIME, fontSize: 13.5 }}>{copied ? 'Copied' : 'Copy'}</B>
+    </Pressable>
+  );
+}
+
+// The dark bank card: everything to copy into a bank app.
+export function BankCard({
+  amountLabel,
+  storeName,
+  bankAccount,
+  reference,
+  copiedKey,
+  onCopy,
+}: {
+  amountLabel: string;
+  storeName: string;
+  bankAccount: BankAccountSnapshot;
+  reference: string;
+  copiedKey: string | null;
+  onCopy: (key: string, value: string) => void;
+}) {
+  const C = useC();
+  const fields = getBankAccountTransferFields(bankAccount);
+  return (
+    <View style={{ borderRadius: 22, padding: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.cardEdge, gap: 14 }}>
+      {fields.length > 0 ? (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <T w="600" numberOfLines={1} style={{ color: '#B9BAB0', fontSize: 12.5, flexShrink: 1 }}>{`Transfer exactly ${amountLabel}`}</T>
+            {bankAccount.bankName ? <T w="700" numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 14, flexShrink: 1 }}>{bankAccount.bankName}</T> : null}
+          </View>
+          {fields.map((field, index) => (
+            <View key={field.label} style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                <T style={{ color: '#9D9E94', fontSize: 12 }}>{field.label}</T>
+                <H selectable numberOfLines={1} adjustsFontSizeToFit style={{ color: '#F4F4EF', fontSize: index === 0 ? 27 : 20, lineHeight: index === 0 ? 32 : 25, letterSpacing: 0.5, fontVariant: ['tabular-nums'] }}>
+                  {spaced(field.value)}
+                </H>
+                {index === 0 && bankAccount.accountName ? <T numberOfLines={2} style={{ color: '#B9BAB0', fontSize: 12 }}>{bankAccount.accountName}</T> : null}
+              </View>
+              <CopyPill label={field.label} copied={copiedKey === field.label} onPress={() => onCopy(field.label, field.value.replace(/\s+/g, ''))} />
+            </View>
+          ))}
+          <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.12)' }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <T style={{ color: '#9D9E94', fontSize: 12 }}>Add to narration</T>
+              <T w="700" selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 17, letterSpacing: 0.4 }}>{reference}</T>
+            </View>
+            <CopyPill label="Payment reference" copied={copiedKey === 'reference'} onPress={() => onCopy('reference', reference)} />
+          </View>
+        </>
+      ) : (
+        <T style={{ color: '#F4F4EF', fontSize: 14, lineHeight: 20 }}>{`${storeName} hasn't added bank details to this link yet. Message them to pay.`}</T>
+      )}
+    </View>
+  );
+}
+
+export function ReceiptRow({ name, onPick, onRemove }: { name: string | null; onPick: () => void; onRemove: () => void }) {
+  const C = useC();
+  if (name) {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.receiptEdge }}>
+        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' }}>
+          <Check size={18} color={ON_LIME} strokeWidth={2.6} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+          <T style={{ color: C.label, fontSize: 12.5 }}>Receipt added</T>
+          <T w="600" numberOfLines={1} style={{ color: C.ink, fontSize: 15 }}>{name}</T>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Remove receipt"
+          onPress={onRemove}
+          hitSlop={6}
+          style={(state) => [{ width: 34, height: 34, borderRadius: 17, backgroundColor: isHovered(state) ? C.chipHover : C.removeBg, alignItems: 'center', justifyContent: 'center' }, WEB_TRANSITION]}
+        >
+          <X size={14} color={C.ink} strokeWidth={2.4} />
+        </Pressable>
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Add your payment receipt"
+      onPress={onPick}
+      style={(state) => [
+        { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1.5, borderStyle: 'dashed', borderColor: isHovered(state) ? C.receiptEdge : C.dashed },
+        pressFeedback(state),
+        WEB_TRANSITION,
+      ]}
+    >
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.uploadBg, alignItems: 'center', justifyContent: 'center' }}>
+        <Upload size={18} color={C.uploadInk} strokeWidth={2.2} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <T style={{ color: C.label, fontSize: 12.5 }}>Then add your receipt</T>
+        <T w="600" style={{ color: C.ink, fontSize: 15 }}>Screenshot or photo</T>
+      </View>
+      <T w="600" style={{ color: C.label, fontSize: 13 }}>Add</T>
+    </Pressable>
+  );
+}
+
+export function PayInput({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType,
+  autoComplete,
+  multiline,
+  hint,
+  editable = true,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder?: string;
+  keyboardType?: 'default' | 'email-address' | 'phone-pad';
+  autoComplete?: 'name' | 'tel' | 'email' | 'street-address' | 'postal-code';
+  multiline?: boolean;
+  hint?: string;
+  editable?: boolean;
+}) {
+  const C = useC();
+  const fonts = useContext(FontsContext);
+  const wide = useContext(WideContext);
+  const [focused, setFocused] = useState<boolean>(false);
+  return (
+    <View style={{ gap: 5 }}>
+      <T w="600" style={{ color: C.fieldLabel, fontSize: 12.5 }}>{label}</T>
+      <TextInput
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={C.placeholder}
+        keyboardType={keyboardType ?? 'default'}
+        autoComplete={autoComplete}
+        editable={editable}
+        autoCapitalize={keyboardType === 'email-address' ? 'none' : 'sentences'}
+        multiline={multiline}
+        textAlignVertical={multiline ? 'top' : 'center'}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[
+          {
+            height: multiline ? 92 : wide ? 42 : 44,
+            paddingHorizontal: wide ? 13 : 14,
+            paddingVertical: multiline ? 12 : 0,
+            borderRadius: wide ? 13 : 14,
+            borderWidth: 1,
+            borderColor: focused ? C.focus : C.inputBorder,
+            backgroundColor: editable ? C.surface : C.readOnly,
+            color: editable ? C.ink : C.body,
+            fontSize: wide ? 15 : 16,
+            lineHeight: multiline ? 22 : undefined,
+            fontFamily: fonts ? 'DMSans_400Regular' : WEB_SYSTEM_FONT,
+          },
+          focused ? FOCUS_RING : null,
+          WEB_NO_OUTLINE,
+        ]}
+      />
+      {hint ? <T style={{ color: C.label, fontSize: 11.5, lineHeight: 16 }}>{hint}</T> : null}
+    </View>
+  );
+}
+
+/** A ring that turns forever: the "we're working on it" mark on the Confirming screen. */
+export function SpinningRing({ size, thickness, color, track }: { size: number; thickness: number; color: string; track: string }) {
+  const rotation = useSharedValue(0);
+  useEffect(() => {
+    rotation.value = withRepeat(withTiming(360, { duration: 1100, easing: Easing.linear }), -1, false);
+    return () => cancelAnimation(rotation);
+  }, [rotation]);
+  const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[{ width: size, height: size, borderRadius: size / 2, borderWidth: thickness, borderColor: track, borderTopColor: color }, spinStyle]}
+    />
+  );
+}
+
+export function ConfirmStep({ state, n, title, detail, first = false }: { state: 'done' | 'working' | 'waiting'; n: number; title: string; detail?: string | null; first?: boolean }) {
+  const C = useC();
+  const wide = useContext(WideContext);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: wide ? 10 : 13, borderTopWidth: first ? 0 : 1, borderTopColor: C.softLine }}>
+      {state === 'done' ? (
+        <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' }}>
+          <Check size={14} color={ON_LIME} strokeWidth={3} />
+        </View>
+      ) : state === 'working' ? (
+        <SpinningRing size={26} thickness={2.5} color={C.spin} track={C.spinTrack} />
+      ) : (
+        <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.timer, alignItems: 'center', justifyContent: 'center' }}>
+          <T w="700" style={{ color: C.label, fontSize: 13 }}>{n}</T>
+        </View>
+      )}
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <T w="600" style={{ color: state === 'waiting' ? C.label : C.ink, fontSize: 15 }}>{title}</T>
+        {detail ? <T numberOfLines={1} style={{ color: C.label, fontSize: 12.5 }}>{detail}</T> : null}
+      </View>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Layout: the page, a single-column sheet, and the two-pane web dialog
+// ---------------------------------------------------------------------------
+
+// A plain warm off-white page (near-black in dark mode), matching Fyll Pay. Phone: the sheet is a
+// rounded card filling the screen. Web: the dialog sits in the middle.
+export function PayFrame({ wide, children }: { wide: boolean; children: React.ReactNode }) {
+  const C = useC();
+  return (
+    <View style={{ flex: 1, backgroundColor: C.page }}>
+      <SafeAreaView
+        style={wide
+          ? { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 24 }
+          : { flex: 1, paddingHorizontal: 10, paddingTop: 12, paddingBottom: 10 }}
+      >
+        {children}
+      </SafeAreaView>
+    </View>
+  );
+}
+
+export function SingleSheet({ wide, left, children, footer }: { wide: boolean; left?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
+  const C = useC();
+  return (
+    <View
+      accessibilityRole={'dialog' as never}
+      accessibilityLabel="Fyll Pay"
+      style={[
+        wide
+          ? { width: '100%', maxWidth: 460, maxHeight: '100%' }
+          : { flex: 1, width: '100%', maxWidth: 420, alignSelf: 'center' },
+        { borderRadius: wide ? 28 : 30, overflow: 'hidden', backgroundColor: C.panel, borderWidth: 1, borderColor: C.dialogEdge },
+        DIALOG_SHADOW,
+      ]}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 16, paddingHorizontal: 16 }}>
+        <View style={{ width: 40, height: 40 }}>{left}</View>
+        <View style={{ flex: 1, alignItems: 'center' }}><Lockup /></View>
+        <View style={{ width: 40 }} />
+      </View>
+      <ScrollView
+        style={wide ? { flexShrink: 1 } : { flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6, gap: 14 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {children}
+      </ScrollView>
+      <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 16, gap: 10 }}>
+        {footer}
+        <SecuredBy />
+      </View>
+    </View>
+  );
+}
+
+// Web: one fixed-size dialog for every step, so it never jumps between details, pay and confirming.
+export function TwoPaneSheet({ side, children, footer }: { side: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
+  const C = useC();
+  return (
+    <View
+      accessibilityRole={'dialog' as never}
+      accessibilityLabel="Fyll Pay"
+      style={[{ width: '100%', maxWidth: 760, height: 540, maxHeight: '100%', borderRadius: 30, overflow: 'hidden', backgroundColor: C.webMain, borderWidth: 1, borderColor: C.dialogEdge, flexDirection: 'row' }, DIALOG_SHADOW]}
+    >
+      <ScrollView
+        style={{ width: 290, flexGrow: 0, flexShrink: 0, backgroundColor: C.side, borderRightWidth: 1, borderRightColor: C.hairline }}
+        contentContainerStyle={{ padding: 24, flexGrow: 1 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {side}
+      </ScrollView>
+      <ScrollView
+        style={{ flex: 1, minWidth: 0 }}
+        contentContainerStyle={{ paddingTop: 26, paddingBottom: 26, paddingLeft: 26, paddingRight: 28, gap: 12, flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {children}
+        {footer ? <View style={{ marginTop: 'auto', paddingTop: 4, gap: 10 }}>{footer}</View> : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+// "Your details" on the left, "Step 1 of 3" (or an action) on the right.
+export function StepHeader({ title, right }: { title: string; right?: React.ReactNode }) {
+  const C = useC();
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
+      <H accessibilityRole="header" style={{ color: C.ink, fontSize: 21, letterSpacing: -0.3, flexShrink: 1 }}>{title}</H>
+      {right}
+    </View>
+  );
+}
+
+// The merchant's pasted note, read as a bill: priced lines, the total, then anything else they wrote.
+export function BillCard({
+  lines,
+  note,
+  totalLabel,
+  storeName,
+  format,
+  compact = false,
+}: {
+  lines: { qty: number | null; name: string; amount: number }[];
+  note: string;
+  totalLabel: string;
+  storeName: string;
+  format: (value: number) => string;
+  compact?: boolean;
+}) {
+  const C = useC();
+  const lineSize = compact ? 12.5 : 14.5;
+  const rows = (
+    <>
+      {lines.map((line, index) => (
+        <View
+          key={`${line.name}-${index}`}
+          style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: compact ? 8 : 11, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: C.softLine }}
+        >
+          <T style={{ flex: 1, color: compact ? C.body : C.ink, fontSize: lineSize, lineHeight: lineSize + 5 }}>{line.qty && line.qty > 1 ? `${line.qty} × ${line.name}` : line.name}</T>
+          <T style={{ color: compact ? C.body : C.ink, fontSize: lineSize, fontVariant: ['tabular-nums'] }}>{format(line.amount)}</T>
+        </View>
+      ))}
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          gap: 10,
+          paddingTop: lines.length ? (compact ? 10 : 12) : compact ? 8 : 10,
+          paddingBottom: compact ? 0 : 2,
+          borderTopWidth: lines.length ? 1 : 0,
+          borderTopColor: C.strongLine,
+        }}
+      >
+        <T w="700" style={{ color: C.ink, fontSize: compact ? 13.5 : 15.5 }}>Total</T>
+        <T w="700" style={{ color: C.ink, fontSize: compact ? 13.5 : 15.5, fontVariant: ['tabular-nums'] }}>{totalLabel}</T>
+      </View>
+      {note ? (
+        <View style={{ marginTop: 12, paddingVertical: compact ? 9 : 10, paddingHorizontal: compact ? 11 : 12, borderRadius: 12, backgroundColor: compact ? C.sideNoteBg : C.noteBg }}>
+          <T style={{ color: C.body, fontSize: compact ? 12 : 13, lineHeight: compact ? 17 : 18 }}>
+            <T w="600" style={{ color: C.ink }}>{`Note from ${storeName}: `}</T>
+            {note}
+          </T>
+        </View>
+      ) : null}
+    </>
+  );
+  if (compact) {
+    return <View style={{ borderTopWidth: 1, borderTopColor: C.hairline }}>{rows}</View>;
+  }
+  return (
+    <View style={{ borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.hairline, paddingTop: 6, paddingHorizontal: 18, paddingBottom: 14 }}>
+      {rows}
+    </View>
+  );
+}
+
+/** Fonts, light/dark palette and phone/web size for a Fyll Pay page, plus `withTheme` to wrap what it renders. */
+export function usePayKit() {
+  const [fontsLoaded, fontError] = useFonts({
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
+    PublicSans_500Medium,
+    PublicSans_600SemiBold,
+    BricolageGrotesque_600SemiBold,
+  });
+  // Hold the loading state until the fonts are in, so the page never flashes the browser's default serif.
+  // A font error just falls back to system type.
+  const fontsSettled = fontsLoaded || fontError != null;
+  const palette = useShopperTheme() === 'dark' ? DARK : LIGHT;
+  const withTheme = (node: React.ReactNode, wide: boolean) => (
+    <PaletteContext.Provider value={palette}>
+      <FontsContext.Provider value={fontsLoaded}>
+        <WideContext.Provider value={wide}>{node}</WideContext.Provider>
+      </FontsContext.Provider>
+    </PaletteContext.Provider>
+  );
+  return { fontsLoaded, fontsSettled, palette, withTheme };
+}
