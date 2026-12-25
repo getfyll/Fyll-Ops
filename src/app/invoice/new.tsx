@@ -1,0 +1,208 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Landmark, Plus, X } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import { useQuery } from '@tanstack/react-query';
+import { isHovered } from '@/components/payments/payments-ui';
+import { BigButton, ChoicePill, Muted, Panel, PaysNowBox, SectionTitle, SimpleInput, SimpleScreen, TopBar, useSimpleColors } from '@/components/services/simple-ui';
+import { parseMoney } from '@/components/services/services-ui';
+import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
+import { bankAccountSnapshot } from '@/lib/bank-account-regions';
+import { generateCheckoutCode } from '@/lib/generateCheckoutCode';
+import { invoiceTotals, nextInvoiceNumber } from '@/lib/invoices';
+import { useInvoices, useSaveInvoice } from '@/lib/invoices-api';
+import { newQuoteActivity, type Quote, type QuoteItem } from '@/lib/quotes';
+import useAuthStore from '@/lib/state/auth-store';
+import useFyllStore, { type BankAccount } from '@/lib/state/fyll-store';
+import { supabaseSettings } from '@/lib/supabase/settings';
+
+type Line = { id: string; name: string; price: string };
+type DepositWay = '30' | '50' | '70' | 'full' | 'other';
+
+const newId = () => Math.random().toString(36).slice(2, 12);
+const NO_EXPIRY = '2099-12-31T23:59:59.000Z'; // invoices do not expire; the column is shared with quotes
+const DEPOSITS: { key: DepositWay; label: string }[] = [{ key: '30', label: '30%' }, { key: '50', label: '50%' }, { key: '70', label: '70%' }, { key: 'full', label: 'All' }, { key: 'other', label: 'Other' }];
+const withCommas = (text: string) => { const amount = parseMoney(text); return amount ? Math.round(amount).toLocaleString('en-NG') : ''; };
+const digitsOf = (text: string) => text.replace(/\D/g, '');
+
+// A new invoice: who it is for, what she is making, and how much deposit. Continue opens the send screen.
+export default function NewInvoiceScreen() {
+  const c = useSimpleColors();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ customerId?: string }>();
+  const { formatMoney } = useBusinessCurrency();
+  const businessId = useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
+  const currentUser = useAuthStore((s) => s.currentUser);
+  const customers = useFyllStore((s) => s.customers);
+  const invoicesQuery = useInvoices();
+  const save = useSaveInvoice();
+  const accounts = useQuery({
+    queryKey: ['invoice-bank-accounts', businessId],
+    enabled: Boolean(businessId),
+    queryFn: async () => (await supabaseSettings.fetchSettings<BankAccount>('payment_accounts', businessId!)).map((row) => row.data),
+  });
+  // Coming back from adding a bank account shows it straight away.
+  const refetchAccounts = accounts.refetch;
+  useFocusEffect(useCallback(() => { void refetchAccounts(); }, [refetchAccounts]));
+  const bankAccount = accounts.data?.find((account) => account.isDefault) ?? accounts.data?.[0] ?? null;
+
+  const start = params.customerId ? customers.find((item) => item.id === params.customerId) : undefined;
+  const [code, setCode] = useState<string>('');
+  const [name, setName] = useState<string>(start?.fullName ?? '');
+  const [phone, setPhone] = useState<string>(start?.phone ?? '');
+  const [pickedId, setPickedId] = useState<string | undefined>(start?.id);
+  const [lines, setLines] = useState<Line[]>([{ id: newId(), name: '', price: '' }]);
+  const [way, setWay] = useState<DepositWay>('50');
+  const [otherAmount, setOtherAmount] = useState<string>('');
+  const [problem, setProblem] = useState<string>('');
+
+  useEffect(() => {
+    let cancelled = false;
+    void generateCheckoutCode().then((next) => { if (!cancelled) setCode(next); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const items: QuoteItem[] = lines
+    .filter((line) => line.name.trim() && parseMoney(line.price) > 0)
+    .map((line) => ({ id: line.id, name: line.name.trim(), quantity: 1, unitPrice: parseMoney(line.price), unitCost: 0, custom: true }));
+  const total = items.reduce((sum, item) => sum + item.unitPrice, 0);
+  const deposit = way === 'full' ? total : way === 'other' ? Math.min(parseMoney(otherAmount), total) : Math.round((total * Number(way)) / 100);
+  const totals = invoiceTotals(items, deposit);
+
+  // A name or number she already has links the invoice to that customer.
+  const term = name.trim().toLowerCase();
+  const phoneDigits = digitsOf(phone);
+  const known = useMemo(() => (pickedId ? customers.find((item) => item.id === pickedId) : undefined)
+    ?? (term ? customers.find((item) => item.fullName.trim().toLowerCase() === term) : undefined)
+    ?? (phoneDigits.length > 6 ? customers.find((item) => digitsOf(item.phone) === phoneDigits) : undefined), [customers, pickedId, term, phoneDigits]);
+  const suggestions = useMemo(() => (term.length > 1 && !known
+    ? customers.filter((item) => item.fullName.toLowerCase().includes(term)).slice(0, 3)
+    : []), [customers, term, known]);
+  const pick = (customer: (typeof customers)[number]) => { setName(customer.fullName); setPhone(customer.phone); setPickedId(customer.id); setProblem(''); };
+  const setLine = (id: string, patch: Partial<Line>) => { setProblem(''); setLines((current) => current.map((line) => (line.id === id ? { ...line, ...patch } : line))); };
+
+  const goSend = () => {
+    const need = [name.trim().length > 1 ? '' : 'customer name', items.length ? '' : 'an item with a price', totals.depositAmount > 0 && deposit > 0 ? '' : 'deposit amount'].filter(Boolean);
+    if (need.length) { setProblem(`Still needed: ${need.join(', ')}.`); return; }
+    if (!bankAccount) { setProblem('Add the bank account customers pay into first.'); return; }
+    if (!businessId || !code) { setProblem('Still getting ready. Try again in a moment.'); return; }
+    setProblem('');
+    const now = new Date().toISOString();
+    const invoice: Quote = {
+      id: code,
+      businessId,
+      quoteNumber: nextInvoiceNumber(invoicesQuery.data ?? []),
+      status: 'accepted', // no accept step: the link opens on "Pay deposit"
+      customerName: name.trim(),
+      customerPhone: phone.trim(),
+      customerEmail: known?.email?.trim() || undefined,
+      ...(known?.id ? { customerId: known.id } : {}),
+      items,
+      total: totals.total,
+      depositPercent: totals.depositPercent,
+      depositAmount: totals.depositAmount,
+      balance: totals.balance,
+      validUntil: NO_EXPIRY,
+      bankAccount: bankAccountSnapshot(bankAccount),
+      createdBy: currentUser?.name ?? 'Staff',
+      createdByUserId: currentUser?.id ?? '',
+      createdAt: now,
+      updatedAt: now,
+      acceptedAt: now,
+      activity: [newQuoteActivity('Invoice created')],
+    };
+    save.mutate(invoice, {
+      onSuccess: (saved) => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); router.replace(`/invoice/send?id=${encodeURIComponent(saved.id)}` as never); },
+      onError: () => setProblem('That did not save. Check your connection and try again.'),
+    });
+  };
+
+  return (
+    <SimpleScreen
+      footer={(
+        <>
+          {problem ? <Text accessibilityRole="alert" style={{ color: c.warn, fontSize: 15, fontWeight: '600', textAlign: 'center' }}>{problem}</Text> : null}
+          <BigButton label="Continue to send" onPress={goSend} busy={save.isPending} disabled={!code} />
+        </>
+      )}
+    >
+      <TopBar title="New invoice" />
+
+      <Panel>
+        <SectionTitle>Who is it for?</SectionTitle>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <SimpleInput style={{ flex: 1, minWidth: 0 }} accessibilityLabel="Customer name" placeholder="Customer name" value={name} autoCapitalize="words" onChangeText={(text) => { setName(text); setPickedId(undefined); setProblem(''); }} />
+          <SimpleInput style={{ flex: 1, minWidth: 0 }} accessibilityLabel="WhatsApp number" placeholder="WhatsApp number" value={phone} keyboardType="phone-pad" onChangeText={(text) => { setPhone(text); setPickedId(undefined); }} />
+        </View>
+        {suggestions.map((item) => (
+          <Pressable key={item.id} accessibilityRole="button" onPress={() => pick(item)} style={(state) => ({ minHeight: 48, paddingHorizontal: 12, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: state.pressed || isHovered(state) ? c.softPress : c.soft })}>
+            <Text style={{ flex: 1, color: c.text, fontSize: 15, fontWeight: '600' }} numberOfLines={1}>{item.fullName}</Text>
+            {item.phone ? <Text style={{ color: c.muted, fontSize: 13 }}>{item.phone}</Text> : null}
+          </Pressable>
+        ))}
+        <Muted style={{ fontSize: 13, lineHeight: 18 }}>{known ? 'Already in your customers.' : 'New customer. We’ll save them when they pay.'}</Muted>
+      </Panel>
+
+      <Panel>
+        <SectionTitle>What are you making?</SectionTitle>
+        {lines.map((line, index) => (
+          <View key={line.id} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <SimpleInput style={{ flex: 1, minWidth: 0 }} accessibilityLabel="Item" placeholder={index ? 'Like Lining' : 'Like Birthday dress'} value={line.name} onChangeText={(text) => setLine(line.id, { name: text })} />
+            <SimpleInput style={{ width: 112, textAlign: 'right', fontWeight: '600', fontVariant: ['tabular-nums'] }} accessibilityLabel="Price in naira" placeholder="₦0" keyboardType="number-pad" value={line.price} onChangeText={(text) => setLine(line.id, { price: withCommas(text) })} />
+            {lines.length > 1 ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Remove this item" hitSlop={6} onPress={() => setLines((current) => current.filter((item) => item.id !== line.id))} style={{ width: 28, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <X size={17} color={c.muted} strokeWidth={2.2} />
+              </Pressable>
+            ) : null}
+          </View>
+        ))}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <BigButton small kind="soft" label="Add item" Icon={Plus} onPress={() => setLines((current) => [...current, { id: newId(), name: '', price: '' }])} />
+          <Text style={{ color: c.text, fontSize: 20, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{formatMoney(total)}</Text>
+        </View>
+      </Panel>
+
+      <Panel gap={12}>
+        <SectionTitle>How much deposit do you want?</SectionTitle>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {DEPOSITS.map((option) => <ChoicePill key={option.key} fill label={option.label} on={way === option.key} onPress={() => { setWay(option.key); setProblem(''); }} />)}
+        </View>
+        {way === 'other' ? (
+          <SimpleInput accessibilityLabel="Deposit amount in naira" placeholder="Type the amount" keyboardType="number-pad" value={otherAmount} onChangeText={(text) => { setOtherAmount(withCommas(text)); setProblem(''); }} />
+        ) : null}
+        <PaysNowBox now={formatMoney(deposit)} later={formatMoney(Math.max(0, total - deposit))} />
+      </Panel>
+
+      {accounts.isLoading ? null : bankAccount ? (
+        <View style={{ gap: 10 }}>
+          <SectionTitle>They pay into</SectionTitle>
+          <Panel padding={18} gap={16}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.limeBox }}>
+                <Landmark size={20} color={c.lime} strokeWidth={2} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }} numberOfLines={1}>{bankAccount.bankName || 'Bank account'}</Text>
+                {bankAccount.accountName ? <Text style={{ color: c.muted, fontSize: 13 }} numberOfLines={1}>{bankAccount.accountName}</Text> : null}
+              </View>
+              <BigButton small kind="soft" label="Change" onPress={() => router.push({ pathname: '/payment-accounts', params: { from: 'invoice' } } as never)} />
+            </View>
+            {bankAccount.accountNumber ? (
+              <View style={{ borderTopWidth: 1, borderTopColor: c.line, paddingTop: 14, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+                <Text style={{ color: c.muted, fontSize: 13 }}>Account number</Text>
+                <Text style={{ color: c.text, fontSize: 18, fontWeight: '600', letterSpacing: 0.6, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{bankAccount.accountNumber}</Text>
+              </View>
+            ) : null}
+          </Panel>
+        </View>
+      ) : (
+        <Panel style={{ borderColor: c.warn }}>
+          <SectionTitle>Where should customers pay you?</SectionTitle>
+          <Muted>Add your bank account. It shows on the invoice so they can transfer.</Muted>
+          <BigButton label="Add bank account" Icon={Plus} onPress={() => router.push({ pathname: '/payment-accounts', params: { from: 'invoice' } } as never)} />
+        </Panel>
+      )}
+    </SimpleScreen>
+  );
+}

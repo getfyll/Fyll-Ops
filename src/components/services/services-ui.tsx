@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react-native';
 import { FluidSheet } from '@/components/FluidSheet';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
@@ -60,6 +60,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
 
 export function Field({ label, ...input }: { label: string } & TextInputProps) {
   const palette = usePaymentsPalette();
+  const [focused, setFocused] = useState<boolean>(false);
   return (
     <View style={{ gap: 7 }}>
       <Text style={{ color: palette.muted, fontSize: 13 }}>{label}</Text>
@@ -67,7 +68,14 @@ export function Field({ label, ...input }: { label: string } & TextInputProps) {
         accessibilityLabel={label}
         placeholderTextColor={palette.faint}
         {...input}
-        style={[{ minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: palette.outline, backgroundColor: palette.inputBg, color: palette.text, paddingHorizontal: 14, fontSize: 16 }, input.multiline ? { minHeight: 84, paddingTop: 13, textAlignVertical: 'top' as const } : null]}
+        onFocus={(event) => { setFocused(true); input.onFocus?.(event); }}
+        onBlur={(event) => { setFocused(false); input.onBlur?.(event); }}
+        // While typing the box gets a Fyll lime outline; the browser's own focus ring is turned off.
+        style={[
+          { minHeight: 50, borderRadius: 14, borderWidth: focused ? 2 : 1, borderColor: focused ? FYLL_LIME : palette.outline, backgroundColor: palette.inputBg, color: palette.text, paddingHorizontal: focused ? 13 : 14, fontSize: 16 },
+          Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null,
+          input.multiline ? { minHeight: 84, paddingTop: focused ? 12 : 13, textAlignVertical: 'top' as const } : null,
+        ]}
       />
     </View>
   );

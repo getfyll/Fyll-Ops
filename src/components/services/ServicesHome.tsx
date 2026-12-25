@@ -13,6 +13,8 @@ import { ServicesButton, TextButton } from '@/components/services/services-ui';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { needsAttention, nextUp, sortBookings, toDateKey } from '@/lib/bookings';
 import { useBookings } from '@/lib/services-api';
+import { useServicesSetup } from '@/lib/services-setup';
+import { ServicesInvoiceHome, ServicesSetupPrompt } from '@/components/services/ServicesInvoiceHome';
 import useAuthStore from '@/lib/state/auth-store';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useTabBarHeight } from '@/lib/useTabBarHeight';
@@ -21,8 +23,16 @@ const field = require('../../../assets/fyll-field-phone.jpg');
 
 const greeting = (hour: number) => (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening');
 
-// Fyll Services' Home: today's money, who is next, and what needs you. Everything else is one tap away.
+// Fyll Services' Home. Without bookings it is about invoices; with them, today's bookings.
 export function ServicesHome() {
+  const palette = usePaymentsPalette();
+  const { setup, isLoading } = useServicesSetup();
+  if (isLoading) return <View style={{ flex: 1, backgroundColor: palette.page }} />;
+  return setup.bookings ? <BookingsHome /> : <ServicesInvoiceHome />;
+}
+
+// With bookings: today's money, who is next, and what needs you. Everything else is one tap away.
+function BookingsHome() {
   const palette = usePaymentsPalette();
   const router = useRouter();
   const { isMobile, isDesktop } = useBreakpoint();
@@ -107,6 +117,7 @@ export function ServicesHome() {
               <ServicesButton label="New booking" Icon={Plus} onPress={newBooking} />
             </View>
           )}
+          <ServicesSetupPrompt />
           <BusinessConsoleCard />
           {body}
         </ScrollView>

@@ -1,0 +1,135 @@
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Copy, Link2, Mail, MessageCircle } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
+import { BigButton, Muted, Panel, SimpleInput, SimpleScreen, TopBar, firstNameOf, useSimpleColors } from '@/components/services/simple-ui';
+import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
+import { useBusinessSettings } from '@/hooks/useBusinessSettings';
+import { invoiceStage } from '@/lib/invoices';
+import { useInvoiceActions } from '@/lib/invoice-actions';
+import { useEmailInvoice, useInvoices } from '@/lib/invoices-api';
+import { buildQuoteUrl, buildWhatsAppUrl, quoteLinkLabel, type Quote } from '@/lib/quotes';
+
+/** The message she sends, written the way she would say it. She can change it before sending. */
+const startingMessage = (invoice: Quote, formatMoney: (value: number) => string, balanceStage: boolean) => {
+  const first = firstNameOf(invoice.customerName);
+  if (balanceStage) {
+    const bank = invoice.bankAccount;
+    const into = [bank?.bankName, bank?.accountNumber, bank?.accountName].filter(Boolean).join(', ');
+    return `Hi ${first}, your order is ready. ${formatMoney(invoice.balance)} is left to pay.${into ? ` You can pay into ${into}.` : ''}`;
+  }
+  return invoice.depositAmount < invoice.total
+    ? `Hi ${first}, here’s your invoice for ${formatMoney(invoice.total)}. Please pay the ${formatMoney(invoice.depositAmount)} deposit so I can start:`
+    : `Hi ${first}, here’s your invoice for ${formatMoney(invoice.total)}. You can pay it here:`;
+};
+
+// Send the invoice: how much they pay now, the message, then WhatsApp, email or copy the message with its link.
+export default function SendInvoiceScreen() {
+  const c = useSimpleColors();
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { formatMoney } = useBusinessCurrency();
+  const { businessName, businessSlug } = useBusinessSettings();
+  const query = useInvoices();
+  const invoice = query.invoices.find((item) => item.id === id);
+  const actions = useInvoiceActions(invoice);
+  const email = useEmailInvoice();
+  const [note, setNote] = useState<string | null>(null);
+  const [copied, setCopied] = useState<boolean>(false);
+  const [askEmail, setAskEmail] = useState<boolean>(false);
+  const [address, setAddress] = useState<string>('');
+  useEffect(() => { if (invoice?.customerEmail && !address) setAddress(invoice.customerEmail); }, [invoice?.customerEmail, address]);
+
+  if (!invoice) {
+    return (
+      <SimpleScreen>
+        <TopBar title="Send" />
+        {query.isLoading ? <ActivityIndicator color={c.text} /> : <Muted>This invoice could not be found.</Muted>}
+      </SimpleScreen>
+    );
+  }
+
+  const stage = invoiceStage(invoice);
+  const balanceStage = stage === 'deposit_paid';
+  const first = firstNameOf(invoice.customerName);
+  const linkBusiness = { businessName, businessSlug };
+  const link = buildQuoteUrl(invoice.id, linkBusiness);
+  const message = note ?? startingMessage(invoice, formatMoney, balanceStage);
+  const askAmount = balanceStage ? invoice.balance : invoice.depositAmount;
+  const of = balanceStage ? `the balance on ${formatMoney(invoice.total)}` : invoice.depositAmount < invoice.total ? `as a deposit on ${formatMoney(invoice.total)}` : 'in full';
+  const toInvoice = (sent: string) => router.replace(`/invoice/${encodeURIComponent(invoice.id)}?sent=${sent}` as never);
+
+  const sendWhatsApp = () => {
+    void Linking.openURL(buildWhatsAppUrl(invoice.customerPhone, balanceStage ? message : `${message} ${link}`));
+    actions.noteSent(balanceStage ? 'Balance reminder sent on WhatsApp' : 'Sent on WhatsApp');
+    toInvoice('whatsapp');
+  };
+  const copy = async () => {
+    await Clipboard.setStringAsync(balanceStage ? message : `${message} ${link}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
+  const sendEmail = () => {
+    if (!address.trim()) { setAskEmail(true); return; }
+    email.mutate({ id: invoice.id, toEmail: address }, {
+      onSuccess: () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); toInvoice('email'); },
+    });
+  };
+  const preview = () => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(link, '_blank', 'noopener');
+    else void Linking.openURL(link);
+  };
+
+  return (
+    <SimpleScreen>
+      <TopBar title={`Send to ${first}`} />
+
+      <View style={{ alignItems: 'center', gap: 4, paddingTop: 14, paddingBottom: 10 }}>
+        <Muted>{first} pays now</Muted>
+        <Text style={{ color: c.text, fontSize: 44, lineHeight: 50, fontWeight: '600', letterSpacing: -1.8, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{formatMoney(askAmount)}</Text>
+        <Muted>{of}</Muted>
+      </View>
+
+      <Panel padding={16}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+          <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>Your message</Text>
+          <Muted style={{ fontSize: 13 }}>Tap to edit</Muted>
+        </View>
+        <SimpleInput accessibilityLabel="Your message" multiline value={message} onChangeText={setNote} style={{ height: 112, paddingTop: 12, lineHeight: 22, textAlignVertical: 'top' }} />
+        {balanceStage ? null : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Link2 size={16} color={c.lime} strokeWidth={2} />
+            <Text style={{ flex: 1, minWidth: 0, color: c.lime, fontSize: 14 }} numberOfLines={1}>{quoteLinkLabel(invoice.id, linkBusiness)}</Text>
+            <Pressable accessibilityRole="link" onPress={preview} hitSlop={6} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
+              <Text style={{ color: c.text, fontSize: 14, fontWeight: '600', textDecorationLine: 'underline' }}>Preview</Text>
+            </Pressable>
+          </View>
+        )}
+      </Panel>
+
+      <BigButton label="Send on WhatsApp" Icon={MessageCircle} onPress={sendWhatsApp} />
+      {balanceStage ? (
+        <BigButton kind="soft" label={copied ? 'Message copied' : 'Copy message'} Icon={Copy} onPress={() => { void copy(); }} />
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}><BigButton kind="soft" label={email.isPending ? 'Sending…' : 'Email'} Icon={Mail} busy={email.isPending} onPress={sendEmail} /></View>
+          <View style={{ flex: 1 }}><BigButton kind="soft" label={copied ? 'Message copied' : 'Copy message'} Icon={Copy} onPress={() => { void copy(); }} /></View>
+        </View>
+      )}
+
+      {askEmail && !balanceStage ? (
+        <Panel padding={16}>
+          <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>{first}’s email</Text>
+          <SimpleInput accessibilityLabel={`${first}'s email`} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={address} onChangeText={(text) => { setAddress(text); email.reset(); }} />
+          <BigButton label={`Email ${first} the invoice`} Icon={Mail} busy={email.isPending} disabled={!address.trim()} onPress={sendEmail} />
+        </Panel>
+      ) : null}
+
+      {email.error instanceof Error || actions.problem ? (
+        <Text accessibilityRole="alert" style={{ color: c.warn, fontSize: 15, fontWeight: '600', textAlign: 'center' }}>{email.error instanceof Error ? email.error.message : actions.problem}</Text>
+      ) : null}
+    </SimpleScreen>
+  );
+}

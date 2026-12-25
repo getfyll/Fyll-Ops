@@ -1272,6 +1272,10 @@ const notifyQuoteUpdate = async (
   } else if (status === 'declined') {
     heading = `Quote declined`
     content = `${customer} declined ${quoteNumber}${reason ? ` · ${reason}` : ''}.`
+  } else if (status === 'proof_submitted' && quoteNumber.toUpperCase().startsWith('INV-')) {
+    // A Fyll Services invoice (see src/lib/invoices.ts): there is no order to create.
+    heading = `💸 ${customer} sent a receipt`
+    content = `${deposit} for invoice ${quoteNumber}. Check the money is in, then confirm.`
   } else if (status === 'proof_submitted') {
     heading = `💸 Deposit proof received`
     content = `${customer} uploaded proof of ${deposit} for ${quoteNumber}. Verify it to create the order.`

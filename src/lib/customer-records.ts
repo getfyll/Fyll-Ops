@@ -33,17 +33,31 @@ const TEMPLATES: RecordKind[] = [
   { kind: 'measurements', name: 'Measurements', numeric: true, fields: ['Bust or chest', 'Waist', 'Hip', 'Shoulder', 'Sleeve', 'Round sleeve', 'Thigh', 'Full length'] },
   { kind: 'hair', name: 'Hair', numeric: false, fields: ['Hair type', 'Length', 'Scalp', 'Usual style', 'Colour used'] },
   { kind: 'nails', name: 'Nails', numeric: false, fields: ['Shape', 'Length', 'Favourite colour', 'Allergies'] },
+  { kind: 'dietary', name: 'Dietary', numeric: false, fields: ['Allergies', 'Diet, like vegan or halal', 'Does not eat', 'Spice level', 'Favourite dishes'] },
 ];
+
+export const BUILT_IN_KINDS: readonly RecordKind[] = TEMPLATES;
 
 const slug = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export const recordId = (customerId: string, kind: string) => `${customerId}:${kind}`;
 
-/** The kinds this business uses: the built-in ones plus any it has made, with every extra row it has ever added. */
-export const recordKinds = (records: CustomerRecord[]): RecordKind[] => {
-  const kinds = new Map<string, RecordKind>(TEMPLATES.map((template) => [template.kind, { ...template, fields: [...template.fields] }]));
+/**
+ * The kinds this business uses, each with every extra row it has ever added.
+ * `only`: just the kinds in `use.details` (a business that chose its one detail in settings).
+ * Otherwise the built-in ones it keeps, the ones it made, and any kind already saved for a customer.
+ * With no `use`, every built-in kind is shown.
+ */
+export const recordKinds = (records: CustomerRecord[], use?: { details: string[]; customKinds: RecordKind[] }, only = false): RecordKind[] => {
+  const builtIn = use ? TEMPLATES.filter((template) => use.details.includes(template.kind)) : TEMPLATES;
+  const kinds = new Map<string, RecordKind>(builtIn.map((template) => [template.kind, { ...template, fields: [...template.fields] }]));
+  use?.customKinds.forEach((kind) => { if (!kinds.has(kind.kind) && (!only || use.details.includes(kind.kind))) kinds.set(kind.kind, { ...kind, fields: [...kind.fields] }); });
   records.forEach((record) => {
-    if (!kinds.has(record.kind)) kinds.set(record.kind, { kind: record.kind, name: record.name, numeric: false, fields: [] });
+    if (only && !kinds.has(record.kind)) return;
+    if (!kinds.has(record.kind)) {
+      const template = TEMPLATES.find((item) => item.kind === record.kind);
+      kinds.set(record.kind, template ? { ...template, fields: [...template.fields] } : { kind: record.kind, name: record.name, numeric: false, fields: [] });
+    }
     const entry = kinds.get(record.kind)!;
     record.versions.forEach((version) => {
       Object.keys(version.values).forEach((field) => { if (!entry.fields.includes(field)) entry.fields.push(field); });

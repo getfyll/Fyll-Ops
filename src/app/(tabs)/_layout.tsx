@@ -9,7 +9,7 @@ import { BlurView } from 'expo-blur';
 import { FocusBottomNav } from '@/components/FocusBottomNav';
 import { useBusinessNavItems } from '@/lib/useBusinessNavItems';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, CalendarDays, Plus, Receipt, Users, Briefcase, MessageSquare, TrendingUp, ListTodo, Wallet } from 'lucide-react-native';
+import { LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, CalendarDays, FileText, Plus, Receipt, Users, Briefcase, MessageSquare, TrendingUp, ListTodo, Wallet } from 'lucide-react-native';
 import { useThemeColors } from '@/lib/theme';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { DesktopSidebar } from '@/components/DesktopSidebar';
@@ -23,6 +23,7 @@ import { canShowFinanceNavigation } from '@/lib/finance-access';
 import { isBusinessFeatureEnabled } from '@/lib/feature-access';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { useIsServices } from '@/lib/services-api';
+import { useServicesSetup } from '@/lib/services-setup';
 import { getTabBarStyle, shouldHideMobileTabBar, useMobileNavMetrics } from '@/lib/tab-bar-style';
 import { supabaseData } from '@/lib/supabase/data';
 import { POLL_MS } from '@/lib/polling';
@@ -116,6 +117,10 @@ export default function TabLayout() {
   const { featureAccess, isLite: isLiteMode } = useBusinessSettings();
   // Fyll Services (bookings) and Fyll Lite each show four places; Services wins if both are on.
   const isServices = useIsServices();
+  // A service business without bookings has Invoices and a + for a new invoice in their place.
+  const { setup: servicesSetup } = useServicesSetup();
+  const servicesBookings = isServices && servicesSetup.bookings;
+  const servicesInvoices = isServices && !servicesSetup.bookings;
   const isLite = isLiteMode && !isServices;
   const isSimple = isLite || isServices;
   const canViewInsights = (ROLE_PERMISSIONS[userRole]?.canViewInsights ?? false) && isBusinessFeatureEnabled(featureAccess, 'insights');
@@ -329,7 +334,7 @@ export default function TabLayout() {
           title: 'Bookings',
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={CalendarDays} color={color} focused={focused} label="Bookings" isMobile={isMobile} />,
           headerShown: false,
-          href: isServices ? undefined : null,
+          href: servicesBookings ? undefined : null,
         }}
       />
       <Tabs.Screen
@@ -344,7 +349,32 @@ export default function TabLayout() {
             </View>
           ),
           headerShown: false,
-          href: isServices && !isDesktop ? undefined : null,
+          href: servicesBookings && !isDesktop ? undefined : null,
+        }}
+      />
+      {/* Fyll Services without bookings: Invoices, then a round + for a new invoice. */}
+      <Tabs.Screen
+        name="invoices"
+        options={{
+          title: 'Invoices',
+          tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={FileText} color={color} focused={focused} label="Invoices" isMobile={isMobile} />,
+          headerShown: false,
+          href: servicesInvoices ? undefined : null,
+        }}
+      />
+      <Tabs.Screen
+        name="new-invoice"
+        listeners={{ tabPress: (event) => { event.preventDefault(); router.push('/invoice/new' as never); } }}
+        options={{
+          title: 'New invoice',
+          tabBarAccessibilityLabel: 'New invoice',
+          tabBarIcon: () => (
+            <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: FYLL_LIME }}>
+              <Plus size={24} color={FYLL_LIME_INK} strokeWidth={2.6} />
+            </View>
+          ),
+          headerShown: false,
+          href: servicesInvoices && !isDesktop ? undefined : null,
         }}
       />
       <Tabs.Screen

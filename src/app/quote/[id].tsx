@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, ScrollView, Text, View, type PressableStateCallbackType } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronRight, Clock, Copy, ExternalLink, FileText, Landmark, Mail, MessageCircle, MoreHorizontal, Package, Pencil, Phone, X, XCircle } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -28,6 +28,7 @@ import {
   type QuoteStatus,
 } from '@/lib/quotes';
 import { quotesQueryKey, updateQuote, useQuotes } from '@/lib/quotes-api';
+import { isInvoice } from '@/lib/invoices';
 
 // Quote detail, laid out like the payment link detail: amount and status up top, what to do next,
 // the bill, the link to send, and the activity trail. Ops stays black and white; lime marks the
@@ -40,6 +41,8 @@ const STATUS_ICON: Record<QuoteStatus, typeof Check> = {
   proof_submitted: FileText,
   proof_rejected: X,
   order_created: Check,
+  deposit_paid: Check,
+  paid: Check,
   declined: X,
   expired: Clock,
   cancelled: XCircle,
@@ -109,6 +112,8 @@ export default function QuoteDetailScreen() {
 
   if (quotesQuery.isLoading) return shell(<ActivityIndicator color={palette.text} />);
   if (!stored) return shell(<Text style={{ color: palette.muted, fontSize: fs(14) }}>This quote no longer exists.</Text>);
+  // Fyll Services invoices share the quotes table and its alerts, but have their own page.
+  if (isInvoice(stored)) return <Redirect href={`/invoice/${encodeURIComponent(stored.id)}` as never} />;
 
   const quote: Quote = stored;
   const status = getQuoteEffectiveStatus(quote);

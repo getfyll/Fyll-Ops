@@ -1,21 +1,19 @@
 import { FyllMark, FyllProductLockup } from '@/components/FyllLogo';
 import React, { createContext, useContext, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, ScrollView, Text as NativeText, TextInput, View, useWindowDimensions, type TextProps } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, Text as NativeText, TextInput, View, useWindowDimensions, type TextProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import * as Clipboard from 'expo-clipboard';
-import { Check, ChevronLeft, Lock, Upload, X } from 'lucide-react-native';
+import { Check, ChevronLeft, Lock } from 'lucide-react-native';
 import { useFonts, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
 import { formatCurrency } from '@/lib/state/fyll-store';
 import { usePublicBusinessCurrency } from '@/hooks/usePublicBusinessCurrency';
-import { getQuotePublic, respondToQuote, submitQuoteProof, type PublicQuote } from '@/lib/supabase/quote-public';
-import { uploadSocialCheckoutProof } from '@/lib/storage-attachments';
+import { getQuotePublic, respondToQuote, type PublicQuote } from '@/lib/supabase/quote-public';
 import { buildWhatsAppUrl, formatQuoteDate } from '@/lib/quotes';
-import { getBankAccountTransferFields } from '@/lib/bank-account-regions';
+import { isInvoice } from '@/lib/invoices';
+import { InvoicePayScreen } from '@/components/fyll-pay/InvoicePayScreen';
 
 // The customer's quote page. Public and unauthenticated: the quote code in the link is the only
 // credential, and everything goes through the RPCs in supabase/migrations/20261012120000_quotes.sql.
@@ -369,25 +367,6 @@ function Centered({ title, body }: { title: string; body: string }) {
   );
 }
 
-function CopyButton({ value }: { value: string }) {
-  const C = useC();
-  const [copied, setCopied] = useState<boolean>(false);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={async () => {
-        await Clipboard.setStringAsync(value);
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1600);
-      }}
-      style={{ height: 32, paddingHorizontal: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: copied ? C.lime : C.soft }}
-    >
-      <T weight="semi" style={{ fontSize: 13, color: copied ? C.onLime : C.ink }}>{copied ? 'Copied' : 'Copy'}</T>
-    </Pressable>
-  );
-}
-
 function QuotePublicInner() {
   const C = useC();
   const { code: codeParam } = useLocalSearchParams<{ code?: string | string[] }>();
@@ -401,8 +380,6 @@ function QuotePublicInner() {
   const [declineReason, setDeclineReason] = useState<string>(DECLINE_REASONS[0]);
   const [topics, setTopics] = useState<string[]>([]);
   const [message, setMessage] = useState<string>('');
-  const [proofUri, setProofUri] = useState<string | null>(null);
-  const [proofName, setProofName] = useState<string>('payment-screenshot.jpg');
   const [actionError, setActionError] = useState<string>('');
 
   usePublicBusinessCurrency({ quoteCode: code });
@@ -431,40 +408,8 @@ function QuotePublicInner() {
     onError: () => setActionError('We could not reach the server. Check your connection and try again.'),
   });
 
-  const sendProof = useMutation({
-    mutationFn: async () => {
-      if (!proofUri) throw new Error('Choose your payment screenshot first.');
-      const upload = await uploadSocialCheckoutProof({ code, uri: proofUri, fileName: proofName });
-      const result = await submitQuoteProof({ code, proofImageUrl: upload.publicUrl });
-      if (!result.ok) throw new Error('This quote is no longer waiting for a deposit.');
-    },
-    onSuccess: async () => {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setActionError('');
-      await refresh();
-      setLocal(null);
-    },
-    onError: (error: Error) => setActionError(error.message || 'Could not send your proof. Please try again.'),
-  });
-
-  const pickProof = async () => {
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert('Permission needed', 'Please allow access to your photos to upload your payment screenshot.');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-      if (!result.canceled && result.assets[0]) {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        setProofUri(result.assets[0].uri);
-        setProofName(result.assets[0].fileName ?? 'payment-screenshot.jpg');
-      }
-    } catch {
-      Alert.alert('Error', 'Could not open your photo library. Please try again.');
-    }
-  };
-
+  // A Fyll Services invoice (INV- number) is paid on the Fyll Pay page, the same as every other payment link.
+  if (quoteQuery.data && isInvoice(quoteQuery.data)) return <InvoicePayScreen code={code} />;
   if (!code) return <Centered title="Quote not found" body="This link is missing its quote code. Ask the business to send it again." />;
   if (quoteQuery.isLoading || !fontsLoaded) {
     return (
@@ -487,7 +432,7 @@ function QuotePublicInner() {
   if (local === 'changes' || local === 'changesSent') screen = local;
   else if (local === 'quote') screen = 'quote';
   else if (waitingForDeposit) screen = 'pay';
-  else if (status === 'proof_submitted' || status === 'order_created') screen = 'paid';
+  else if (status === 'proof_submitted' || status === 'order_created' || status === 'deposit_paid' || status === 'paid') screen = 'paid';
   else screen = 'quote';
 
   const backToQuote = () => { setLocal('quote'); setActionError(''); };
@@ -559,188 +504,9 @@ function QuotePublicInner() {
     );
   }
 
-  // ── Pay the deposit ──────────────────────────────────────────────────────
-  if (screen === 'pay') {
-    const full = quote.depositPercent >= 100;
-    const bank = quote.bankAccount;
-    const transferFields = bank ? getBankAccountTransferFields(bank) : [];
-    return (
-      <Frame>
-        <Hero
-          quote={quote}
-          subtitle={`Quote ${quote.quoteNumber}`}
-          eyebrow="You accepted the quote"
-          eyebrowIcon={<Check size={14} color={C.lime} strokeWidth={3} />}
-          lead={full ? 'Pay in full' : 'Pay deposit'}
-          title={formatCurrency(quote.depositAmount)}
-          body={full ? `Pay ${formatCurrency(quote.total)} in full to start your order` : `${quote.depositPercent}% of ${formatCurrency(quote.total)} · balance of ${formatCurrency(quote.balance)} is due before delivery`}
-          fontsReady={fontsReady}
-        />
-        <Sheet>
-          {status === 'proof_rejected' ? (
-            <View style={{ padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: 'rgba(229,119,109,0.5)', backgroundColor: C.card, gap: 4 }}>
-              <T weight="bold" style={{ fontSize: 15 }}>We could not verify that payment</T>
-              <T style={{ color: C.muted, fontSize: 13.5, lineHeight: 20 }}>Check the transfer and upload your screenshot again, or message {quote.businessName}.</T>
-            </View>
-          ) : null}
-
-          <Card style={{ padding: 16, gap: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ink }}>
-                <T weight="bold" style={{ color: C.page, fontSize: 12.5 }}>1</T>
-              </View>
-              <T weight="bold" style={{ fontSize: 15.5 }}>{full ? 'Transfer the payment' : 'Transfer the deposit'}</T>
-            </View>
-            {bank ? (
-              <>
-                <View style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line }}>
-                  <T style={{ color: C.muted, fontSize: 13 }}>Bank</T>
-                  <T weight="semi" style={{ fontSize: 15.5 }}>{bank.bankName}</T>
-                </View>
-                {transferFields.map((field) => (
-                  <View key={field.label} style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <View style={{ flex: 1 }}>
-                      <T style={{ color: C.muted, fontSize: 13 }}>{field.label}</T>
-                      <T weight="bold" style={{ fontSize: 18, letterSpacing: 0.35 }} selectable>{field.value}</T>
-                    </View>
-                    <CopyButton value={field.value} />
-                  </View>
-                ))}
-                <View style={{ paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line }}>
-                  <T style={{ color: C.muted, fontSize: 13 }}>Account name</T>
-                  <T weight="semi" style={{ fontSize: 14.5 }}>{bank.accountName}</T>
-                </View>
-                <View style={{ paddingTop: 12, borderTopWidth: 1, borderTopColor: C.line, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <T style={{ color: C.muted, fontSize: 13 }}>Add this to the narration</T>
-                    <T weight="semi" style={{ fontSize: 15.5 }}>{quote.quoteNumber}</T>
-                  </View>
-                  <CopyButton value={quote.quoteNumber} />
-                </View>
-              </>
-            ) : (
-              <T style={{ color: C.muted, fontSize: 14, lineHeight: 21 }}>{quote.businessName} will send you their bank details.</T>
-            )}
-          </Card>
-
-          <Card style={{ padding: 16, gap: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ink }}>
-                <T weight="bold" style={{ color: C.page, fontSize: 12.5 }}>2</T>
-              </View>
-              <T weight="bold" style={{ fontSize: 15.5 }}>Upload your payment screenshot</T>
-            </View>
-            {proofUri ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 16, backgroundColor: C.field, borderWidth: 1, borderColor: C.proofBorder }}>
-                <Image source={{ uri: proofUri }} style={{ width: 52, height: 64, borderRadius: 10, backgroundColor: C.ink }} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <T weight="semi" style={{ fontSize: 14.5 }} numberOfLines={1}>{proofName}</T>
-                  <T style={{ color: C.muted, fontSize: 13 }}>Ready to send</T>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove screenshot"
-                  onPress={() => setProofUri(null)}
-                  style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: C.removeBg }}
-                >
-                  <X size={14} color={C.ink} strokeWidth={2.6} />
-                </Pressable>
-              </View>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={pickProof}
-                style={{ alignItems: 'center', gap: 8, paddingVertical: 26, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.outline, backgroundColor: C.field }}
-              >
-                <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: C.tint }}>
-                  <Upload size={22} color={C.tintIcon} strokeWidth={2} />
-                </View>
-                <T weight="semi" style={{ fontSize: 15 }}>Tap to choose a screenshot</T>
-                <T style={{ color: C.muted, fontSize: 13 }}>JPG or PNG, from your photos</T>
-              </Pressable>
-            )}
-          </Card>
-
-          {actionError ? <T style={{ color: C.error, fontSize: 13.5, textAlign: 'center' }}>{actionError}</T> : null}
-          <PrimaryButton
-            label={`I've paid · send proof of ${formatCurrency(quote.depositAmount)}`}
-            disabled={!proofUri}
-            loading={sendProof.isPending}
-            onPress={() => sendProof.mutate()}
-          />
-          <T style={{ color: C.muted, fontSize: 13, lineHeight: 20, textAlign: 'center' }}>
-            {quote.businessName} checks the transfer and starts your order.
-          </T>
-          <TextButton label="View quote" color={C.limeInk} onPress={backToQuote} />
-        </Sheet>
-      </Frame>
-    );
-  }
-
-  // ── Proof sent / order started ───────────────────────────────────────────
-  if (screen === 'paid') {
-    const started = status === 'order_created';
-    const steps = [
-      { title: 'Quote accepted', sub: `${quote.quoteNumber} · ${formatCurrency(quote.total)}`, state: 'done' },
-      { title: 'Deposit proof sent', sub: `${formatCurrency(quote.depositAmount)}`, state: 'done' },
-      { title: `${quote.businessName} verifies`, sub: started ? 'Verified' : 'Usually within a few hours', state: started ? 'done' : 'now' },
-      { title: 'Your order starts', sub: started ? 'Your order is in progress' : quote.readyIn ? `Ready about ${quote.readyIn} later` : 'You will be told when it starts', state: started ? 'done' : 'next' },
-    ] as const;
-    return (
-      <Frame>
-        <Hero
-          quote={quote}
-          subtitle={`Quote ${quote.quoteNumber}`}
-          badge={(
-            <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: C.lime }}>
-              <Check size={24} color={C.ink} strokeWidth={3} />
-            </View>
-          )}
-          title={started ? 'Order started' : 'Proof sent'}
-          titleSize={44}
-          body={started ? `${quote.businessName} has verified your payment and started your order.` : `${formatCurrency(quote.depositAmount)} deposit · ${quote.businessName} is checking your transfer.`}
-          fontsReady={fontsReady}
-        />
-        <Sheet>
-          <Card style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
-            {steps.map((step, index) => (
-              <View key={step.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: index ? 1 : 0, borderTopColor: C.line }}>
-                <View
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 14,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: step.state === 'done' ? C.lime : step.state === 'now' ? C.stepNowBg : 'transparent',
-                    borderWidth: step.state === 'done' ? 0 : step.state === 'now' ? 2 : 1.5,
-                    borderColor: step.state === 'now' ? C.limeInk : C.stepBorder,
-                  }}
-                >
-                  {step.state === 'done' ? <Check size={13} color={C.ink} strokeWidth={3.2} /> : null}
-                </View>
-                <View style={{ flex: 1 }}>
-                  <T weight={step.state === 'next' ? 'medium' : 'semi'} style={{ fontSize: 15, color: step.state === 'next' ? C.stepNextInk : C.ink }}>{step.title}</T>
-                  <T style={{ color: C.muted, fontSize: 13 }}>{step.sub}</T>
-                </View>
-              </View>
-            ))}
-          </Card>
-          {quote.balance > 0 ? (
-            <Card style={{ paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View style={{ gap: 2 }}>
-                <T style={{ color: C.muted, fontSize: 13 }}>Balance, due before delivery</T>
-                <T weight="bold" style={{ fontSize: 18 }}>{formatCurrency(quote.balance)}</T>
-              </View>
-              <T style={{ color: C.muted, fontSize: 13 }}>We'll send the link</T>
-            </Card>
-          ) : null}
-          {contactUrl ? <OutlineButton label={`Message ${quote.businessName}`} onPress={() => { void Linking.openURL(contactUrl); }} /> : null}
-          <TextButton label="View quote" color={C.limeInk} onPress={backToQuote} />
-        </Sheet>
-      </Frame>
-    );
-  }
+  // ── Pay, then confirming and confirmed ─────────────────────────────────
+  // An accepted quote is paid on the same Fyll Pay screen as an invoice. "View the quote" comes back here.
+  if (screen === 'pay' || screen === 'paid') return <InvoicePayScreen code={code} kind="quote" onViewQuote={backToQuote} />;
 
   // ── The quote ────────────────────────────────────────────────────────────
   const closed = status === 'expired' || status === 'cancelled';

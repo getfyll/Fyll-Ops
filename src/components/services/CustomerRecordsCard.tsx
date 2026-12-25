@@ -3,8 +3,9 @@ import { Pressable, Text, View } from 'react-native';
 import { usePaymentsPalette } from '@/components/payments/payments-ui';
 import { SkeletonBox } from '@/components/SkeletonLoader';
 import { Chip, ErrorLine, Field, ServicesButton, ServicesSheet, SheetBody, TextButton } from '@/components/services/services-ui';
-import { isOverAYearOld, makeRecordKind, recordId, recordKinds, saveVersion, showValue, valueChange, type CustomerRecord, type MeasureUnit, type RecordKind } from '@/lib/customer-records';
+import { BUILT_IN_KINDS, isOverAYearOld, makeRecordKind, recordId, recordKinds, saveVersion, showValue, valueChange, type CustomerRecord, type MeasureUnit, type RecordKind } from '@/lib/customer-records';
 import { errorText, useCustomerRecords, useSaveCustomerRecord } from '@/lib/services-api';
+import { useSaveServicesSetup, useServicesSetup } from '@/lib/services-setup';
 import useAuthStore from '@/lib/state/auth-store';
 
 const shortDate = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -14,25 +15,38 @@ export function CustomerRecordsCard({ customerId }: { customerId: string }) {
   const palette = usePaymentsPalette();
   const query = useCustomerRecords();
   const all = useMemo(() => query.data ?? [], [query.data]);
-  const kinds = useMemo(() => recordKinds(all), [all]);
+  const { setup } = useServicesSetup();
+  const saveSetup = useSaveServicesSetup();
+  // A business that chose its type shows only the one detail it picked in settings.
+  const single = Boolean(setup.type);
+  const kinds = useMemo(() => recordKinds(all, setup, single), [all, setup, single]);
   const mine = all.filter((record) => record.customerId === customerId && record.versions.length > 0);
   const [picked, setPicked] = useState<string | null>(null);
   const [versionId, setVersionId] = useState<string | null>(null);
   const [unit, setUnit] = useState<MeasureUnit | null>(null);
   const [editing, setEditing] = useState<RecordKind | 'custom' | null>(null);
 
-  const kind = kinds.find((item) => item.kind === picked) ?? kinds.find((item) => mine.some((record) => record.kind === item.kind)) ?? kinds[0];
-  const record = mine.find((item) => item.kind === kind.kind);
+  const kind: RecordKind | undefined = kinds.find((item) => item.kind === picked) ?? kinds.find((item) => mine.some((record) => record.kind === item.kind)) ?? kinds[0];
+  const record = kind ? mine.find((item) => item.kind === kind.kind) : undefined;
   const index = Math.max(0, record?.versions.findIndex((version) => version.id === versionId) ?? 0);
   const version = record?.versions[index];
   const shownUnit = unit ?? record?.versions[0].unit ?? 'in';
-  const rows = version ? kind.fields.filter((field) => version.values[field]) : [];
+  const rows = version && kind ? kind.fields.filter((field) => version.values[field]) : [];
   const choose = (next: string) => { setPicked(next); setVersionId(null); };
   const close = () => setEditing(null);
+  // A detail made here is kept for every customer, not just this one. A built-in name turns the built-in one on.
+  const keepKind = (made: RecordKind) => {
+    const builtIn = BUILT_IN_KINDS.find((item) => item.kind === made.kind);
+    // A business that has not picked its type yet already sees every built-in detail and keeps made ones by saving them.
+    if (setup.type) saveSetup.mutate((current) => (builtIn
+      ? { ...current, details: [...new Set([...current.details, builtIn.kind])] }
+      : { ...current, customKinds: [...current.customKinds.filter((item) => item.kind !== made.kind), made] }));
+    setEditing(builtIn ? { ...builtIn, fields: [...builtIn.fields] } : made);
+  };
 
   return (
     <View style={{ backgroundColor: palette.card, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: palette.border, gap: 16 }}>
-      <Text style={{ color: palette.text, fontSize: 16, fontWeight: '600' }}>Saved details</Text>
+      <Text style={{ color: palette.text, fontSize: 16, fontWeight: '600' }}>{single && kind ? kind.name : 'Saved details'}</Text>
       {query.isLoading ? <SkeletonBox width="100%" height={90} /> : query.isError && !query.data ? (
         <View style={{ gap: 6, alignItems: 'flex-start' }}>
           <Text style={{ color: palette.muted, fontSize: 14 }}>Could not load the saved details.</Text>
@@ -40,12 +54,14 @@ export function CustomerRecordsCard({ customerId }: { customerId: string }) {
         </View>
       ) : (
         <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {kinds.map((item) => <Chip key={item.kind} label={item.name} selected={item.kind === kind.kind} onPress={() => choose(item.kind)} />)}
+          {single ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {kinds.map((item) => <Chip key={item.kind} label={item.name} selected={item.kind === kind?.kind} onPress={() => choose(item.kind)} />)}
             <Chip label="+ Add your own" selected={false} onPress={() => setEditing('custom')} />
-          </View>
+          </View>}
 
-          {version ? (
+          {!kind ? (
+            <Text style={{ color: palette.muted, fontSize: 14, lineHeight: 20 }}>Choose what you save about customers, like their measurements, in More, then Your business type.</Text>
+          ) : version ? (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Text style={{ flex: 1, color: palette.muted, fontSize: 13 }}>{index === 0 ? 'Updated' : 'From'} {shortDate(version.at)}{version.by ? ` by ${version.by}` : ''}</Text>
@@ -74,11 +90,11 @@ export function CustomerRecordsCard({ customerId }: { customerId: string }) {
               ) : null}
             </>
           ) : <Text style={{ color: palette.muted, fontSize: 14, lineHeight: 20 }}>Nothing saved here yet. Save it once and use it every time they come back.</Text>}
-          <ServicesButton kind={version ? 'plain' : 'primary'} label={version ? `Update ${kind.name.toLowerCase()}` : `Add ${kind.name.toLowerCase()}`} onPress={() => setEditing(kind)} />
+          {kind ? <ServicesButton kind={version ? 'plain' : 'primary'} label={version ? `Update ${kind.name.toLowerCase()}` : `Add ${kind.name.toLowerCase()}`} onPress={() => setEditing(kind)} /> : null}
         </>
       )}
       <ServicesSheet onClose={close}>
-        {editing === 'custom' ? <CustomKindForm kinds={kinds} onClose={close} onNext={setEditing} />
+        {editing === 'custom' ? <CustomKindForm kinds={kinds} onClose={close} onNext={keepKind} />
           : editing ? <RecordForm key={editing.kind} customerId={customerId} kind={editing} record={mine.find((item) => item.kind === editing.kind)} startUnit={shownUnit} onClose={close} onSaved={() => { choose(editing.kind); close(); }} />
             : null}
       </ServicesSheet>

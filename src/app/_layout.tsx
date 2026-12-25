@@ -23,7 +23,7 @@ import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { getNavGlass } from '@/lib/nav-glass';
-import { Bell, CalendarDays, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, Receipt, Users, X } from 'lucide-react-native';
+import { Bell, CalendarDays, FileText, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, Receipt, Users, X } from 'lucide-react-native';
 import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { useExpoPushRegistration } from '@/hooks/useExpoPushNotifications';
 import { AppIconBadge } from '@/components/AppIconBadge';
@@ -57,6 +57,7 @@ import { useBusinessNavItems } from '@/lib/useBusinessNavItems';
 import { usePartnerNavItems, type PartnerNavKey } from '@/lib/usePartnerNavItems';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { useIsServices } from '@/lib/services-api';
+import { useServicesSetup } from '@/lib/services-setup';
 import { isOnServicesHost } from '@/lib/services-host';
 import { ServicesHostNotice } from '@/components/services/ServicesHostNotice';
 import { isBusinessFeatureEnabled, type BusinessFeatureKey } from '@/lib/feature-access';
@@ -90,6 +91,8 @@ const WOO_CONNECT_SESSION_KEY = 'fyll_woocommerce_connect_params';
 const ROUTE_FEATURES: Record<string, BusinessFeatureKey> = {
   'social-checkout': 'socialCheckout',
   quote: 'socialCheckout',
+  invoice: 'bookings',
+  'services-setup': 'bookings',
   'payment-accounts': 'socialCheckout',
   'fyll-pay-qr': 'socialCheckout',
   threads: 'threads',
@@ -143,6 +146,7 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
   const businessNavItems = useBusinessNavItems('insights');
   const { isLite } = useBusinessSettings();
   const isServices = useIsServices();
+  const { setup: servicesSetup } = useServicesSetup();
   const rawPartnerSection = Array.isArray(partnerSection) ? partnerSection[0] : partnerSection;
   const partnerNavKey: PartnerNavKey | null = pathname.startsWith('/insights/partner') ? 'reports'
     : pathname.startsWith('/partner-bills') ? 'bills'
@@ -193,12 +197,14 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
     },
   ];
   // Fyll Lite: Bills, Orders, Customers and More, the same as its tab bar.
-  // Fyll Services: Home, Bookings, Customers and More, the same as its tab bar.
+  // Fyll Services: Home, Bookings (or Invoices when bookings are off), Customers and More, the same as its tab bar.
   const items = isServices ? [
     fullItems[0],
-    { key: 'bookings', label: 'Bookings', route: '/(tabs)/bookings' as const, Icon: CalendarDays, active: pathname.startsWith('/bookings') },
+    servicesSetup.bookings
+      ? { key: 'bookings', label: 'Bookings', route: '/(tabs)/bookings' as const, Icon: CalendarDays, active: pathname.startsWith('/bookings') }
+      : { key: 'invoices', label: 'Invoices', route: '/(tabs)/invoices' as const, Icon: FileText, active: pathname.startsWith('/invoice') },
     { key: 'customers', label: 'Customers', route: '/(tabs)/customers' as const, Icon: Users, active: pathname.startsWith('/customer') },
-    { ...fullItems[4], active: !pathname.startsWith('/customer') && !pathname.startsWith('/bookings') && !fullItems[0].active },
+    { ...fullItems[4], active: !pathname.startsWith('/customer') && !pathname.startsWith('/bookings') && !pathname.startsWith('/invoice') && !fullItems[0].active },
   ] : isLite ? [
     { ...fullItems[0], label: 'Bills', Icon: Receipt },
     fullItems[1],
@@ -429,6 +435,8 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
     || firstSegment === 'return'
     || firstSegment === 'social-checkout'
     || firstSegment === 'quote'
+    || firstSegment === 'invoice'
+    || firstSegment === 'services-setup'
     || firstSegment === 'storefront-payment'
     || firstSegment === 'payment-accounts'
     || firstSegment === 'fyll-pay-qr';
@@ -679,7 +687,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
       } else {
         const isWooCommerceConnectRoute = firstSegment === 'woocommerce' && secondSegment === 'connect';
         // Pages that WhatsApp, push and email alerts link to: after signing in, open them instead of Home.
-        const isAlertLinkRoute = ['storefront-payment', 'order', 'case', 'task', 'customer', 'social-checkout', 'quote', 'return', 'expense'].includes(firstSegment);
+        const isAlertLinkRoute = ['storefront-payment', 'order', 'case', 'task', 'customer', 'social-checkout', 'quote', 'invoice', 'return', 'expense'].includes(firstSegment);
         const returnTo = (isWooCommerceConnectRoute || isAlertLinkRoute) && Platform.OS === 'web' && typeof window !== 'undefined'
           ? `${window.location.pathname}${window.location.search}`
           : '';
@@ -787,6 +795,15 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
           <Stack.Screen name="social-checkout/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="quote/new" options={{ headerShown: false }} />
           <Stack.Screen name="quote/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="invoice/new" options={{ headerShown: false }} />
+          <Stack.Screen name="invoice/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="invoice/send" options={{ headerShown: false }} />
+          <Stack.Screen name="invoice/check" options={{ headerShown: false }} />
+          <Stack.Screen name="invoice/paid" options={{ headerShown: false }} />
+          <Stack.Screen name="invoice/money" options={{ headerShown: false }} />
+          <Stack.Screen name="invoice/search" options={{ headerShown: false }} />
+          <Stack.Screen name="invoice/pdf" options={{ headerShown: false }} />
+          <Stack.Screen name="services-setup" options={{ headerShown: false }} />
           <Stack.Screen name="q/[code]" options={{ headerShown: false }} />
           <Stack.Screen name="quotes/[code]" options={{ headerShown: false }} />
           <Stack.Screen name="[businessSlug]/quotes/[code]" options={{ headerShown: false }} />

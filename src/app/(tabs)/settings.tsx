@@ -58,6 +58,7 @@ import { isPickupTimeline } from '@/lib/fulfillment';
 import { FeaturesSettings, type FeatureRowKey } from '@/components/FeaturesSettings';
 import { ServicesMore } from '@/components/services/ServicesMore';
 import { useIsServices } from '@/lib/services-api';
+import { SERVICES_BUSINESS_TYPES, useServicesSetup } from '@/lib/services-setup';
 import { LiteMore } from '@/components/lite/LiteMore';
 import { LimeToggle } from '@/components/settings/LimeToggle';
 import { InternalSettingsHeader } from '@/components/settings/InternalSettingsHeader';
@@ -616,6 +617,7 @@ export default function SettingsScreen() {
   const appVersionLabel = appBuild ? `Version ${appVersion} · Build ${appBuild}` : `Version ${appVersion}`;
   const { businessName, businessSlug, featureAccess, pickupSettings, isLite, isLiteLocked } = useBusinessSettings();
   const isServices = useIsServices();
+  const { setup: servicesSetup } = useServicesSetup();
   const { section: sectionParam, menu: menuParam, panel: panelParam } = useLocalSearchParams<{ section?: SettingsSection; menu?: WebSettingsMenuKey; panel?: string }>();
   const normalizedSectionParam = normalizeSettingsSectionParam(sectionParam);
   const normalizedMenuParam = normalizeWebSettingsMenuParam(menuParam);
@@ -5818,9 +5820,12 @@ export default function SettingsScreen() {
     return (
       <ServicesMore
         rows={[
-          ...(isMobile ? [{ key: 'services', title: 'Services', detail: 'What you do, prices and deposits', Icon: Briefcase, onPress: () => router.push('/(tabs)/services') }] : []),
+          ...(servicesSetup.bookings ? [{ key: 'invoices', title: 'Invoices', detail: 'Send an invoice with a pay link', Icon: FileText, onPress: () => router.push('/invoices' as never) }] : []),
+          ...(isMobile && servicesSetup.bookings ? [{ key: 'services', title: 'Services', detail: 'What you do, prices and deposits', Icon: Briefcase, onPress: () => router.push('/(tabs)/services') }] : []),
+          { key: 'setup', title: 'Your business type', detail: `${SERVICES_BUSINESS_TYPES.find((item) => item.type === servicesSetup.type)?.title ?? 'Not chosen yet'}, and what you save about customers`, Icon: Sparkles, onPress: () => router.push('/services-setup' as never) },
+          { key: 'bank', title: 'Bank accounts', detail: 'Where customers pay you', Icon: Landmark, onPress: () => openSettingsPanel('payment-accounts', { pathname: '/payment-accounts', params: { from: 'settings' } }) },
           { key: 'business', title: 'Your business', detail: 'Name, logo and WhatsApp number', Icon: Building2, onPress: () => openSettingsPanel('business-settings', '/business-settings?from=settings') },
-          { key: 'team', title: 'Team', detail: 'People who take bookings', Icon: Users, onPress: () => router.push('/team') },
+          { key: 'team', title: 'Team', detail: servicesSetup.bookings ? 'People who take bookings' : 'People who help you', Icon: Users, onPress: () => router.push('/team') },
           ...(userRole === 'admin' ? [{ key: 'business-console', title: 'Fyll Business console', detail: 'Manage all your businesses at business.fyll.app', Icon: ExternalLink, onPress: openBusinessConsole }] : []),
           { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
           { key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') },

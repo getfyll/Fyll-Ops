@@ -1,9 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { View, Text as NativeText, Pressable, TextInput, ActivityIndicator, Image, Platform, ScrollView, useColorScheme, type TextProps, type PressableStateCallbackType } from 'react-native';
+import { View, Text as NativeText, Pressable, TextInput, ActivityIndicator, Image, Platform, ScrollView, useColorScheme, useWindowDimensions, type TextProps, type PressableStateCallbackType } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { useFonts, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
-import { PublicSans_500Medium, PublicSans_600SemiBold } from '@expo-google-fonts/public-sans';
+import { useFonts, PublicSans_400Regular, PublicSans_500Medium, PublicSans_600SemiBold } from '@expo-google-fonts/public-sans';
 import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
 import { Check, Clock, Copy, Lock, Upload, X } from 'lucide-react-native';
 import { type BankAccountSnapshot } from '@/lib/state/fyll-store';
@@ -55,7 +54,7 @@ export const DARK: Palette = {
   spin: '#D5E057', spinTrack: 'rgba(213,224,87,0.18)', ringTrack: 'rgba(213,224,87,0.16)',
   error: '#F87171', iconDisc: '#2A2C25',
   link: '#D5E057', noteBg: 'rgba(255,255,255,0.06)', sideNoteBg: 'rgba(255,255,255,0.06)', fieldLabel: '#B9BAB0',
-  page: '#0E0E0D',
+  page: '#121310',
 };
 
 export const PaletteContext = createContext<Palette>(LIGHT);
@@ -71,13 +70,14 @@ export function useShopperTheme(): 'light' | 'dark' {
 }
 
 export const WEB_SYSTEM_FONT = Platform.OS === 'web' ? "system-ui, -apple-system, 'Segoe UI', sans-serif" : undefined;
-export const DM_FAMILY = { '400': 'DMSans_400Regular', '500': 'DMSans_500Medium', '600': 'DMSans_600SemiBold', '700': 'DMSans_700Bold' } as const;
-export type Weight = keyof typeof DM_FAMILY;
+// Fyll Pay sets text in Public Sans: Regular for body, SemiBold for anything bold (it has no Bold).
+export const TEXT_FAMILY = { '400': 'PublicSans_400Regular', '500': 'PublicSans_500Medium', '600': 'PublicSans_600SemiBold', '700': 'PublicSans_600SemiBold' } as const;
+export type Weight = keyof typeof TEXT_FAMILY;
 
-// Body text: DM Sans.
+// Body text: Public Sans.
 export function T({ w = '400', style, ...props }: TextProps & { w?: Weight }) {
   const fonts = useContext(FontsContext);
-  return <NativeText {...props} style={[fonts ? { fontFamily: DM_FAMILY[w], fontWeight: '400' } : { fontFamily: WEB_SYSTEM_FONT, fontWeight: w }, style]} />;
+  return <NativeText {...props} style={[fonts ? { fontFamily: TEXT_FAMILY[w], fontWeight: '400' } : { fontFamily: WEB_SYSTEM_FONT, fontWeight: w }, style]} />;
 }
 
 // Headings, amounts and figures: Public Sans 600.
@@ -162,20 +162,88 @@ export function SecuredBy({ align = 'center' }: { align?: 'center' | 'flex-start
   );
 }
 
-export function StoreLine({ name, logo }: { name: string; logo: string | null }) {
+// Web: the small logo and "Pay <business>". Phones (stacked): just the name, centred; the logo sits on the
+// card's top edge (StoreBadge).
+export function StoreLine({ name, logo, stacked = false }: { name: string; logo: string | null; stacked?: boolean }) {
   const C = useC();
   const [failed, setFailed] = useState<boolean>(false);
   useEffect(() => setFailed(false), [logo]);
+  if (stacked) return <H numberOfLines={2} style={{ alignSelf: 'stretch', color: C.ink, fontSize: 16, lineHeight: 22, textAlign: 'center' }}>{name}</H>;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' }}>
-      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.hairline, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: C.hairline, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
         {logo && !failed ? (
-          <Image source={{ uri: logo }} onError={() => setFailed(true)} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+          <Image source={{ uri: logo }} onError={() => setFailed(true)} resizeMode="contain" style={{ width: 24, height: 24 }} />
         ) : (
-          <T w="600" style={{ color: ON_LIME, fontSize: 11 }}>{name.slice(0, 1).toUpperCase()}</T>
+          <H style={{ color: ON_LIME, fontSize: 12 }}>{name.slice(0, 1).toUpperCase()}</H>
         )}
       </View>
-      <T numberOfLines={1} style={{ color: C.label, fontSize: 15, flexShrink: 1 }}>{`Pay ${name}`}</T>
+      <T numberOfLines={1} style={{ color: C.body, fontSize: 15, lineHeight: 21, flexShrink: 1 }}>{`Pay ${name}`}</T>
+    </View>
+  );
+}
+
+// Up to two letters: the first of each of the first two words.
+export function initials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? 'F').slice(0, 2)).toUpperCase();
+}
+
+// Phones: the business's logo, or its initials on lime, half over the top of the card.
+export function StoreBadge({ name, logo }: { name: string; logo: string | null }) {
+  const C = useC();
+  const [failed, setFailed] = useState<boolean>(false);
+  useEffect(() => setFailed(false), [logo]);
+  const showLogo = Boolean(logo) && !failed;
+  return (
+    <View style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 1.5, borderColor: C.hairline, backgroundColor: showLogo ? '#FFFFFF' : LIME, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      {showLogo
+        ? <Image source={{ uri: logo as string }} onError={() => setFailed(true)} resizeMode="contain" style={{ width: 64, height: 64 }} />
+        : <H style={{ color: ON_LIME, fontSize: 24, letterSpacing: -0.5 }}>{initials(name)}</H>}
+    </View>
+  );
+}
+
+// How wide the page is: one card on phones, two panes from 768, more room from 1000. `room` is the width the big
+// amount has to fit in.
+export function usePayLayout() {
+  const { width } = useWindowDimensions();
+  const split = width >= 768;
+  const roomy = width >= 1000;
+  const side = roomy ? 360 : 290;
+  const pad = split ? (roomy ? 34 : 24) : width >= 360 ? 20 : 14;
+  return { width, split, roomy, side, pad, room: split ? side - pad * 2 : Math.min(width - 20, 440) - pad * 2 };
+}
+
+// The amount to pay, as big as fits on one line: up to 60 on web, 48 on phones. Widths are Public Sans 600 as a
+// share of the font size, the same sum Fyll Pay uses.
+function amountSize(text: string, max: number, room: number) {
+  const width = [...text].reduce((total, ch) => total + (/\d/.test(ch) ? 0.7 : /[.,\s]/.test(ch) ? 0.3 : 0.82) - 0.04, 0);
+  return Math.max(24, Math.min(max, Math.floor((room - 10) / width)));
+}
+export function BigAmount({ label, center = false }: { label: string; center?: boolean }) {
+  const C = useC();
+  const L = usePayLayout();
+  const size = amountSize(label, L.split ? 60 : 48, L.room);
+  return (
+    <H numberOfLines={1} style={{ color: C.ink, fontSize: size, lineHeight: Math.round(size * 1.1), letterSpacing: -size * 0.04, fontVariant: ['tabular-nums'], textAlign: center ? 'center' : 'left' }}>
+      {label}
+    </H>
+  );
+}
+
+// Title over the right-hand pane on web.
+export function PayHeading({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
+  const C = useC();
+  const { split, roomy } = usePayLayout();
+  const size = roomy ? 28 : split ? 21 : 19;
+  return (
+    <View style={{ gap: 4, marginBottom: roomy ? 6 : 0 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+        <H accessibilityRole="header" style={{ color: C.ink, fontSize: size, lineHeight: Math.round(size * 1.25), letterSpacing: -size * 0.02, flexShrink: 1 }}>{title}</H>
+        {right}
+      </View>
+      {sub ? <T style={{ color: C.body, fontSize: roomy ? 15.5 : 14, lineHeight: roomy ? 22 : 20 }}>{sub}</T> : null}
     </View>
   );
 }
@@ -289,51 +357,68 @@ export function BankCard({
   onCopy: (key: string, value: string) => void;
 }) {
   const C = useC();
+  const { width } = useWindowDimensions();
+  const roomy = width >= 1000;
   const fields = getBankAccountTransferFields(bankAccount);
+  const [main, ...extra] = fields;
+  const number = main?.value ?? '';
+  // The account number must never be cut off: long ones (IBANs) get smaller.
+  const digits = number.replace(/\s+/g, '').length > 14 ? (width < 390 ? 14 : 17) : roomy ? 36 : width < 360 ? 18 : width < 390 ? 21 : 25;
   return (
-    <View style={{ borderRadius: 22, padding: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.cardEdge, gap: 14 }}>
-      {fields.length > 0 ? (
+    <View style={{ borderRadius: roomy ? 26 : 22, padding: roomy ? 24 : 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.cardEdge, gap: 14 }}>
+      {main ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <T w="600" numberOfLines={1} style={{ color: '#B9BAB0', fontSize: 12.5, flexShrink: 1 }}>{`Transfer exactly ${amountLabel}`}</T>
-            {bankAccount.bankName ? <T w="700" numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 14, flexShrink: 1 }}>{bankAccount.bankName}</T> : null}
+            <H numberOfLines={1} style={{ color: '#B9BAB0', fontSize: 12.5, lineHeight: 17, flexShrink: 1 }}>
+              Transfer exactly <H style={{ color: '#F4F4EF' }}>{amountLabel}</H>
+            </H>
+            {bankAccount.bankName ? <H numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 14, lineHeight: 19, flexShrink: 1, textAlign: 'right' }}>{bankAccount.bankName}</H> : null}
           </View>
-          {fields.map((field, index) => (
-            <View key={field.label} style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
-              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                <T style={{ color: '#9D9E94', fontSize: 12 }}>{field.label}</T>
-                <H selectable numberOfLines={1} adjustsFontSizeToFit style={{ color: '#F4F4EF', fontSize: index === 0 ? 27 : 20, lineHeight: index === 0 ? 32 : 25, letterSpacing: 0.5, fontVariant: ['tabular-nums'] }}>
-                  {spaced(field.value)}
-                </H>
-                {index === 0 && bankAccount.accountName ? <T numberOfLines={2} style={{ color: '#B9BAB0', fontSize: 12 }}>{bankAccount.accountName}</T> : null}
-              </View>
-              <CopyPill label={field.label} copied={copiedKey === field.label} onPress={() => onCopy(field.label, field.value.replace(/\s+/g, ''))} />
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+              <T style={{ color: '#9D9E94', fontSize: 12, lineHeight: 17 }}>{main.label}</T>
+              <H selectable style={{ color: '#F4F4EF', fontSize: digits, lineHeight: digits + 7, letterSpacing: digits < 25 ? 0 : 0.3, fontVariant: ['tabular-nums'] }}>
+                {spaced(number)}
+              </H>
+              {bankAccount.accountName ? <T numberOfLines={2} style={{ color: '#B9BAB0', fontSize: 12, lineHeight: 17 }}>{bankAccount.accountName}</T> : null}
+            </View>
+            <CopyPill label={main.label} copied={copiedKey === main.label} onPress={() => onCopy(main.label, number.replace(/\s+/g, ''))} />
+          </View>
+          {extra.map((field) => (
+            <View key={field.label} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <T style={{ color: '#9D9E94', fontSize: 12, lineHeight: 17 }}>{field.label}</T>
+              <H selectable style={{ color: '#F4F4EF', fontSize: 15, lineHeight: 21, flexShrink: 1, textAlign: 'right' }}>{field.value}</H>
             </View>
           ))}
-          <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.12)' }} />
+          <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.14)' }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <T style={{ color: '#9D9E94', fontSize: 12 }}>Add to narration</T>
-              <T w="700" selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 17, letterSpacing: 0.4 }}>{reference}</T>
+              <T style={{ color: '#9D9E94', fontSize: 12, lineHeight: 17 }}>Add to narration</T>
+              <H selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 17, lineHeight: 23, letterSpacing: 0.4 }}>{reference}</H>
             </View>
             <CopyPill label="Payment reference" copied={copiedKey === 'reference'} onPress={() => onCopy('reference', reference)} />
           </View>
         </>
       ) : (
-        <T style={{ color: '#F4F4EF', fontSize: 14, lineHeight: 20 }}>{`${storeName} hasn't added bank details to this link yet. Message them to pay.`}</T>
+        <T style={{ color: '#F4F4EF', fontSize: 14, lineHeight: 20 }}>{`${storeName} hasn't added bank details yet. Message them to pay.`}</T>
       )}
     </View>
   );
 }
 
-export function ReceiptRow({ name, onPick, onRemove }: { name: string | null; onPick: () => void; onRemove: () => void }) {
+// Receipts are photos for now: every owner screen shows the receipt as a picture, so a PDF would look empty to them.
+export function ReceiptRow({ name, uri, onPick, onRemove }: { name: string | null; uri?: string | null; onPick: () => void; onRemove: () => void }) {
   const C = useC();
   if (name) {
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.receiptEdge }}>
-        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' }}>
-          <Check size={18} color={ON_LIME} strokeWidth={2.6} />
-        </View>
+        {uri ? (
+          <Image source={{ uri }} accessibilityLabel="Your receipt" resizeMode="cover" style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.chip }} />
+        ) : (
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: LIME, alignItems: 'center', justifyContent: 'center' }}>
+            <Check size={18} color={ON_LIME} strokeWidth={2.6} />
+          </View>
+        )}
         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
           <T style={{ color: C.label, fontSize: 12.5 }}>Receipt added</T>
           <T w="600" numberOfLines={1} style={{ color: C.ink, fontSize: 15 }}>{name}</T>
@@ -427,7 +512,7 @@ export function PayInput({
             color: editable ? C.ink : C.body,
             fontSize: wide ? 15 : 16,
             lineHeight: multiline ? 22 : undefined,
-            fontFamily: fonts ? 'DMSans_400Regular' : WEB_SYSTEM_FONT,
+            fontFamily: fonts ? 'PublicSans_400Regular' : WEB_SYSTEM_FONT,
           },
           focused ? FOCUS_RING : null,
           WEB_NO_OUTLINE,
@@ -482,83 +567,77 @@ export function ConfirmStep({ state, n, title, detail, first = false }: { state:
 // Layout: the page, a single-column sheet, and the two-pane web dialog
 // ---------------------------------------------------------------------------
 
-// A plain warm off-white page (near-black in dark mode), matching Fyll Pay. Phone: the sheet is a
-// rounded card filling the screen. Web: the dialog sits in the middle.
+// The page around everything a customer sees, built like Fyll Pay's PaySheet. The page scrolls; cards are as tall as
+// their content (two-pane dialogs have a minimum height).
 export function PayFrame({ wide, children }: { wide: boolean; children: React.ReactNode }) {
   const C = useC();
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
-      <SafeAreaView
-        style={wide
-          ? { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 24 }
-          : { flex: 1, paddingHorizontal: 10, paddingTop: 12, paddingBottom: 10 }}
-      >
-        {children}
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: wide ? 24 : 10, paddingVertical: wide ? 24 : 14 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
       </SafeAreaView>
     </View>
   );
 }
 
-export function SingleSheet({ wide, left, children, footer }: { wide: boolean; left?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
+// One white card: the logo above it, then (phones) the business's badge over its top edge. `left` is a back
+// button beside the logo. The footer and "Secured by" close the card.
+export function SingleSheet({ wide, left, badge, children, footer }: { wide: boolean; left?: React.ReactNode; badge?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
   const C = useC();
+  const L = usePayLayout();
+  const withBadge = Boolean(badge) && !wide;
   return (
-    <View
-      accessibilityRole={'dialog' as never}
-      accessibilityLabel="Fyll Pay"
-      style={[
-        wide
-          ? { width: '100%', maxWidth: 460, maxHeight: '100%' }
-          : { flex: 1, width: '100%', maxWidth: 420, alignSelf: 'center' },
-        { borderRadius: wide ? 28 : 30, overflow: 'hidden', backgroundColor: C.panel, borderWidth: 1, borderColor: C.dialogEdge },
-        DIALOG_SHADOW,
-      ]}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 16, paddingHorizontal: 16 }}>
-        <View style={{ width: 40, height: 40 }}>{left}</View>
-        <View style={{ flex: 1, alignItems: 'center' }}><Lockup size={wide ? 18 : 16} /></View>
+    <View style={{ width: '100%', maxWidth: wide ? 460 : 440, gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, minHeight: left ? 40 : undefined }}>
+        <View style={{ width: 40 }}>{left}</View>
+        <View style={{ flex: 1, alignItems: 'center' }}><Lockup size={wide ? 15 : 16} /></View>
         <View style={{ width: 40 }} />
       </View>
-      <ScrollView
-        style={wide ? { flexShrink: 1 } : { flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6, gap: 14 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+      {withBadge ? <View style={{ alignItems: 'center', marginTop: 10, marginBottom: -48, zIndex: 2 }}>{badge}</View> : null}
+      <View
+        accessibilityRole={'dialog' as never}
+        accessibilityLabel="Fyll Pay"
+        style={[
+          { width: '100%', borderRadius: 28, borderWidth: 1, borderColor: C.dialogEdge, backgroundColor: C.webMain, overflow: 'hidden', gap: 18 },
+          wide ? { padding: 24 } : { paddingHorizontal: L.pad, paddingTop: withBadge ? 50 : 22, paddingBottom: 20 },
+          Platform.OS === 'web' ? ({ boxShadow: '0 8px 28px rgba(30,30,30,0.05)' } as object) : DIALOG_SHADOW,
+        ]}
       >
         {children}
-      </ScrollView>
-      <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 16, gap: 10 }}>
-        {footer}
-        <SecuredBy />
+        {footer ? <View style={{ gap: 10 }}>{footer}</View> : null}
+        <View style={{ marginTop: -6 }}><SecuredBy /></View>
       </View>
     </View>
   );
 }
 
-// Web: one fixed-size dialog for every step, so it never jumps between details, pay and confirming.
+// Web: two panes. The left has the logo at the top and "Secured by" at the bottom; the footer sits at the bottom
+// of the right pane.
 export function TwoPaneSheet({ side, children, footer }: { side: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
   const C = useC();
+  const L = usePayLayout();
   return (
     <View
       accessibilityRole={'dialog' as never}
       accessibilityLabel="Fyll Pay"
-      style={[{ width: '100%', maxWidth: 760, height: 540, maxHeight: '100%', borderRadius: 30, overflow: 'hidden', backgroundColor: C.webMain, borderWidth: 1, borderColor: C.dialogEdge, flexDirection: 'row' }, DIALOG_SHADOW]}
+      style={[{ width: '100%', maxWidth: L.roomy ? 1000 : 820, minHeight: L.roomy ? 640 : 520, borderRadius: 30, overflow: 'hidden', backgroundColor: C.webMain, borderWidth: 1, borderColor: C.dialogEdge, flexDirection: 'row' }, DIALOG_SHADOW]}
     >
-      <ScrollView
-        style={{ width: 290, flexGrow: 0, flexShrink: 0, backgroundColor: C.side, borderRightWidth: 1, borderRightColor: C.hairline }}
-        contentContainerStyle={{ padding: 24, flexGrow: 1 }}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={{ width: L.side, padding: L.pad, backgroundColor: C.side }}>
+        <View style={{ alignItems: 'flex-start' }}><Lockup size={15} /></View>
         {side}
-      </ScrollView>
-      <ScrollView
-        style={{ flex: 1, minWidth: 0 }}
-        contentContainerStyle={{ paddingTop: 26, paddingBottom: 26, paddingLeft: 26, paddingRight: 28, gap: 12, flexGrow: 1 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+        <View style={{ marginTop: 'auto', paddingTop: 24 }}><SecuredBy align="flex-start" /></View>
+      </View>
+      <View style={{ flex: 1, minWidth: 0, paddingVertical: L.pad, paddingHorizontal: L.roomy ? 40 : 26, gap: 14 }}>
         {children}
         {footer ? <View style={{ marginTop: 'auto', paddingTop: 4, gap: 10 }}>{footer}</View> : null}
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -640,10 +719,7 @@ export function BillCard({
 /** Fonts, light/dark palette and phone/web size for a Fyll Pay page, plus `withTheme` to wrap what it renders. */
 export function usePayKit() {
   const [fontsLoaded, fontError] = useFonts({
-    DMSans_400Regular,
-    DMSans_500Medium,
-    DMSans_600SemiBold,
-    DMSans_700Bold,
+    PublicSans_400Regular,
     PublicSans_500Medium,
     PublicSans_600SemiBold,
     BricolageGrotesque_600SemiBold,

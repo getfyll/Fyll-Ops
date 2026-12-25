@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, Platform, Linking, Modal, Alert, KeyboardAvoidingView, ScrollView, TextInput } from 'react-native';
-import { User as UserIcon, Phone, Mail, MapPin, Edit2, Trash2, ShoppingCart, Calendar, X, ChevronDown, Check, FileText, AlertTriangle, ChevronRight } from 'lucide-react-native';
+import { User as UserIcon, Phone, Mail, MapPin, Edit2, Trash2, ShoppingCart, Calendar, X, ChevronDown, Check, FileText, AlertTriangle, ChevronRight, MoreVertical } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import useFyllStore, { Customer, formatCurrency, NIGERIA_STATES, CASE_STATUS_COLORS, CASE_PRIORITY_COLORS } from '@/lib/state/fyll-store';
 import useAuthStore from '@/lib/state/auth-store';
 import { useThemeColors } from '@/lib/theme';
@@ -11,6 +12,7 @@ import * as Haptics from 'expo-haptics';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useIsServices } from '@/lib/services-api';
 import { CustomerRecordsCard } from '@/components/services/CustomerRecordsCard';
+import { CustomerInvoicesCard } from '@/components/services/CustomerInvoicesCard';
 import { BackButton, FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 
 interface CustomerDetailPanelProps {
@@ -37,6 +39,8 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
   const isServices = useIsServices();
   const [showDeletePrompt, setShowDeletePrompt] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showMenu, setShowMenu] = useState<boolean>(false);
+  const insets = useSafeAreaInsets();
   const [showStateModal, setShowStateModal] = useState(false);
 
   const [formFullName, setFormFullName] = useState('');
@@ -392,6 +396,7 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
           </View>
 
           {isServices ? <CustomerRecordsCard customerId={customer.id} /> : null}
+          {isServices ? <CustomerInvoicesCard customerId={customer.id} /> : null}
 
           {/* Order History */}
           <View
@@ -620,8 +625,41 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
           >
             Customer details
           </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="More for this customer"
+            onPress={() => setShowMenu(true)}
+            hitSlop={6}
+            style={(state) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, backgroundColor: state.pressed || isHovered(state) ? palette.softFill : palette.card })}
+          >
+            <MoreVertical size={18} color={palette.text} strokeWidth={2} />
+          </Pressable>
         </View>
       )}
+
+      <Modal visible={showMenu} transparent animationType="fade" onRequestClose={() => setShowMenu(false)}>
+        <Pressable accessibilityLabel="Close menu" onPress={() => setShowMenu(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.25)' }}>
+          <View style={{ position: 'absolute', top: insets.top + 60, right: 16, width: 210, borderRadius: 16, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, padding: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => { setShowMenu(false); handleEditPress(); }}
+              style={(state) => ({ minHeight: 44, paddingHorizontal: 12, borderRadius: 11, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: state.pressed || isHovered(state) ? palette.softFill : 'transparent' })}
+            >
+              <Edit2 size={16} color={palette.text} strokeWidth={2} />
+              <Text style={{ color: palette.text, fontSize: 14, fontWeight: '500' }}>Edit customer</Text>
+            </Pressable>
+            <View style={{ height: 1, backgroundColor: palette.hairline, marginHorizontal: 8 }} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => { setShowMenu(false); handleDelete(); }}
+              style={(state) => ({ minHeight: 44, paddingHorizontal: 12, borderRadius: 11, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: state.pressed || isHovered(state) ? palette.dangerBg : 'transparent' })}
+            >
+              <Trash2 size={16} color={palette.danger} strokeWidth={2} />
+              <Text style={{ color: palette.danger, fontSize: 14, fontWeight: '500' }}>Delete customer</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
 
       {!isWebDesktop && (
         <>
@@ -677,7 +715,7 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
             </View>
           </View>
 
-          {isServices ? <View style={{ paddingHorizontal: 16, paddingTop: 14 }}><CustomerRecordsCard customerId={customer.id} /></View> : null}
+          {isServices ? <View style={{ paddingHorizontal: 16, paddingTop: 14, gap: 14 }}><CustomerRecordsCard customerId={customer.id} /><CustomerInvoicesCard customerId={customer.id} /></View> : null}
 
           {/* Contact Info */}
           <DetailSection title="Contact">
@@ -797,8 +835,8 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
             </DetailSection>
           )}
 
-          {/* Actions */}
-          <View style={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 24, gap: 12 }}>
+          {/* Actions: on a phone they live in the ⋮ menu at the top. */}
+          {isMobile && onClose ? null : <View style={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 24, gap: 12 }}>
             <Pressable onPress={handleEditPress} style={(state) => ({ height: 48, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: isHovered(state) ? FYLL_LIME_HOVER : FYLL_LIME })}>
               <Edit2 size={17} color={FYLL_LIME_INK} strokeWidth={2.2} />
               <Text style={{ color: FYLL_LIME_INK, fontSize: 15, fontWeight: '600' }}>Edit customer</Text>
@@ -809,7 +847,7 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
               onPress={handleDelete}
               variant="danger"
             />
-          </View>
+          </View>}
         </>
       )}
 

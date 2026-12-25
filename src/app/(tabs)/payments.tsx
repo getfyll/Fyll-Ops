@@ -8,6 +8,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Wallet, Link2, Link2Off, Landmark, Store, Check, Trash2, Pencil, AlertTriangle, ChevronRight, FileText, X, MoreVertical } from 'lucide-react-native';
 import { PaymentsCreateMenu } from '@/components/quotes/PaymentsCreateMenu';
 import { useQuotes } from '@/lib/quotes-api';
+import { isInvoice } from '@/lib/invoices';
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, getQuoteEffectiveStatus, type QuoteStatus } from '@/lib/quotes';
 import useAuthStore from '@/lib/state/auth-store';
 import { useThemeColors } from '@/lib/theme';
@@ -313,6 +314,8 @@ const QUOTE_STATUS_GROUP: Record<QuoteStatus, Exclude<PaymentFilter, null | 'quo
   proof_submitted: 'needs_review',
   proof_rejected: 'awaiting',
   order_created: 'confirmed',
+  deposit_paid: 'confirmed',
+  paid: 'confirmed',
   declined: 'expired',
   expired: 'expired',
   cancelled: 'expired',
@@ -1069,7 +1072,8 @@ export default function PaymentsScreen() {
 
   const drafts = draftsQuery.data ?? [];
   const storefrontPayments = sharedPaymentsQuery.data ?? [];
-  const quotes = quotesQuery.data ?? [];
+  // Fyll Services invoices live in the same table but have their own page.
+  const quotes = useMemo(() => (quotesQuery.data ?? []).filter((quote) => !isInvoice(quote)), [quotesQuery.data]);
   const periodQuotes = useMemo(() => (
     quotes.filter((quote) => isPaymentInPeriod(quote.createdAt, paymentPeriod))
   ), [quotes, paymentPeriod]);

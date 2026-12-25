@@ -10,6 +10,7 @@ type LimeToggleProps = {
   activeColor?: string;
   inactiveColor?: string;
   inactiveBorderColor?: string;
+  inactiveThumbColor?: string;
   compact?: boolean;
 };
 
@@ -27,6 +28,7 @@ export function LimeToggle({
   activeColor = '#D5E057',
   inactiveColor = 'rgba(255,255,255,0.04)',
   inactiveBorderColor = 'rgba(255,255,255,0.16)',
+  inactiveThumbColor = '#1D1D1D',
   compact = false,
 }: LimeToggleProps) {
   const trackWidth = compact ? 50 : TRACK_WIDTH;
@@ -74,7 +76,7 @@ export function LimeToggle({
             width: thumbSize,
             height: thumbSize,
             borderRadius: thumbSize / 2,
-            backgroundColor: '#1D1D1D',
+            backgroundColor: value ? '#1D1D1D' : inactiveThumbColor,
           },
           thumbStyle,
         ]}

@@ -21,6 +21,7 @@ import {
 } from '@/lib/finance-access';
 import { isBusinessFeatureEnabled, type BusinessFeatureKey } from '@/lib/feature-access';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
+import { useServicesSetup } from '@/lib/services-setup';
 import { useIsServices } from '@/lib/services-api';
 
 import { FyllProductLockup } from '@/components/FyllLogo';
@@ -90,7 +91,16 @@ const liteNavItems: NavItem[] = [
 const servicesNavItems: NavItem[] = [
   { name: 'Home', href: '/', icon: LayoutDashboard },
   { name: 'Calendar', href: '/bookings', icon: CalendarDays },
+  { name: 'Invoices', href: '/invoices', icon: FileText },
   { name: 'Services', href: '/services', icon: Briefcase },
+  { name: 'Customers', href: '/customers', icon: Users },
+  { name: 'More', href: '/settings', icon: MoreHorizontal },
+];
+
+// Fyll Services without bookings: invoices and customers only.
+const servicesInvoiceNavItems: NavItem[] = [
+  { name: 'Home', href: '/', icon: LayoutDashboard },
+  { name: 'Invoices', href: '/invoices', icon: FileText },
   { name: 'Customers', href: '/customers', icon: Users },
   { name: 'More', href: '/settings', icon: MoreHorizontal },
 ];
@@ -184,6 +194,7 @@ export function DesktopSidebar() {
   const currentUser = useAuthStore((s) => s.currentUser);
   const { businessName, featureAccess, hasWooCommerceConnection, isLite } = useBusinessSettings();
   const isServices = useIsServices();
+  const { setup: servicesSetup } = useServicesSetup();
   const expenseRequests = useFyllStore((s) => s.expenseRequests);
   const partnerJobIssues = useFyllStore((s) => s.partnerJobIssues);
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -433,6 +444,8 @@ export function DesktopSidebar() {
     if (href === '/') {
       return pathname === '/' || pathname === '/(tabs)' || pathname === '/(tabs)/index';
     }
+    // One invoice (/invoice/INV-1001) belongs to Invoices too.
+    if (href === '/invoices') return pathname.includes('invoice');
     // Check if current path starts with the nav item href
     return pathname.includes(href.replace('/', ''));
   };
@@ -520,7 +533,7 @@ export function DesktopSidebar() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingVertical: 8 }}
       >
-        {(isServices ? servicesNavItems : isLite ? liteNavItems : navItems).map((item) => {
+        {(isServices ? (servicesSetup.bookings ? servicesNavItems : servicesInvoiceNavItems) : isLite ? liteNavItems : navItems).map((item) => {
           const feature = NAV_FEATURES[item.href];
           if (feature && !isBusinessFeatureEnabled(featureAccess, feature)) return null;
           // Check permission if required

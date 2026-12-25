@@ -14,6 +14,9 @@ export type QuoteStatus =
   | 'proof_submitted'
   | 'proof_rejected'
   | 'order_created'
+  // Invoices only (Fyll Services): the business confirmed the deposit, then the rest.
+  | 'deposit_paid'
+  | 'paid'
   | 'declined'
   | 'expired'
   | 'cancelled';
@@ -74,6 +77,10 @@ export interface Quote {
   reviewedAt?: string;
   convertedOrderId?: string;
   convertedOrderNumber?: string;
+  // Invoices only: the saved customer, and when the deposit and the rest were confirmed.
+  customerId?: string;
+  depositPaidAt?: string;
+  paidAt?: string;
   activity?: QuoteActivity[];
 }
 
@@ -87,6 +94,8 @@ export const QUOTE_STATUS_LABEL: Record<QuoteStatus, string> = {
   proof_submitted: 'Needs review',
   proof_rejected: 'Proof rejected',
   order_created: 'Order created',
+  deposit_paid: 'Deposit paid',
+  paid: 'Paid in full',
   declined: 'Declined',
   expired: 'Expired',
   cancelled: 'Cancelled',
@@ -100,6 +109,8 @@ export const QUOTE_STATUS_TONE: Record<QuoteStatus, StatusTone | 'neutral'> = {
   proof_submitted: 'review',
   proof_rejected: 'rejected',
   order_created: 'verified',
+  deposit_paid: 'verified',
+  paid: 'verified',
   declined: 'rejected',
   expired: 'closed',
   cancelled: 'closed',
