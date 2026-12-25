@@ -15,6 +15,7 @@ const LOCAL_PREFIX = 'fyll.notice.dismissed:';
 const queryKeyFor = (userId: string) => ['dismissed-notices', userId] as const;
 
 type DismissedMap = Record<string, number>;
+const NEED_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const readAccount = async (): Promise<DismissedMap> => {
   const { data } = await supabase.auth.getUser();
@@ -30,7 +31,9 @@ const saveToAccount = (key: string, at: number): Promise<void> => {
       // Merge with the latest saved list so a close on another device is never lost.
       const latest = await readAccount();
       if (latest[key]) return;
-      await supabase.auth.updateUser({ data: { [ACCOUNT_FIELD]: { ...latest, [key]: at } } });
+      // Ticked "Needs you today" items go stale fast: forget them after 30 days to keep the list small.
+      const kept = Object.fromEntries(Object.entries(latest).filter(([name, when]) => !name.startsWith('need:') || at - when < NEED_TTL_MS));
+      await supabase.auth.updateUser({ data: { [ACCOUNT_FIELD]: { ...kept, [key]: at } } });
     } catch {
       // Saved on this device; it is copied to the account the next time the notice is read here.
     }

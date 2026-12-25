@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { usePaymentsPalette, type PaymentsPalette } from '@/components/payments/payments-ui';
 import { HOME_BUTTON_TEXT_STYLE, HomeCard, HomeCardHeader, HomeRow } from '@/components/home/home-ui';
 import { storage } from '@/lib/storage';
+import { useDismissedNotices } from '@/lib/dismissed-notices';
 import type { HomeNeed, HomeNeedIcon, HomeNeedTone } from '@/lib/home-needs';
 
 const ICONS: Record<HomeNeedIcon, LucideIcon> = {
@@ -28,45 +29,61 @@ const getDayKey = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 
-// "Handled" ticks last for the day: a cleared item stays cleared until tomorrow.
-export function useDismissedNeeds(businessId: string | null) {
-  const [dismissed, setDismissed] = useState<string[]>([]);
-  const storageKey = businessId ? `home-needs-dismissed:${businessId}:${getDayKey()}` : null;
+// A ticked item stays gone, on every device and after every log in, until what it says changes
+// (a new order runs late, the low-stock count moves, ...). Each need's id is a category like 'low-stock',
+// so the tick is saved against the exact message, not the category, or new alerts would never show.
+const fingerprint = (need: HomeNeed) => {
+  const text = `${need.id}|${need.title}|${need.body}`;
+  let hash = 5381;
+  for (let i = 0; i < text.length; i += 1) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `${need.id}.${hash.toString(36)}`;
+};
+
+export function useDismissedNeeds(businessId: string | null, needs: HomeNeed[]) {
+  const notices = useDismissedNotices();
+  const prefix = `need:${businessId ?? ''}:`;
+  // Ticks from before this change were kept for the day, by category, on this device only.
+  const [legacyToday, setLegacyToday] = useState<string[]>([]);
+  const legacyKey = businessId ? `home-needs-dismissed:${businessId}:${getDayKey()}` : null;
 
   useEffect(() => {
     let cancelled = false;
-    if (!storageKey) {
-      setDismissed([]);
+    if (!legacyKey) {
+      setLegacyToday([]);
       return;
     }
-    void storage.getItem(storageKey).then((value) => {
+    void Promise.resolve(storage.getItem(legacyKey)).then((value) => {
       if (cancelled) return;
       try {
         const parsed = value ? JSON.parse(value) : [];
-        setDismissed(Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []);
+        setLegacyToday(Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []);
       } catch {
-        setDismissed([]);
+        setLegacyToday([]);
       }
     }).catch(() => {
-      if (!cancelled) setDismissed([]);
+      if (!cancelled) setLegacyToday([]);
     });
     return () => {
       cancelled = true;
     };
-  }, [storageKey]);
+  }, [legacyKey]);
 
-  const persist = useCallback((next: string[]) => {
-    setDismissed(next);
-    if (storageKey) void storage.setItem(storageKey, JSON.stringify(next));
-  }, [storageKey]);
+  const dismissed = useMemo(() => {
+    const hidden = new Set(legacyToday);
+    needs.forEach((need) => {
+      const key = fingerprint(need);
+      if (notices.account[`${prefix}${key}`]) hidden.add(need.id);
+    });
+    return Array.from(hidden);
+  }, [legacyToday, needs, notices.account, prefix]);
 
   const dismiss = useCallback((id: string) => {
-    persist(dismissed.includes(id) ? dismissed : [...dismissed, id]);
-  }, [dismissed, persist]);
+    const need = needs.find((item) => item.id === id);
+    if (!need || !businessId) return;
+    void notices.dismiss(`${prefix}${fingerprint(need)}`);
+  }, [businessId, needs, notices, prefix]);
 
-  const restore = useCallback(() => persist([]), [persist]);
-
-  return { dismissed, dismiss, restore };
+  return { dismissed, dismiss };
 }
 
 function NeedIcon({ need, size, palette }: { need: HomeNeed; size: number; palette: PaymentsPalette }) {

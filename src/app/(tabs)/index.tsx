@@ -1721,7 +1721,7 @@ function DashboardScreen() {
     globalLowStock: { enabled: useGlobalLowStockThreshold, value: globalLowStockThreshold },
     now: new Date(eventNowTick),
   }), [canSeePaymentNeeds, canUseCases, eventNowTick, globalLowStockThreshold, homePaymentsQuery.data, openCasesCount, orderStatuses, orders, partnerJobs, partners, pendingPaymentCount, products, useGlobalLowStockThreshold]);
-  const { dismissed: dismissedNeeds, dismiss: dismissNeed } = useDismissedNeeds(businessId);
+  const { dismissed: dismissedNeeds, dismiss: dismissNeed } = useDismissedNeeds(businessId, homeNeeds);
   const visibleNeeds = useVisibleNeeds(homeNeeds, dismissedNeeds);
   // Money in: approved payments (storefront / Fyll Checkout / shared) plus verified payment links,
   // counted by the day they were approved.
