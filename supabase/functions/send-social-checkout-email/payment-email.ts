@@ -30,6 +30,7 @@ export type PaymentEmail = {
   meta?: Array<{ label: string; value: string }>
   note?: string
   stepsHeading: string
+  /** Empty for Fyll Pay payments: nothing follows a paid counter sale, so the section is left out. */
   steps: PaymentEmailStep[]
   footerNote: string
   helpUrl: string
@@ -205,7 +206,7 @@ export const renderPaymentEmail = (email: PaymentEmail): string => {
               </td>
             </tr>
             ${detailsSection}
-            ${section(`
+            ${email.steps.length === 0 ? '' : section(`
               ${heading(email.stepsHeading)}
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
                 ${email.steps.map((step, index) => stepRow(step, index, index === email.steps.length - 1, email.checkIconUrl)).join('')}

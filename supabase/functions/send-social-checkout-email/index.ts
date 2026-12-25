@@ -285,6 +285,8 @@ const buildEmailContent = ({
   trackingUrl,
   order,
   orderLines,
+  fyllPay = false,
+  payNumber,
 }: {
   type: NonNullable<SocialCheckoutEmailPayload['type']>
   customerName: string
@@ -300,6 +302,10 @@ const buildEmailContent = ({
   trackingUrl?: string
   order?: Record<string, unknown> | null
   orderLines?: OrderEmailLine[]
+  /** A Fyll Pay link or Shop QR payment: paid at a counter or in a DM, so no order to track and no next steps. */
+  fyllPay?: boolean
+  /** The day's payment number the customer was shown (#004), from the fyll_pay_numbers trigger. */
+  payNumber?: number
 }) => {
   const firstName = getFirstName(customerName)
   const paymentLabel = `SC-${checkoutCode}`
@@ -317,6 +323,8 @@ const buildEmailContent = ({
     formatMoney: formatCurrency,
   }
   const dated = (value?: string) => formatEmailDate(value || new Date().toISOString())
+  const payNo = payNumber && payNumber > 0 ? `#${String(payNumber).padStart(3, '0')}` : ''
+  const metaRows = [...(payNo ? [{ label: 'Payment number', value: payNo }] : []), { label: 'Reference', value: paymentLabel }]
 
   if (type === 'payment_submitted') {
     return {
@@ -334,10 +342,10 @@ const buildEmailContent = ({
         primary: { label: 'Track your payment', url: checkoutUrl },
         linesHeading: "What you're paying for",
         lines: billLines,
-        meta: [{ label: 'Reference', value: paymentLabel }],
+        meta: metaRows,
         note: bill.note,
         stepsHeading: 'What happens next',
-        steps: [
+        steps: fyllPay ? [] : [
           { label: 'Proof sent', state: 'done' },
           { label: `${businessName} checks your payment`, state: 'now' },
           { label: 'Your order is created and you get a tracking link', state: 'todo' },
@@ -349,6 +357,7 @@ const buildEmailContent = ({
         `We've got your payment proof for ${amountLabel}.`,
         `${businessName} is checking your transfer. We'll email you once it's confirmed.`,
         '',
+        ...(payNo ? [`Payment number: ${payNo}`] : []),
         `Reference: ${paymentLabel}`,
         `Track your payment: ${checkoutUrl}`,
       ].join('\n'),
@@ -358,25 +367,30 @@ const buildEmailContent = ({
   if (type === 'payment_confirmed') {
     const receiptUrl = `${RECEIPT_BASE_URL}/${encodeURIComponent(checkoutCode)}`
     return {
-      subject: `Payment confirmed: ${amountLabel}`,
+      subject: fyllPay ? `Your receipt from ${businessName}: ${amountLabel}` : `Payment confirmed: ${amountLabel}`,
       html: renderPaymentEmail({
         ...shared,
-        title: `Payment confirmed: ${amountLabel}`,
-        preheader: `${businessName} has received your money. Thank you!`,
+        title: fyllPay ? `Your receipt from ${businessName}` : `Payment confirmed: ${amountLabel}`,
+        preheader: fyllPay ? `${amountLabel} paid to ${businessName}. Thank you!` : `${businessName} has received your money. Thank you!`,
         pill: { tone: 'paid', label: 'Paid' },
-        headline: 'Payment confirmed. Thank you!',
-        intro: `Hi ${firstName}, ${businessName} has received your money and will get your order ready.`,
+        headline: fyllPay ? `Receipt from ${businessName}` : 'Payment confirmed. Thank you!',
+        intro: fyllPay
+          ? `Hi ${firstName}, thank you! ${businessName} has received your payment. Keep this email as your receipt.`
+          : `Hi ${firstName}, ${businessName} has received your money and will get your order ready.`,
         amountLabel: 'Amount paid',
         amountValue: amountLabel,
-        amountMeta: `${dated(confirmedAt)} · Bank transfer`,
-        primary: { label: 'Track your order', url: checkoutUrl },
-        secondary: { label: 'View receipt', url: receiptUrl },
+        amountMeta: fyllPay ? '' : `${dated(confirmedAt)} · Bank transfer`,
+        primary: fyllPay ? { label: 'View receipt', url: receiptUrl } : { label: 'Track your order', url: checkoutUrl },
+        secondary: fyllPay ? undefined : { label: 'View receipt', url: receiptUrl },
         linesHeading: 'What you paid for',
         lines: billLines,
-        meta: [{ label: 'Reference', value: paymentLabel }],
+        totals: fyllPay ? [{ label: 'Total paid', value: amountLabel, strong: true }] : undefined,
+        meta: fyllPay
+          ? [{ label: 'Paid on', value: dated(confirmedAt) }, { label: 'Paid by', value: 'Bank transfer' }, ...metaRows]
+          : metaRows,
         note: bill.note,
         stepsHeading: 'What happens next',
-        steps: [
+        steps: fyllPay ? [] : [
           { label: 'Payment confirmed', state: 'done' },
           { label: `${businessName} gets your order ready`, state: 'now' },
           { label: 'Delivered to you', state: 'todo' },
@@ -386,10 +400,11 @@ const buildEmailContent = ({
         `Hi ${firstName},`,
         '',
         `Your payment of ${amountLabel} is confirmed. Thank you!`,
-        `${businessName} will get your order ready.`,
+        ...(fyllPay ? [] : [`${businessName} will get your order ready.`]),
         '',
+        ...(payNo ? [`Payment number: ${payNo}`] : []),
         `Reference: ${paymentLabel}`,
-        `Track your order: ${checkoutUrl}`,
+        ...(fyllPay ? [] : [`Track your order: ${checkoutUrl}`]),
         `Receipt: ${receiptUrl}`,
       ].join('\n'),
     }
@@ -902,6 +917,8 @@ serve(async (req) => {
       trackingUrl,
       order,
       orderLines,
+      fyllPay: toTrimmedString(checkout.createdVia) === 'fyll_pay' || toTrimmedString(checkout.source) === 'fyll_pay_qr',
+      payNumber: Number(checkout.fyllPayNumber) || undefined,
     })
 
     await sendEmail({
