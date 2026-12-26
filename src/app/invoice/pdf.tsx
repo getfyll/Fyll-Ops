@@ -14,6 +14,9 @@ import { printHtmlOnWeb } from '@/lib/print-html-web';
 import { buildQuoteUrl, buildWhatsAppUrl } from '@/lib/quotes';
 
 // The invoice as a document: a preview, then share it on WhatsApp or save it as a PDF.
+// Tells the app how tall the invoice is, once it and its logo have loaded.
+const MEASURE_JS = `(function(){function send(){window.ReactNativeWebView.postMessage(String(document.documentElement.scrollHeight));}send();window.addEventListener('load',send);setTimeout(send,400);})();true;`;
+
 export default function InvoicePdfScreen() {
   const c = useSimpleColors();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -23,12 +26,16 @@ export default function InvoicePdfScreen() {
   const invoice = query.invoices.find((item) => item.id === id);
   const [problem, setProblem] = useState<string>('');
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
+  // The preview grows to the invoice's full height, so the page scrolls instead of a box inside it.
+  const [frameHeight, setFrameHeight] = useState<number>(560);
 
   const html = useMemo(() => (invoice ? buildInvoiceHtml(invoice, {
     name: businessName?.trim() || 'Your business',
     logo: businessLogo,
     payUrl: buildQuoteUrl(invoice.id, { businessName, businessSlug }),
   }, formatMoney) : ''), [invoice, businessName, businessSlug, businessLogo, formatMoney]);
+  // On screen the page is only as tall as the invoice (printing still fills the A4 sheet).
+  const previewHtml = useMemo(() => html.replace('</head>', '<style>.page{min-height:0!important}html,body{overflow:hidden}</style></head>'), [html]);
 
   if (!invoice) {
     return (
@@ -70,10 +77,28 @@ export default function InvoicePdfScreen() {
       )}
     >
       <TopBar title={`${invoice.quoteNumber}`} />
-      <View style={{ height: 560, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: c.line, backgroundColor: '#FFFFFF' }}>
+      <View style={{ height: frameHeight, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: c.line, backgroundColor: '#FFFFFF' }}>
         {Platform.OS === 'web'
-          ? React.createElement('iframe', { title: `${invoice.quoteNumber} preview`, srcDoc: html, style: { width: '100%', height: '100%', border: 0, background: '#FFFFFF' } })
-          : <WebView originWhitelist={['*']} source={{ html }} style={{ flex: 1, backgroundColor: '#FFFFFF' }} scalesPageToFit />}
+          ? React.createElement('iframe', {
+            title: `${invoice.quoteNumber} preview`,
+            srcDoc: previewHtml,
+            scrolling: 'no',
+            onLoad: (event: { currentTarget: { contentDocument?: Document | null } }) => {
+              const height = event.currentTarget.contentDocument?.documentElement.scrollHeight;
+              if (height) setFrameHeight(height + 2);
+            },
+            style: { width: '100%', height: '100%', border: 0, background: '#FFFFFF', overflow: 'hidden', display: 'block' },
+          })
+          : (
+            <WebView
+              originWhitelist={['*']}
+              source={{ html: previewHtml }}
+              style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+              scrollEnabled={false}
+              injectedJavaScript={MEASURE_JS}
+              onMessage={(event) => { const height = Number(event.nativeEvent.data); if (height > 0) setFrameHeight(height + 2); }}
+            />
+          )}
       </View>
       <Muted style={{ fontSize: 13 }}>
         {Platform.OS === 'web'

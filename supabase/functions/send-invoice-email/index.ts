@@ -59,9 +59,9 @@ const slugify = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]
 const formatMoney = (amount: number, currency: string) => {
   const code = CURRENCY_SYMBOLS[currency] ? currency : 'NGN'
   const formatted = code === 'NGN'
-    ? Math.round(amount).toLocaleString('en-US')
-    : amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  return `${CURRENCY_SYMBOLS[code]}${formatted}`
+    ? Math.round(Math.abs(amount)).toLocaleString('en-US')
+    : Math.abs(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return `${amount < 0 ? '-' : ''}${CURRENCY_SYMBOLS[code]}${formatted}`
 }
 
 const normalizeEmailImageUrl = (value: unknown) => {
@@ -118,6 +118,9 @@ type InvoiceEmail = {
   invoiceNumber: string
   payUrl: string
   isDeposit: boolean
+  /** The deposit is in: this email asks for what is left. */
+  isBalance: boolean
+  deposit: string
   amountNow: string
   balance: string
   total: string
@@ -146,7 +149,9 @@ export const renderInvoiceEmail = (email: InvoiceEmail): string => {
   const avatar = email.brandLogoUrl
     ? `<img src="${escapeHtml(email.brandLogoUrl)}" alt="${brand}" width="34" height="34" style="display:block;width:34px;height:34px;border-radius:17px;border:1px solid ${LINE};" />`
     : `<div style="width:34px;height:34px;line-height:34px;border-radius:17px;background:${LIME};color:${INK};font-family:${FONT};font-size:15px;font-weight:600;text-align:center;">${escapeHtml(initials(email.brandName))}</div>`
-  const steps = email.isDeposit
+  const steps = email.isBalance
+    ? ['Pay the balance by bank transfer', 'Add your receipt on the pay page', `${email.brandName} confirms it`]
+    : email.isDeposit
     ? ['Pay the deposit by bank transfer', `${email.brandName} confirms it and starts`, 'Pay the balance when it’s ready']
     : ['Pay by bank transfer', `${email.brandName} confirms it and starts`]
   const itemRows = email.items.map((item) => `
@@ -157,7 +162,7 @@ export const renderInvoiceEmail = (email: InvoiceEmail): string => {
   const note = email.note
     ? `<div style="margin-top:16px;padding:12px 14px;border-radius:12px;background:#F7F7F2;font-family:${FONT};font-size:14px;line-height:21px;color:${MUTED};"><strong style="color:${INK};">Note from ${brand}:</strong> ${escapeHtml(email.note).replace(/\n/g, '<br />')}</div>`
     : ''
-  const payLabel = email.isDeposit ? `Pay ${email.amountNow} deposit` : `Pay ${email.amountNow}`
+  const payLabel = email.isBalance ? `Pay ${email.amountNow} balance` : email.isDeposit ? `Pay ${email.amountNow} deposit` : `Pay ${email.amountNow}`
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -179,7 +184,7 @@ export const renderInvoiceEmail = (email: InvoiceEmail): string => {
     </style>
   </head>
   <body style="margin:0;padding:0;color:${INK};-webkit-font-smoothing:antialiased;">
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(`${email.isDeposit ? 'Deposit' : 'Amount'} to pay: ${email.amountNow}. Tap Pay to see the bank details.`)}</div>
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(`${email.isBalance ? 'Balance' : email.isDeposit ? 'Deposit' : 'Amount'} to pay: ${email.amountNow}. Tap Pay to see the bank details.`)}</div>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
       <tr>
         <td class="wrap" align="center" style="padding:4px 0 16px;">
@@ -204,11 +209,11 @@ export const renderInvoiceEmail = (email: InvoiceEmail): string => {
               </td>
             </tr>
             ${section(`
-                <h1 class="headline" style="margin:0;font-family:${FONT};font-size:23px;line-height:28px;font-weight:500;letter-spacing:-0.5px;color:${INK};">Hi ${escapeHtml(email.firstName)}, here’s your invoice.</h1>
-                <p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:21px;color:${MUTED};">${email.isDeposit ? `Pay the deposit and ${brand} will get started.` : `Pay it and ${brand} will get started.`}</p>
-                <div style="margin-top:18px;margin-bottom:6px;font-family:${FONT};font-size:13px;line-height:19px;color:${MUTED};">${email.isDeposit ? 'Deposit to start' : 'Amount to pay'}</div>
+                <h1 class="headline" style="margin:0;font-family:${FONT};font-size:23px;line-height:28px;font-weight:500;letter-spacing:-0.5px;color:${INK};">Hi ${escapeHtml(email.firstName)}, ${email.isBalance ? 'your balance is ready to pay.' : 'here’s your invoice.'}</h1>
+                <p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:21px;color:${MUTED};">${email.isBalance ? `Thank you for your ${escapeHtml(email.deposit)} deposit. Here is what is left to pay.` : email.isDeposit ? `Pay the deposit and ${brand} will get started.` : `Pay it and ${brand} will get started.`}</p>
+                <div style="margin-top:18px;margin-bottom:6px;font-family:${FONT};font-size:13px;line-height:19px;color:${MUTED};">${email.isBalance ? 'Balance to pay' : email.isDeposit ? 'Deposit to start' : 'Amount to pay'}</div>
                 <div class="amount" style="font-family:${FONT};font-size:40px;line-height:44px;font-weight:500;letter-spacing:-1.4px;color:${INK};white-space:nowrap;">${escapeHtml(email.amountNow)}</div>
-                ${email.isDeposit ? `<div style="margin-top:8px;font-family:${FONT};font-size:13px;line-height:19px;color:${MUTED};">${escapeHtml(email.balance)} balance when it’s ready</div>` : ''}
+                ${email.isDeposit && !email.isBalance ? `<div style="margin-top:8px;font-family:${FONT};font-size:13px;line-height:19px;color:${MUTED};">${escapeHtml(email.balance)} balance when it’s ready</div>` : ''}
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:separate;margin-top:20px;">
                   <tr>
                     <td align="center" bgcolor="${LIME}" style="border-radius:999px;">
@@ -250,10 +255,10 @@ export const renderInvoiceEmail = (email: InvoiceEmail): string => {
 }
 
 const renderText = (email: InvoiceEmail) => [
-  `Hi ${email.firstName}, here’s your invoice from ${email.brandName}.`,
+  email.isBalance ? `Hi ${email.firstName}, thank you for your ${email.deposit} deposit to ${email.brandName}.` : `Hi ${email.firstName}, here’s your invoice from ${email.brandName}.`,
   '',
-  `${email.isDeposit ? 'Deposit to start' : 'Amount to pay'}: ${email.amountNow}`,
-  ...(email.isDeposit ? [`Balance when it’s ready: ${email.balance}`] : []),
+  `${email.isBalance ? 'Balance to pay' : email.isDeposit ? 'Deposit to start' : 'Amount to pay'}: ${email.amountNow}`,
+  ...(email.isDeposit && !email.isBalance ? [`Balance when it’s ready: ${email.balance}`] : []),
   `Pay here: ${email.payUrl}`,
   '',
   ...email.items.map((item) => `${item.name}: ${item.price}`),
@@ -313,6 +318,8 @@ serve(async (req) => {
     const balance = toNumber(invoice.balance)
     const depositAmount = toNumber(invoice.depositAmount)
     const total = toNumber(invoice.total)
+    // After the deposit is confirmed (or while a balance receipt was turned down) the email asks for the balance.
+    const isBalance = balance > 0 && (status === 'deposit_paid' || (toTrimmedString(invoice.paying) === 'balance' && status === 'proof_rejected'))
     const email: InvoiceEmail = {
       brandName,
       brandLogoUrl: normalizeEmailImageUrl(businessData.businessLogo),
@@ -320,7 +327,9 @@ serve(async (req) => {
       invoiceNumber: toTrimmedString(invoice.quoteNumber) || invoiceId,
       payUrl,
       isDeposit: balance > 0,
-      amountNow: money(balance > 0 ? depositAmount : total),
+      isBalance,
+      deposit: money(depositAmount),
+      amountNow: money(isBalance ? balance : balance > 0 ? depositAmount : total),
       balance: money(balance),
       total: money(total),
       items: items.map((item) => ({ name: item.name, price: money(item.amount) })),
@@ -334,7 +343,7 @@ serve(async (req) => {
         from: `${brandName} - Fyll <${RESEND_FROM_EMAIL}>`,
         to: [toEmail],
         ...(EMAIL_PATTERN.test(senderEmail) ? { reply_to: senderEmail } : {}),
-        subject: `Your invoice from ${brandName}: ${email.total}`,
+        subject: isBalance ? `Your balance for ${brandName}: ${email.amountNow}` : `Your invoice from ${brandName}: ${email.total}`,
         html: renderInvoiceEmail(email),
         text: renderText(email),
       }),

@@ -21,6 +21,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { BackButton, FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { FilterPill, MenuPill } from '@/components/inventory/inventory-ui';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
+import { useIsServices } from '@/lib/services-api';
 
 type CustomerFilterTab = 'all' | 'new' | 'repeat';
 const CUSTOMERS_PAGE_SIZE = 24;
@@ -28,12 +29,14 @@ const CUSTOMERS_PAGE_SIZE = 24;
 export default function CustomersScreen() {
   const buttonLabelStyle = useBricolageButtonLabel();
   const router = useRouter();
-  const { editCustomerId, from: localFrom } = useLocalSearchParams<{ editCustomerId?: string; from?: string }>();
+  const { editCustomerId, from: localFrom, add: addParam } = useLocalSearchParams<{ editCustomerId?: string; from?: string; add?: string }>();
   const { from: globalFrom } = useGlobalSearchParams<{ from?: string }>();
   const colors = useThemeColors();
   const { isMobile, isDesktop } = useBreakpoint();
   const pageHeadingStyle = usePageHeadingStyle(isMobile);
   const isWebDesktop = Platform.OS === 'web' && isDesktop;
+  const isServices = useIsServices();
+  const phoneSide = isServices ? 24 : 16;
   const showSplitView = !isMobile && !isWebDesktop;
   const palette = usePaymentsPalette();
   const fromParam = localFrom ?? globalFrom;
@@ -335,6 +338,13 @@ export default function CustomersScreen() {
     router.setParams({ editCustomerId: undefined });
   }, [customers, editCustomerId, openEditModal, router]);
 
+  // Home's setup steps open the add form straight away with ?add=1.
+  useEffect(() => {
+    if (addParam !== '1') return;
+    setShowAddModal(true);
+    router.setParams({ add: undefined });
+  }, [addParam, router]);
+
   const handleSave = () => {
     if (!fullName.trim()) {
       Alert.alert('Required Field', 'Please enter the customer name');
@@ -462,7 +472,7 @@ export default function CustomersScreen() {
       stickyHeaderIndices={!isWebDesktop ? [2] : undefined}
     >
       <View style={{ backgroundColor: palette.page }}>
-        <View style={{ width: '100%', maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760, alignSelf: isWebDesktop ? 'flex-start' : 'center', paddingHorizontal: isWebDesktop ? 28 : 16, paddingTop: isWebDesktop ? 36 : 14, paddingBottom: isWebDesktop ? 6 : 0 }}>
+        <View style={{ width: '100%', maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760, alignSelf: isWebDesktop ? 'flex-start' : 'center', paddingHorizontal: isWebDesktop ? 28 : phoneSide, paddingTop: isWebDesktop ? 36 : 14, paddingBottom: isWebDesktop ? 6 : 0 }}>
           <View style={{ flexDirection: 'row', alignItems: isWebDesktop ? 'flex-end' : 'center', gap: 12 }}>
             {openedFromSettings ? (
               <BackButton onPress={handleBackToSettings} palette={palette} label="Back to settings" />
@@ -510,7 +520,7 @@ export default function CustomersScreen() {
       </View>
 
       <View
-        style={{ width: '100%', maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760, alignSelf: isWebDesktop ? 'flex-start' : 'center', paddingHorizontal: isWebDesktop ? 28 : 16, paddingTop: isLite ? 0 : isWebDesktop ? 18 : 14, paddingBottom: 0, gap: isWebDesktop ? 18 : 14, backgroundColor: palette.page }}
+        style={{ width: '100%', maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760, alignSelf: isWebDesktop ? 'flex-start' : 'center', paddingHorizontal: isWebDesktop ? 28 : phoneSide, paddingTop: isLite ? 0 : isWebDesktop ? 18 : 14, paddingBottom: 0, gap: isWebDesktop ? 18 : 14, backgroundColor: palette.page }}
       >
           {isLite ? null : isWebDesktop ? (
             <View style={{ flexDirection: 'row', borderRadius: 20, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border, overflow: 'hidden' }}>
@@ -558,7 +568,7 @@ export default function CustomersScreen() {
           width: '100%',
           maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760,
           alignSelf: isWebDesktop ? 'flex-start' : 'center',
-          paddingHorizontal: isWebDesktop ? 28 : 16,
+          paddingHorizontal: isWebDesktop ? 28 : phoneSide,
           paddingTop: isWebDesktop ? 18 : 12,
           paddingBottom: isWebDesktop ? 18 : 14,
           backgroundColor: palette.page,
@@ -642,7 +652,7 @@ export default function CustomersScreen() {
           maxWidth: isWebDesktop ? 1456 : Platform.OS !== 'web' ? undefined : 760,
           alignSelf: isWebDesktop ? 'flex-start' : 'center',
           width: '100%',
-          paddingHorizontal: isWebDesktop ? 28 : 16,
+          paddingHorizontal: isWebDesktop ? 28 : phoneSide,
           paddingTop: 0,
           flexGrow: filteredCustomers.length === 0 ? 1 : undefined,
         }}

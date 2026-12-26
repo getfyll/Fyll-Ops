@@ -6,7 +6,7 @@ import { BigButton, KeyValue, Muted, Panel, SimpleScreen, TopBar, firstNameOf, u
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { useInvoiceActions } from '@/lib/invoice-actions';
-import { invoiceStage } from '@/lib/invoices';
+import { amountDue, invoiceStage, isBalancePayment } from '@/lib/invoices';
 import { useInvoices } from '@/lib/invoices-api';
 import { buildQuoteUrl, buildWhatsAppUrl, formatQuoteTime } from '@/lib/quotes';
 
@@ -34,12 +34,13 @@ export default function CheckPaymentScreen() {
   }
 
   const first = firstNameOf(invoice.customerName);
-  const amount = formatMoney(invoice.depositAmount);
+  const due = amountDue(invoice);
+  const amount = formatMoney(due);
   const bank = invoice.bankAccount;
   const into = [bank?.bankName, bank?.accountNumber ? bank.accountNumber.slice(-4) : ''].filter(Boolean).join(', ');
   const link = buildQuoteUrl(invoice.id, { businessName, businessSlug });
 
-  const confirm = () => actions.confirmDeposit(() => router.replace(`/invoice/paid?id=${encodeURIComponent(invoice.id)}&got=${invoice.depositAmount}` as never));
+  const confirm = () => actions.confirmDeposit(() => router.replace(`/invoice/paid?id=${encodeURIComponent(invoice.id)}&got=${due}` as never));
   const notFound = () => actions.rejectReceipt(() => {
     void Linking.openURL(buildWhatsAppUrl(invoice.customerPhone, `Hi ${first}, I could not find your payment for invoice ${invoice.quoteNumber} yet. Please check the transfer and send the receipt again here: ${link}`));
     router.replace(`/invoice/${encodeURIComponent(invoice.id)}` as never);
@@ -53,7 +54,7 @@ export default function CheckPaymentScreen() {
       <Panel>
         <KeyValue label="From" value={invoice.customerName} />
         <KeyValue label="Look for" value={invoice.quoteNumber} />
-        <KeyValue label="For" value={invoice.items.map((item) => item.name).join(', ')} />
+        <KeyValue label="For" value={`${isBalancePayment(invoice) ? 'Balance on ' : ''}${invoice.items.map((item) => item.name).join(', ')}`} />
         {into ? <KeyValue label="Into" value={into} /> : null}
       </Panel>
 

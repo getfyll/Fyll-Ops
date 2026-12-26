@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Landmark, Plus, X } from 'lucide-react-native';
+import { Landmark, Plus, Tag, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
 import { FYLL_LIME, FYLL_LIME_INK, isHovered } from '@/components/payments/payments-ui';
@@ -61,6 +61,10 @@ export default function NewInvoiceScreen() {
   const [way, setWay] = useState<DepositWay>('50');
   const [otherAmount, setOtherAmount] = useState<string>('');
   const [problem, setProblem] = useState<string>('');
+  const [showDiscount, setShowDiscount] = useState<boolean>(false);
+  const [discountText, setDiscountText] = useState<string>('');
+  const [handover, setHandover] = useState<'pickup' | 'delivery'>('pickup');
+  const [deliveryText, setDeliveryText] = useState<string>('');
 
   useEffect(() => {
     let cancelled = false;
@@ -68,9 +72,18 @@ export default function NewInvoiceScreen() {
     return () => { cancelled = true; };
   }, []);
 
-  const items: QuoteItem[] = lines
+  const madeItems: QuoteItem[] = lines
     .filter((line) => line.name.trim() && parseMoney(line.price) > 0)
     .map((line) => ({ id: line.id, name: line.name.trim(), quantity: 1, unitPrice: parseMoney(line.price), unitCost: 0, custom: true }));
+  const subtotal = madeItems.reduce((sum, item) => sum + item.unitPrice, 0);
+  // Delivery and a discount are saved as their own lines, so the pay page, PDF and email all show them.
+  const deliveryFee = handover === 'delivery' ? parseMoney(deliveryText) : 0;
+  const discount = showDiscount ? Math.min(parseMoney(discountText), subtotal + deliveryFee) : 0;
+  const items: QuoteItem[] = [
+    ...madeItems,
+    ...(deliveryFee > 0 ? [{ id: 'delivery', name: 'Delivery', quantity: 1, unitPrice: deliveryFee, unitCost: 0, custom: true }] : []),
+    ...(madeItems.length && discount > 0 ? [{ id: 'discount', name: 'Discount', quantity: 1, unitPrice: -discount, unitCost: 0, custom: true }] : []),
+  ];
   const total = items.reduce((sum, item) => sum + item.unitPrice, 0);
   const deposit = way === 'full' ? total : way === 'other' ? Math.min(parseMoney(otherAmount), total) : Math.round((total * Number(way)) / 100);
   const totals = invoiceTotals(items, deposit);
@@ -95,7 +108,8 @@ export default function NewInvoiceScreen() {
   const nextNumber = nextInvoiceNumber(invoicesQuery.data ?? []);
 
   const goSend = () => {
-    const need = [name.trim().length > 1 ? '' : 'customer name', items.length ? '' : 'an item with a price', totals.depositAmount > 0 && deposit > 0 ? '' : 'deposit amount'].filter(Boolean);
+    if (showDiscount && parseMoney(discountText) > subtotal + deliveryFee) { setProblem('The discount cannot be more than the total.'); return; }
+    const need = [name.trim().length > 1 ? '' : 'customer name', madeItems.length ? '' : 'an item with a price', total > 0 ? '' : 'a total above zero', totals.depositAmount > 0 && deposit > 0 ? '' : 'deposit amount'].filter(Boolean);
     if (need.length) { setProblem(`Still needed: ${need.join(', ')}.`); return; }
     if (!bankAccount) { setProblem('Add the bank account customers pay into first.'); return; }
     if (!businessId || !code) { setProblem('Still getting ready. Try again in a moment.'); return; }
@@ -116,6 +130,7 @@ export default function NewInvoiceScreen() {
       depositAmount: totals.depositAmount,
       balance: totals.balance,
       validUntil: NO_EXPIRY,
+      handover,
       bankAccount: bankAccountSnapshot(bankAccount),
       createdBy: currentUser?.name ?? 'Staff',
       createdByUserId: currentUser?.id ?? '',
@@ -134,16 +149,15 @@ export default function NewInvoiceScreen() {
     <>
         <Panel>
           <SectionTitle>Who is it for?</SectionTitle>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <SimpleInput style={{ flex: 1, minWidth: 0 }} accessibilityLabel="Customer name" placeholder="Customer name" value={name} autoCapitalize="words" onChangeText={(text) => { setName(text); setPickedId(undefined); setProblem(''); }} />
-            <SimpleInput style={{ flex: 1, minWidth: 0 }} accessibilityLabel="WhatsApp number" placeholder="WhatsApp number" value={phone} keyboardType="phone-pad" onChangeText={(text) => { setPhone(text); setPickedId(undefined); }} />
-          </View>
+          {/* Name on its own full-width line, with matching customers right under it, then the number. */}
+          <SimpleInput accessibilityLabel="Customer name" placeholder="Customer name. Type to find a customer" value={name} autoCapitalize="words" onChangeText={(text) => { setName(text); setPickedId(undefined); setProblem(''); }} />
           {suggestions.map((item) => (
             <Pressable key={item.id} accessibilityRole="button" onPress={() => pick(item)} style={(state) => ({ minHeight: 48, paddingHorizontal: 12, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: state.pressed || isHovered(state) ? c.softPress : c.soft })}>
               <Text style={{ flex: 1, color: c.text, fontSize: 15, fontWeight: '600' }} numberOfLines={1}>{item.fullName}</Text>
               {item.phone ? <Text style={{ color: c.muted, fontSize: 13 }}>{item.phone}</Text> : null}
             </Pressable>
           ))}
+          <SimpleInput accessibilityLabel="WhatsApp number" placeholder="WhatsApp number" value={phone} keyboardType="phone-pad" onChangeText={(text) => { setPhone(text); setPickedId(undefined); }} />
           <Muted style={{ fontSize: 13, lineHeight: 18 }}>{known ? 'Already in your customers.' : 'New customer. We’ll save them when they pay.'}</Muted>
         </Panel>
   
@@ -163,13 +177,48 @@ export default function NewInvoiceScreen() {
               ) : null}
             </View>
           ))}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          {showDiscount ? (
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <View style={{ flex: 1, minWidth: 0, minHeight: 50, justifyContent: 'center', paddingHorizontal: 14 }}><Text style={{ color: c.text, fontSize: 16 }}>Discount</Text></View>
+              <SimpleInput style={{ width: 112, textAlign: 'right', fontWeight: '600', fontVariant: ['tabular-nums'] }} accessibilityLabel="Discount in naira" placeholder="₦0" keyboardType="number-pad" value={discountText} onChangeText={(text) => { setDiscountText(withCommas(text)); setProblem(''); }} />
+              <Pressable accessibilityRole="button" accessibilityLabel="Remove the discount" hitSlop={6} onPress={() => { setShowDiscount(false); setDiscountText(''); }} style={{ width: 28, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <X size={17} color={c.muted} strokeWidth={2.2} />
+              </Pressable>
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <BigButton small kind="soft" label="Add item" Icon={Plus} onPress={() => setLines((current) => [...current, { id: newId(), name: '', price: '' }])} />
+            {showDiscount ? null : <BigButton small kind="soft" label="Add discount" Icon={Tag} onPress={() => setShowDiscount(true)} />}
+          </View>
+          {deliveryFee > 0 || discount > 0 ? (
+            <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 12 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Muted>Items</Muted><Text style={{ color: c.text, fontSize: 15, fontVariant: ['tabular-nums'] }}>{formatMoney(subtotal)}</Text></View>
+              {deliveryFee > 0 ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Muted>Delivery</Muted><Text style={{ color: c.text, fontSize: 15, fontVariant: ['tabular-nums'] }}>{formatMoney(deliveryFee)}</Text></View> : null}
+              {discount > 0 ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Muted>Discount</Muted><Text style={{ color: c.lime, fontSize: 15, fontVariant: ['tabular-nums'] }}>{formatMoney(-discount)}</Text></View> : null}
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>Total</Text>
             <Text style={{ color: c.text, fontSize: 20, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{formatMoney(total)}</Text>
           </View>
         </Panel>
   
       </>);
+  const handoverSection = (
+    <Panel gap={12}>
+      <SectionTitle>Pick up or delivery?</SectionTitle>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        <ChoicePill fill label="They pick up" on={handover === 'pickup'} onPress={() => { setHandover('pickup'); setProblem(''); }} />
+        <ChoicePill fill label="Delivery" on={handover === 'delivery'} onPress={() => { setHandover('delivery'); setProblem(''); }} />
+      </View>
+      {handover === 'delivery' ? (
+        <>
+          <SimpleInput accessibilityLabel="Delivery fee in naira" placeholder="Delivery fee, like ₦3,000" keyboardType="number-pad" value={deliveryText} onChangeText={(text) => { setDeliveryText(withCommas(text)); setProblem(''); }} />
+          <Muted style={{ fontSize: 13, lineHeight: 18 }}>{deliveryFee > 0 ? 'Added to the invoice as Delivery.' : 'Leave it empty if delivery is free.'}</Muted>
+        </>
+      ) : <Muted style={{ fontSize: 13, lineHeight: 18 }}>No delivery fee. They collect it from you.</Muted>}
+    </Panel>
+  );
   const depositSection = (
     <>
         <Panel gap={12}>
@@ -232,6 +281,7 @@ export default function NewInvoiceScreen() {
           <View style={{ flex: 1, minWidth: 0, maxWidth: 760, gap: 14 }}>
             {whoSection}
             {whatSection}
+            {handoverSection}
             {depositSection}
             {bankSection}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
@@ -301,6 +351,7 @@ export default function NewInvoiceScreen() {
       <TopBar title="New invoice" />
       {whoSection}
       {whatSection}
+      {handoverSection}
       {depositSection}
       {bankSection}
     </SimpleScreen>

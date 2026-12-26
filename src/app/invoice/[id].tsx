@@ -5,7 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BigButton, BackCircle, Divider, KeyValue, ListPanel, Muted, Panel, SectionTitle, SimpleScreen, StatusChip, Title, TopBar, firstNameOf, invoiceChip, useSimpleColors, wasSent } from '@/components/services/simple-ui';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { useInvoiceActions } from '@/lib/invoice-actions';
-import { invoiceCollected, invoiceStage } from '@/lib/invoices';
+import { balanceAsked, invoiceCollected, invoiceStage } from '@/lib/invoices';
 import { useInvoices } from '@/lib/invoices-api';
 import { formatQuoteDate, formatQuoteTime } from '@/lib/quotes';
 import useFyllStore from '@/lib/state/fyll-store';
@@ -49,12 +49,29 @@ export default function InvoiceScreen() {
   const open = (path: string) => router.push(`${path}?id=${encodeURIComponent(invoice.id)}` as never);
   const toPaid = (got: number) => router.replace(`/invoice/paid?id=${encodeURIComponent(invoice.id)}&got=${got}` as never);
 
+  const canCancel = stage === 'waiting' || stage === 'check';
+
   return (
     <SimpleScreen>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <BackCircle onPress={back} />
-        <StatusChip big label={chip.label} tone={chip.tone} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {canCancel && !confirmCancel ? (
+            <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setConfirmCancel(true)} style={(state) => ({ height: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: state.pressed ? c.palette.dangerBg : 'transparent', borderWidth: 1, borderColor: c.palette.dangerBorder })}>
+              <Text style={{ color: c.palette.danger, fontSize: 13, fontWeight: '600' }}>Cancel invoice</Text>
+            </Pressable>
+          ) : null}
+          <StatusChip big label={chip.label} tone={chip.tone} />
+        </View>
       </View>
+      {canCancel && confirmCancel ? (
+        <Panel>
+          <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>Cancel this invoice?</Text>
+          <Muted>The link stops taking payments. You can make a new invoice any time.</Muted>
+          <BigButton label="Yes, cancel it" busy={actions.busy} onPress={() => actions.cancel(() => setConfirmCancel(false))} />
+          <BigButton kind="ghost" label="Keep it" onPress={() => setConfirmCancel(false)} />
+        </Panel>
+      ) : null}
       <View style={{ gap: 6 }}>
         <Title>{invoice.customerName}</Title>
         <Muted>{invoice.quoteNumber}, made {formatQuoteDate(invoice.createdAt)}</Muted>
@@ -102,7 +119,7 @@ export default function InvoiceScreen() {
       {stage === 'waiting' ? <BigButton label={wasSent(invoice) ? 'Send it again' : 'Send it'} onPress={() => open('/invoice/send')} /> : null}
       {stage === 'deposit_paid' ? (
         <>
-          <BigButton label={`Ask for the ${formatMoney(invoice.balance)} balance`} onPress={() => open('/invoice/send')} />
+          <BigButton label={balanceAsked(invoice) ? `Remind ${first} about the ${formatMoney(invoice.balance)} balance` : `Ask for the ${formatMoney(invoice.balance)} balance`} onPress={() => open('/invoice/send')} />
           <BigButton kind="soft" label={`Balance received, ${formatMoney(invoice.balance)}`} busy={actions.busy} onPress={() => actions.balanceReceived(() => toPaid(invoice.balance))} />
         </>
       ) : null}
@@ -116,20 +133,6 @@ export default function InvoiceScreen() {
         </Pressable>
       ) : null}
 
-      {stage === 'waiting' || stage === 'check' ? (
-        confirmCancel ? (
-          <Panel>
-            <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>Cancel this invoice?</Text>
-            <Muted>The link stops taking payments. You can make a new invoice any time.</Muted>
-            <BigButton label="Yes, cancel it" busy={actions.busy} onPress={() => actions.cancel(() => setConfirmCancel(false))} />
-            <BigButton kind="ghost" label="Keep it" onPress={() => setConfirmCancel(false)} />
-          </Panel>
-        ) : (
-          <Pressable accessibilityRole="button" onPress={() => setConfirmCancel(true)} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: c.palette.danger, fontSize: 14, fontWeight: '600' }}>Cancel invoice</Text>
-          </Pressable>
-        )
-      ) : null}
 
       <SectionTitle>Activity</SectionTitle>
       <ListPanel>

@@ -23,6 +23,8 @@ export interface PublicQuote {
   note: string;
   bankAccount: BankAccountSnapshot | null;
   proofRejected: boolean;
+  /** The deposit is in and the customer is paying what is left. */
+  payingBalance: boolean;
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -75,6 +77,7 @@ const normalizeQuote = (value: unknown): PublicQuote | null => {
       }
       : null,
     proofRejected: next.proofRejected === true,
+    payingBalance: next.payingBalance === true,
   };
 };
 

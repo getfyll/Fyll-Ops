@@ -5,7 +5,7 @@ import { Check } from 'lucide-react-native';
 import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
 import { BigButton, KeyValue, Muted, Panel, SimpleScreen, Title, firstNameOf, useSimpleColors } from '@/components/services/simple-ui';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
-import { invoiceCollected, invoiceStage } from '@/lib/invoices';
+import { amountDue, invoiceCollected, invoiceStage } from '@/lib/invoices';
 import { useInvoices } from '@/lib/invoices-api';
 import { useServicesSetup } from '@/lib/services-setup';
 import useFyllStore from '@/lib/state/fyll-store';
@@ -65,7 +65,7 @@ export default function PaymentReceivedScreen() {
         <BigButton label={word ? `Add ${first}’s ${word}` : `Open ${first}’s page`} onPress={() => router.replace(`/customer/${encodeURIComponent(invoice.customerId!)}` as never)} />
       ) : null}
       {nextToCheck ? (
-        <BigButton kind="soft" label={`Check next: ${firstNameOf(nextToCheck.customerName)}, ${formatMoney(nextToCheck.depositAmount)}`} onPress={() => router.replace(`/invoice/check?id=${encodeURIComponent(nextToCheck.id)}` as never)} />
+        <BigButton kind="soft" label={`Check next: ${firstNameOf(nextToCheck.customerName)}, ${formatMoney(amountDue(nextToCheck))}`} onPress={() => router.replace(`/invoice/check?id=${encodeURIComponent(nextToCheck.id)}` as never)} />
       ) : null}
       <BigButton kind="ghost" label="Done" onPress={goHome} />
     </SimpleScreen>

@@ -65,7 +65,7 @@ export function useEmailInvoice() {
   const businessId = useBusinessId();
   const change = useChangeInvoice();
   return useMutation({
-    mutationFn: async ({ id, toEmail }: { id: string; toEmail: string }) => {
+    mutationFn: async ({ id, toEmail, balance }: { id: string; toEmail: string; balance?: 'request' | 'reminder' }) => {
       const email = toEmail.trim().toLowerCase();
       if (!EMAIL_PATTERN.test(email)) throw new Error('Check the email address.');
       if (!businessId) throw new Error('Sign in again to send this.');
@@ -73,7 +73,8 @@ export function useEmailInvoice() {
       if (error) throw new Error('The email did not send. Check your connection and try again.');
       const result = (data ?? {}) as { sent?: boolean; reason?: string };
       if (!result.sent) throw new Error(result.reason === 'not-payable' ? 'This invoice is paid or cancelled, so there is nothing to send.' : 'The email did not send. Try again.');
-      await change.mutateAsync({ id, change: () => ({ customerEmail: email }), activity: { text: `Invoice emailed to ${email}` } }).catch(() => undefined);
+      const text = balance === 'reminder' ? `Balance reminder emailed to ${email}` : balance === 'request' ? `Balance request emailed to ${email}` : `Invoice emailed to ${email}`;
+      await change.mutateAsync({ id, change: () => ({ customerEmail: email }), activity: { text } }).catch(() => undefined);
       return email;
     },
   });

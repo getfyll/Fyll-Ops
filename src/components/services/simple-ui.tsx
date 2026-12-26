@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { DesktopSidebar } from '@/components/DesktopSidebar';
-import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { useLiteTableText } from '@/components/lite/LiteRowList';
+import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, InitialsAvatar, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { invoiceStage } from '@/lib/invoices';
 import type { Quote } from '@/lib/quotes';
 import { usePageHeadingStyle } from '@/lib/page-heading';
@@ -16,7 +17,7 @@ import { useTabBarHeight } from '@/lib/useTabBarHeight';
 // plain cards, big pill buttons. Dark matches the design; light uses the same layout with light colours.
 
 /** Space at the left and right of every simple screen, and the column width on the web: the same as Customers. */
-export const SIDE = 16;
+export const SIDE = 24;
 const COLUMN = Platform.OS === 'web' ? 760 : undefined;
 
 export function useSimpleColors() {
@@ -190,7 +191,7 @@ export function StatusChip({ label, tone, big = false }: { label: string; tone: 
 }
 
 /** Whether a send is noted on the invoice: WhatsApp, email or a reminder. */
-export const wasSent = (invoice: Pick<Quote, 'activity'>) => (invoice.activity ?? []).some((entry) => /^(Sent |Invoice emailed|Reminder sent|Balance reminder)/.test(entry.text));
+export const wasSent = (invoice: Pick<Quote, 'activity'>) => (invoice.activity ?? []).some((entry) => /^(Sent |Invoice emailed|Reminder sent|Balance reminder|Balance request)/.test(entry.text));
 
 export const invoiceChip = (invoice: Quote): { label: string; tone: ChipTone } => {
   const stage = invoiceStage(invoice);
@@ -205,19 +206,21 @@ export const invoiceChip = (invoice: Quote): { label: string; tone: ChipTone } =
 export function DocRow({ invoice, formatMoney, onPress }: { invoice: Quote; formatMoney: (value: number) => string; onPress: () => void }) {
   const c = useSimpleColors();
   const chip = invoiceChip(invoice);
+  const strong = useLiteTableText();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${invoice.customerName}, ${formatMoney(invoice.total)}, ${chip.label}`}
       onPress={onPress}
-      style={(state) => ({ minHeight: 74, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: state.pressed || isHovered(state) ? c.soft : 'transparent', opacity: chip.tone === 'closed' ? 0.6 : 1 })}
+      style={(state) => ({ minHeight: 66, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: state.pressed || isHovered(state) ? c.soft : 'transparent', opacity: chip.tone === 'closed' ? 0.6 : 1 })}
     >
+      <InitialsAvatar name={invoice.customerName} palette={c.palette} />
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }} numberOfLines={1}>{invoice.customerName}</Text>
-        <Text style={{ color: c.muted, fontSize: 13 }} numberOfLines={1}>{invoice.items.map((item) => item.name).join(', ')}</Text>
+        <Text style={[strong, { color: c.text }]} numberOfLines={1}>{invoice.customerName}</Text>
+        <Text style={{ color: c.muted, fontSize: strong.fontSize }} numberOfLines={1}>{invoice.items.map((item) => item.name).join(', ')}</Text>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 4 }}>
-        <Text style={{ color: c.text, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{formatMoney(invoice.total)}</Text>
+        <Text style={[strong, { color: c.text, fontVariant: ['tabular-nums'] }]}>{formatMoney(invoice.total)}</Text>
         <StatusChip label={chip.label} tone={chip.tone} />
       </View>
     </Pressable>

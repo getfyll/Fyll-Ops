@@ -113,7 +113,9 @@ export function InvoicePayScreen({ code, kind = 'invoice', onViewQuote }: { code
   const docLabel = `${kind === 'quote' ? 'Quote' : 'Invoice'} ${invoice.quoteNumber}`;
   const backLabel = kind === 'quote' ? 'Back to the quote' : 'Back to the invoice';
   const money = (value: number) => formatCurrency(value);
-  const amountLabel = money(invoice.depositAmount);
+  // After the deposit is confirmed, the same link asks for the balance.
+  const payingBalance = invoice.payingBalance && invoice.status !== 'paid' && invoice.status !== 'order_created';
+  const amountLabel = money(payingBalance ? invoice.balance : invoice.depositAmount);
   const totalLabel = money(invoice.total);
   const isDeposit = invoice.balance > 0;
   const contactUrl = invoice.businessPhone ? buildWhatsAppUrl(invoice.businessPhone, `Hi ${storeName}, about ${kind} ${invoice.quoteNumber}.`) : '';
@@ -122,7 +124,10 @@ export function InvoicePayScreen({ code, kind = 'invoice', onViewQuote }: { code
   // How the total splits: what to pay now and what comes later. Only for a deposit.
   const splitRows = (compact: boolean) => (isDeposit ? (
     <View style={{ marginTop: 12, borderRadius: 14, backgroundColor: C.selected, paddingHorizontal: compact ? 12 : 16, paddingVertical: compact ? 4 : 6 }}>
-      {[{ label: 'Deposit, pay now', value: amountLabel, strong: true }, { label: 'Balance, pay later', value: money(invoice.balance), strong: false }].map((row, index) => (
+      {(payingBalance
+        ? [{ label: 'Deposit, paid', value: money(invoice.depositAmount), strong: false }, { label: 'Balance, pay now', value: amountLabel, strong: true }]
+        : [{ label: 'Deposit, pay now', value: amountLabel, strong: true }, { label: 'Balance, pay later', value: money(invoice.balance), strong: false }]
+      ).map((row, index) => (
         <View key={row.label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: compact ? 7 : 10, borderTopWidth: index ? 1 : 0, borderTopColor: C.softLine }}>
           <T w={row.strong ? '600' : '400'} style={{ color: row.strong ? C.ink : C.body, fontSize: compact ? 12.5 : 14.5 }}>{row.label}</T>
           <T w={row.strong ? '700' : '400'} style={{ color: row.strong ? C.ink : C.body, fontSize: compact ? 12.5 : 14.5, fontVariant: ['tabular-nums'] }}>{row.value}</T>
@@ -133,7 +138,7 @@ export function InvoicePayScreen({ code, kind = 'invoice', onViewQuote }: { code
   // The pill under the amount: what the deposit is part of, or (paying in full) which invoice or quote this is.
   const amountCaption = (
     <View style={{ alignSelf: wide ? 'flex-start' : 'center', height: 28, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: C.timer }}>
-      <H style={{ color: C.timerInk, fontSize: 12.5, lineHeight: 17 }}>{isDeposit ? `Deposit on ${totalLabel}` : docLabel}</H>
+      <H style={{ color: C.timerInk, fontSize: 12.5, lineHeight: 17 }}>{payingBalance ? `Balance on ${totalLabel}` : isDeposit ? `Deposit on ${totalLabel}` : docLabel}</H>
     </View>
   );
   const viewQuote = onViewQuote ? (
@@ -165,9 +170,10 @@ export function InvoicePayScreen({ code, kind = 'invoice', onViewQuote }: { code
   const badge = <StoreBadge name={storeName} logo={invoice.businessLogo} />;
 
   // ---- Receipt sent: confirming, then confirmed ----
-  const confirmed = invoice.status === 'deposit_paid' || invoice.status === 'paid' || invoice.status === 'order_created';
+  // While the balance is due, a confirmed deposit is not the end: the page asks for the balance instead.
+  const confirmed = (invoice.status === 'deposit_paid' && !payingBalance) || invoice.status === 'paid' || invoice.status === 'order_created';
   if (sentAt !== null || invoice.status === 'proof_submitted' || confirmed) {
-    const paidInFull = invoice.status === 'paid' || (confirmed && !isDeposit);
+    const paidInFull = invoice.status === 'paid' || invoice.status === 'order_created' || (confirmed && !isDeposit);
     const firstName = invoice.customerName.trim().split(/\s+/)[0] ?? '';
     const receiptDetail = sentAt !== null
       ? [proofName || 'Receipt', new Date(sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })].join(' · ')
@@ -200,7 +206,9 @@ export function InvoicePayScreen({ code, kind = 'invoice', onViewQuote }: { code
         <View style={{ width: '100%', marginTop: wide ? 16 : 24, borderRadius: 22, backgroundColor: C.surface, borderWidth: 1, borderColor: C.hairline, paddingHorizontal: 18, paddingVertical: 2 }}>
           <ConfirmStep state="done" n={1} title="Receipt received" detail={receiptDetail} first />
           <ConfirmStep state={confirmed ? 'done' : 'working'} n={2} title={confirmed ? 'Payment checked' : 'Checking payment'} detail={`Matching ${amountLabel}${firstName ? ` from ${firstName}` : ''}`} />
-          {isDeposit
+          {payingBalance
+            ? <ConfirmStep state="waiting" n={3} title="Paid in full" detail={`${money(invoice.depositAmount)} deposit and ${amountLabel} balance`} />
+            : isDeposit
             ? <ConfirmStep state={paidInFull ? 'done' : 'waiting'} n={3} title={paidInFull ? 'Balance paid' : 'Balance'} detail={paidInFull ? docLabel : `${money(invoice.balance)} to pay later`} />
             : <ConfirmStep state={confirmed ? 'done' : 'waiting'} n={3} title={kind === 'quote' ? 'Payment confirmed' : 'Invoice paid'} detail={docLabel} />}
         </View>
@@ -244,7 +252,7 @@ export function InvoicePayScreen({ code, kind = 'invoice', onViewQuote }: { code
     return withTheme(
       <PayFrame wide>
         <TwoPaneSheet side={webSide} footer={payFooter}>
-          <PayHeading title="Pay by bank transfer" sub={`Send ${amountLabel} from your bank app, then add your receipt.`} right={<T style={{ color: C.label, fontSize: 12.5 }}>{docLabel}</T>} />
+          <PayHeading title={payingBalance ? 'Pay the balance' : 'Pay by bank transfer'} sub={`Send ${amountLabel} from your bank app, then add your receipt.`} right={<T style={{ color: C.label, fontSize: 12.5 }}>{docLabel}</T>} />
           {rejectedNote}
           {bankCard}
           {receiptRow}
@@ -276,7 +284,7 @@ export function InvoicePayScreen({ code, kind = 'invoice', onViewQuote }: { code
           {phoneHead}
           <View style={{ alignItems: 'center', gap: 8, marginTop: -8 }}>
             <BigAmount label={amountLabel} center />
-            {isDeposit ? amountCaption : null}
+            {isDeposit || payingBalance ? amountCaption : null}
           </View>
           <View>
             <BillCard lines={lines} note={invoice.note} totalLabel={totalLabel} storeName={storeName} format={money} />
@@ -300,7 +308,7 @@ export function InvoicePayScreen({ code, kind = 'invoice', onViewQuote }: { code
         {phoneHead}
         <View style={{ alignItems: 'center', gap: 8, marginTop: -8 }}>
           <BigAmount label={amountLabel} center />
-          {isDeposit ? amountCaption : null}
+          {isDeposit || payingBalance ? amountCaption : null}
         </View>
         {rejectedNote}
         {bankCard}

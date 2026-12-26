@@ -218,6 +218,8 @@ type QuoteUpdatePayload = {
   customerName?: string
   total?: string
   depositAmount?: string
+  balance?: string
+  paying?: string
   status?: string
   message?: string
   reason?: string
@@ -1275,7 +1277,9 @@ const notifyQuoteUpdate = async (
   } else if (status === 'proof_submitted' && quoteNumber.toUpperCase().startsWith('INV-')) {
     // A Fyll Services invoice (see src/lib/invoices.ts): there is no order to create.
     heading = `💸 ${customer} sent a receipt`
-    content = `${deposit} for invoice ${quoteNumber}. Check the money is in, then confirm.`
+    // paying is 'balance' when this receipt is for what was left after the deposit.
+    const paid = text(payload.paying) === 'balance' ? formatPaymentAmount(text(payload.balance) || '0') : deposit
+    content = `${paid}${text(payload.paying) === 'balance' ? ' balance' : ''} for invoice ${quoteNumber}. Check the money is in, then confirm.`
   } else if (status === 'proof_submitted') {
     heading = `💸 Deposit proof received`
     content = `${customer} uploaded proof of ${deposit} for ${quoteNumber}. Verify it to create the order.`

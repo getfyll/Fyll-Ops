@@ -46,7 +46,14 @@ export function useInvoiceActions(invoice: Quote | undefined) {
     const customerId = invoice.customerId ?? known?.id ?? fresh?.id;
     const now = new Date().toISOString();
     run({
-      change: (current) => (WAITING_STATUSES.includes(current.status) ? {
+      change: (current) => (current.status === 'proof_submitted' && current.paying === 'balance' ? {
+        // The balance receipt: that is the last payment.
+        status: 'paid',
+        paidAt: now,
+        reviewedBy: staff,
+        reviewedAt: now,
+        updatedAt: now,
+      } : WAITING_STATUSES.includes(current.status) && current.paying !== 'balance' ? {
         status: current.balance > 0 ? 'deposit_paid' : 'paid',
         depositPaidAt: now,
         ...(current.balance > 0 ? {} : { paidAt: now }),
@@ -55,7 +62,7 @@ export function useInvoiceActions(invoice: Quote | undefined) {
         customerId: current.customerId ?? customerId,
         updatedAt: now,
       } : null),
-      activity: { text: invoice.balance > 0 ? `Deposit of ${formatMoney(invoice.depositAmount)} confirmed` : `Payment of ${formatMoney(invoice.total)} confirmed`, tone: 'good' },
+      activity: { text: invoice.paying === 'balance' && invoice.status === 'proof_submitted' ? `Balance of ${formatMoney(invoice.balance)} confirmed` : invoice.balance > 0 ? `Deposit of ${formatMoney(invoice.depositAmount)} confirmed` : `Payment of ${formatMoney(invoice.total)} confirmed`, tone: 'good' },
     }, (saved) => {
       // Only after the invoice is safely saved, so a failed try never leaves a duplicate customer behind.
       if (fresh) void addCustomer(fresh, businessId);
@@ -69,12 +76,12 @@ export function useInvoiceActions(invoice: Quote | undefined) {
   }, () => after?.());
 
   const balanceReceived = (after?: (saved: Quote) => void) => run({
-    change: (current) => (current.status === 'deposit_paid' ? { status: 'paid', paidAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : null),
+    change: (current) => (current.status === 'deposit_paid' || (current.paying === 'balance' && ['proof_submitted', 'proof_rejected'].includes(current.status)) ? { status: 'paid', paidAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : null),
     activity: { text: `Balance of ${formatMoney(invoice?.balance ?? 0)} received`, tone: 'good' },
   }, after);
 
   const cancel = (after?: () => void) => run({
-    change: (current) => (WAITING_STATUSES.includes(current.status) ? { status: 'cancelled', updatedAt: new Date().toISOString() } : null),
+    change: (current) => (WAITING_STATUSES.includes(current.status) && current.paying !== 'balance' ? { status: 'cancelled', updatedAt: new Date().toISOString() } : null),
     activity: { text: 'Invoice cancelled', tone: 'bad' },
   }, () => after?.());
 

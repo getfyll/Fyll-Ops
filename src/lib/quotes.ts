@@ -81,6 +81,10 @@ export interface Quote {
   customerId?: string;
   depositPaidAt?: string;
   paidAt?: string;
+  /** Which payment the latest receipt is for. 'balance' once the deposit is in and the customer pays the rest on the link. */
+  paying?: 'deposit' | 'balance';
+  /** Invoices: whether the customer picks it up or it is delivered (a delivery fee is an item named Delivery). */
+  handover?: 'pickup' | 'delivery';
   activity?: QuoteActivity[];
 }
 

@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowUpDown, Check, Plus, Search } from 'lucide-react-native';
 import { SkeletonBox } from '@/components/SkeletonLoader';
-import { MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
+import { InitialsAvatar, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { SearchClearButton } from '@/components/SearchClearButton';
 import { FilterPill, MenuPill } from '@/components/inventory/inventory-ui';
 import { ServicesButton, ServicesSheet, SheetBody } from '@/components/services/services-ui';
@@ -193,9 +193,12 @@ export function InvoiceTable({ invoices }: { invoices: Quote[] }) {
             onPress={() => router.push(openPath(invoice) as never)}
             style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 64, paddingHorizontal: 22, paddingVertical: 10, borderTopWidth: index ? 1 : 0, borderTopColor: palette.hairline, backgroundColor: state.pressed || isHovered(state) ? palette.cardHover : 'transparent', opacity: chip.tone === 'closed' ? 0.6 : 1 })}
           >
-            <View style={{ flex: COL.customer, minWidth: 0, gap: 2 }}>
-              <Text style={{ color: palette.text, fontSize: 12, fontWeight: '500' }} numberOfLines={1}>{invoice.customerName}</Text>
-              <Text style={{ color: palette.faint, fontSize: 12 }} numberOfLines={1}>{timeLabel(invoice.createdAt)}</Text>
+            <View style={{ flex: COL.customer, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <InitialsAvatar name={invoice.customerName} palette={palette} />
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text style={{ color: palette.text, fontSize: 12, fontWeight: '500' }} numberOfLines={1}>{invoice.customerName}</Text>
+                <Text style={{ color: palette.faint, fontSize: 12 }} numberOfLines={1}>{timeLabel(invoice.createdAt)}</Text>
+              </View>
             </View>
             <View style={{ flex: COL.item, minWidth: 0, gap: 2 }}>
               <Text style={{ color: palette.textSoft, fontSize: 12 }} numberOfLines={1}>{items[0] ?? 'Invoice'}{items.length > 1 ? ` + ${items.length - 1} more` : ''}</Text>

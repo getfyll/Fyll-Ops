@@ -29,7 +29,7 @@ export function ServicesMore({ rows }: { rows: { key: string; title: string; det
   return (
     <View style={{ flex: 1, backgroundColor: palette.page }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: isMobile ? 16 : 28, paddingTop: isMobile ? 14 : 36, paddingBottom: tabBarHeight + 24, gap: 18, width: '100%', maxWidth: 760, alignSelf: isMobile && Platform.OS === 'web' ? 'center' : undefined }}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: isMobile ? 24 : 28, paddingTop: isMobile ? 14 : 36, paddingBottom: tabBarHeight + 24, gap: 18, width: '100%', maxWidth: 760, alignSelf: isMobile && Platform.OS === 'web' ? 'center' : undefined }}>
           <Text accessibilityRole="header" style={{ color: palette.text, ...heading }}>More</Text>
           <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, overflow: 'hidden' }}>
             {rows.map((row, index) => (

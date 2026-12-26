@@ -7,15 +7,15 @@ import { SkeletonBox } from '@/components/SkeletonLoader';
 import { LiteRows } from '@/components/lite/LiteRowList';
 import type { LiteRow, LiteTone } from '@/lib/lite-rows';
 import { MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
-import { ServicesSetupPrompt } from '@/components/services/ServicesInvoiceHome';
+import { SetupSteps, StillOwed } from '@/components/services/HomeExtras';
 import { ServicesSheet, SheetBody } from '@/components/services/services-ui';
-import { BigButton, Muted, PageTitle, invoiceChip, type ChipTone, ProgressBar, SectionTitle, SimpleScreen, StatStrip, firstNameOf, useSimpleColors } from '@/components/services/simple-ui';
+import { BigButton, Muted, invoiceChip, type ChipTone, ProgressBar, SectionTitle, SimpleScreen, StatStrip, firstNameOf, useSimpleColors } from '@/components/services/simple-ui';
 import { InvoiceTable } from '@/components/services/InvoicesScreen';
 import { usePageHeadingStyle } from '@/lib/page-heading';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
-import { invoiceCollected, invoiceStage } from '@/lib/invoices';
+import { amountDue, invoiceCollected, invoiceStage, isBalancePayment } from '@/lib/invoices';
 import { useInvoices } from '@/lib/invoices-api';
 import { formatQuoteDate, formatQuoteTime, type Quote } from '@/lib/quotes';
 
@@ -115,10 +115,10 @@ function MoneyRows({ invoices, onPress }: { invoices: Quote[]; onPress: () => vo
 function IconSquare({ label, onPress, badge, children }: { label: string; onPress: () => void; badge?: number; children: React.ReactNode }) {
   const c = useSimpleColors();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={(state) => ({ width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: c.dark ? '#3A3B35' : c.line, backgroundColor: state.pressed || isHovered(state) ? c.soft : c.dark ? '#1A1A18' : c.card, alignItems: 'center', justifyContent: 'center' })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={(state) => ({ width: 40, height: 40, borderRadius: 999, backgroundColor: state.pressed || isHovered(state) ? c.soft : 'transparent', alignItems: 'center', justifyContent: 'center' })}>
       {children}
       {badge ? (
-        <View style={{ position: 'absolute', right: 3, top: 3, minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: '#D0392E', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ position: 'absolute', right: 0, top: 0, minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: '#D0392E', alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '600' }}>{badge}</Text>
         </View>
       ) : null}
@@ -133,7 +133,7 @@ export function SimpleInvoiceHome() {
   const palette = usePaymentsPalette();
   const { isMobile } = useBreakpoint();
   const wide = !isMobile;
-  const heading = usePageHeadingStyle(false);
+  const heading = usePageHeadingStyle(isMobile);
   const router = useRouter();
   const { formatMoney } = useBusinessCurrency();
   const { businessName } = useBusinessSettings();
@@ -152,8 +152,8 @@ export function SimpleInvoiceHome() {
   const checkRow = (invoice: Quote, after?: () => void) => (
     <Pressable key={invoice.id} accessibilityRole="button" onPress={() => { after?.(); open(invoice); }} style={(state) => ({ minHeight: 72, borderRadius: 20, paddingVertical: 12, paddingLeft: 16, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: state.pressed || isHovered(state) ? c.softPress : c.soft })}>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={{ color: c.text, fontSize: wide ? 14 : 16, fontWeight: '600' }} numberOfLines={1}>{firstNameOf(invoice.customerName)} says {formatMoney(invoice.depositAmount)} is paid</Text>
-        <Text style={{ color: c.muted, fontSize: 13 }} numberOfLines={1}>{invoice.depositAmount < invoice.total ? 'Deposit' : 'Payment'} for {(invoice.items[0]?.name ?? 'the invoice').toLowerCase()}. {formatQuoteTime(invoice.submittedAt)}</Text>
+        <Text style={{ color: c.text, fontSize: wide ? 14 : 16, fontWeight: '600' }} numberOfLines={1}>{firstNameOf(invoice.customerName)} says {formatMoney(amountDue(invoice))} is paid</Text>
+        <Text style={{ color: c.muted, fontSize: 13 }} numberOfLines={1}>{isBalancePayment(invoice) ? 'Balance' : invoice.depositAmount < invoice.total ? 'Deposit' : 'Payment'} for {(invoice.items[0]?.name ?? 'the invoice').toLowerCase()}. {formatQuoteTime(invoice.submittedAt)}</Text>
       </View>
       <View style={{ minHeight: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#D5E057', justifyContent: 'center' }}>
         <Text style={{ color: '#1E1E1E', fontSize: 14, fontWeight: '600' }}>Check</Text>
@@ -163,21 +163,23 @@ export function SimpleInvoiceHome() {
 
   return (
     <SimpleScreen withTabBar wide={wide} refreshControl={<RefreshControl refreshing={query.isRefetching && !query.isLoading} onRefresh={() => { void query.refetch(); }} tintColor={c.muted} />}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: wide ? 0 : 14 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ color: c.muted, fontSize: 13 }}>{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
-          {wide
-            ? <Text accessibilityRole="header" style={{ color: c.text, ...heading, marginTop: 2 }} numberOfLines={1}>{greeting(now.getHours())}{businessName?.trim() ? `, ${businessName.trim()}` : ''}</Text>
-            : <PageTitle style={{ marginTop: 1 }} numberOfLines={1}>{greeting(now.getHours())}{businessName?.trim() ? `, ${businessName.trim()}` : ''}</PageTitle>}
+          {/* Just the greeting as the title, lighter, so it always fits; the business name sits
+              in the small line under it and shortens with … when it is long. */}
+          <Text accessibilityRole="header" style={{ color: c.text, ...heading, fontFamily: 'PublicSans_600SemiBold', fontWeight: '400' }} numberOfLines={1}>{greeting(now.getHours())}</Text>
+          <Text style={{ color: c.muted, fontSize: 13, marginTop: 2 }} numberOfLines={1}>
+            {businessName?.trim() ? `${businessName.trim()} · ` : ''}{now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+          </Text>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -8 }}>
           {wide ? <View style={{ marginRight: 4 }}><BigButton small label="New invoice" Icon={Plus} onPress={newInvoice} /></View> : null}
           <IconSquare label="Search" onPress={() => router.push('/invoice/search' as never)}><Search size={21} color={c.text} strokeWidth={2} /></IconSquare>
           <IconSquare label={toCheck.length ? `Notifications, ${toCheck.length} to check` : 'Notifications'} badge={toCheck.length} onPress={() => setBell(true)}><Bell size={21} color={c.text} strokeWidth={2} /></IconSquare>
         </View>
       </View>
 
-      <ServicesSetupPrompt />
+      {query.isLoading ? null : <SetupSteps invoices={query.invoices} />}
       <BusinessConsoleCard />
 
       {query.isLoading ? <SkeletonBox width="100%" height={wide ? 104 : 150} /> : wide ? (
@@ -196,6 +198,8 @@ export function SimpleInvoiceHome() {
           <View style={{ gap: 8 }}>{toCheck.slice(0, 3).map((invoice) => checkRow(invoice))}</View>
         </View>
       ) : null}
+
+      {query.isLoading ? null : <StillOwed invoices={query.invoices} />}
 
       {query.isError && !query.data ? (
         <View style={{ gap: 12, alignItems: 'flex-start' }}>

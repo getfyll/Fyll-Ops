@@ -175,8 +175,11 @@ export const formatCurrency = (amount: number | null | undefined, currencyCode?:
   const currency = CURRENCIES[code];
   const safeAmount = typeof amount === 'number' && Number.isFinite(amount) ? amount : 0;
   // Naira keeps the existing whole-number look; other currencies show cents.
-  if (code === 'NGN') return `${currency.symbol}${safeAmount.toLocaleString()}`;
-  return `${currency.symbol}${safeAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // A minus goes before the symbol (-₦5,000), as for a discount.
+  const sign = safeAmount < 0 ? '-' : '';
+  const value = Math.abs(safeAmount);
+  if (code === 'NGN') return `${sign}${currency.symbol}${value.toLocaleString()}`;
+  return `${sign}${currency.symbol}${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
 // Custom Service for orders
