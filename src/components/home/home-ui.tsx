@@ -143,6 +143,15 @@ export type KpiItem = {
 
 // The four headline numbers as one connected strip: a single card divided by
 // hairlines (four across on web, two by two on mobile).
+// Long amounts (₦1,718,500) shrink to fit the tile instead of being cut off with "…".
+const kpiValueSize = (item: KpiItem, isMobile: boolean) => {
+  const base = isMobile && item.key === 'revenue' ? 28 : isMobile ? 20 : 24;
+  const length = String(item.value).length;
+  // About 8 characters fit across a phone tile at 28px: fewer at bigger sizes, more at smaller.
+  const fits = Math.floor((8 * 28) / base);
+  return length <= fits ? base : Math.max(15, Math.floor((base * fits) / length));
+};
+
 export function KpiStrip({ items, loading = false }: { items: KpiItem[]; loading?: boolean }) {
   const palette = usePaymentsPalette();
   const { isMobile } = useBreakpoint();
@@ -185,7 +194,7 @@ export function KpiStrip({ items, loading = false }: { items: KpiItem[]; loading
                 </>
               ) : (
                 <>
-                  <MoneyText style={{ color: palette.text, fontSize: isMobile && item.key === 'revenue' ? 28 : isMobile ? 20 : 24, letterSpacing: -0.4 }} numberOfLines={1}>
+                  <MoneyText style={{ color: palette.text, fontSize: kpiValueSize(item, isMobile), letterSpacing: -0.4 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {item.value}
                   </MoneyText>
                   <Text style={{ color: palette.faint, fontSize: HOME_BODY_SIZE }} numberOfLines={1}>

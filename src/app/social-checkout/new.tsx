@@ -13,7 +13,7 @@ import { supabaseSettings } from '@/lib/supabase/settings';
 import { supabaseData } from '@/lib/supabase/data';
 import { generateCheckoutCode } from '@/lib/generateCheckoutCode';
 import { buildSocialCheckoutUrl, getPaymentLinkOrigin } from '@/lib/tracking-url';
-import { formatCurrency, SOCIAL_CHECKOUT_EXPIRY_MS, type BankAccount, type SocialCheckoutDraft } from '@/lib/state/fyll-store';
+import useFyllStore, { formatCurrency, SOCIAL_CHECKOUT_EXPIRY_MS, type BankAccount, type Customer, type SocialCheckoutDraft } from '@/lib/state/fyll-store';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { bankAccountSnapshot } from '@/lib/bank-account-regions';
@@ -76,6 +76,9 @@ export default function NewSocialCheckoutScreen() {
   const [linkCopied, setLinkCopied] = useState<boolean>(false);
   const [messageCopied, setMessageCopied] = useState<boolean>(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  // Saved customers drop down under the name and number boxes: tap one to fill the bill in.
+  const customers = useFyllStore((s) => s.customers);
+  const [customerPickerFor, setCustomerPickerFor] = useState<'name' | 'phone' | null>(null);
 
   useEffect(() => {
     if (!businessId) return;
@@ -327,6 +330,55 @@ export default function NewSocialCheckoutScreen() {
   );
 
   const customerSummary = [customerName.trim(), customerPhone.trim()].filter(Boolean).join(' · ');
+  const digitsOnly = (value: string) => value.replace(/\D/g, '').replace(/^234/, '0');
+  const customerMatches = (() => {
+    if (!customerPickerFor) return [] as Customer[];
+    const named = customers.filter((c) => c.fullName?.trim());
+    const query = customerPickerFor === 'name' ? customerName.trim().toLowerCase() : digitsOnly(customerPhone);
+    const list = !query ? named : named.filter((c) => (
+      customerPickerFor === 'name'
+        ? c.fullName.toLowerCase().includes(query)
+        : digitsOnly(c.phone ?? '').includes(query)
+    ));
+    // Already picked: nothing left to suggest.
+    if (list.length === 1 && list[0].fullName.trim() === customerName.trim() && digitsOnly(list[0].phone ?? '') === digitsOnly(customerPhone)) return [];
+    return list.slice(0, 5);
+  })();
+  const pickCustomer = (customer: Customer) => {
+    Haptics.selectionAsync();
+    setNameTouched(true);
+    setCustomerName(customer.fullName.trim());
+    if (customer.phone?.trim()) { setPhoneTouched(true); setCustomerPhone(customer.phone.trim()); }
+    if (!deliveryTouched && deliveryMode === 'delivery' && !deliveryArea.trim() && customer.defaultAddress?.trim()) setDeliveryArea(customer.defaultAddress.trim());
+    setCustomerPickerFor(null);
+  };
+  // Blur fires before the tap on a suggestion lands (web), so close the list a moment later.
+  // Only closes the list it was opened for, so moving from name to number keeps it open.
+  const closePickerSoon = (field: 'name' | 'phone') => { setTimeout(() => setCustomerPickerFor((open) => (open === field ? null : open)), 180); };
+  const customerSuggestions = customerMatches.length > 0 ? (
+    <View accessibilityRole="menu" style={{ borderRadius: 14, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, overflow: 'hidden' }}>
+      <Text style={{ color: palette.faint, fontSize: 11.5, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4 }}>Your customers</Text>
+      {customerMatches.map((customer, index) => (
+        <Pressable
+          key={customer.id}
+          accessibilityRole="menuitem"
+          accessibilityLabel={`Use ${customer.fullName}`}
+          onPress={() => pickCustomer(customer)}
+          style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 14, paddingVertical: 8, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: palette.border, backgroundColor: isHovered(state) || state.pressed ? palette.cardHover : 'transparent' })}
+        >
+          <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.softFill }}>
+            <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>{customer.fullName.trim().charAt(0).toUpperCase()}</Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            <Text style={{ color: palette.text, fontSize: 14.5, fontWeight: '600' }} numberOfLines={1}>{customer.fullName.trim()}</Text>
+            {customer.phone?.trim() || customer.defaultAddress?.trim() ? (
+              <Text style={{ color: palette.muted, fontSize: 12.5 }} numberOfLines={1}>{[customer.phone?.trim(), customer.defaultAddress?.trim()].filter(Boolean).join(' · ')}</Text>
+            ) : null}
+          </View>
+        </Pressable>
+      ))}
+    </View>
+  ) : null;
   const customerSection = !showCustomerFields ? (
     <Pressable
       accessibilityRole="button"
@@ -345,9 +397,10 @@ export default function NewSocialCheckoutScreen() {
     <View style={{ gap: 10 }}>
       {sectionTitle('Customer', <Pressable accessibilityRole="button" onPress={() => setShowCustomerFields(false)} hitSlop={8}><Text style={{ color: palette.limeOnSurface, fontSize: 13.5, ...buttonLabelStyle }}>Done</Text></Pressable>)}
       <View style={{ flexDirection: isDesktop ? 'row' : 'column', gap: 8 }}>
-        <TextInput accessibilityLabel="Customer name" placeholder="Name" placeholderTextColor={palette.faint} value={customerName} onChangeText={(text) => { setNameTouched(true); setCustomerName(text); }} onFocus={() => setFocusedField('name')} onBlur={() => setFocusedField(null)} style={fieldStyle('name', { flex: isDesktop ? 1 : undefined })} selectionColor={palette.text} />
-        <TextInput accessibilityLabel="Customer WhatsApp number" placeholder="WhatsApp number" placeholderTextColor={palette.faint} value={customerPhone} onChangeText={(text) => { setPhoneTouched(true); setCustomerPhone(text); }} onFocus={() => setFocusedField('phone')} onBlur={() => setFocusedField(null)} keyboardType="phone-pad" style={fieldStyle('phone', { flex: isDesktop ? 1 : undefined })} selectionColor={palette.text} />
+        <TextInput accessibilityLabel="Customer name" placeholder="Name" placeholderTextColor={palette.faint} value={customerName} onChangeText={(text) => { setNameTouched(true); setCustomerName(text); setCustomerPickerFor('name'); }} onFocus={() => { setFocusedField('name'); setCustomerPickerFor('name'); }} onBlur={() => { setFocusedField(null); closePickerSoon('name'); }} style={fieldStyle('name', { flex: isDesktop ? 1 : undefined })} selectionColor={palette.text} />
+        <TextInput accessibilityLabel="Customer WhatsApp number" placeholder="WhatsApp number" placeholderTextColor={palette.faint} value={customerPhone} onChangeText={(text) => { setPhoneTouched(true); setCustomerPhone(text); setCustomerPickerFor('phone'); }} onFocus={() => { setFocusedField('phone'); setCustomerPickerFor('phone'); }} onBlur={() => { setFocusedField(null); closePickerSoon('phone'); }} keyboardType="phone-pad" style={fieldStyle('phone', { flex: isDesktop ? 1 : undefined })} selectionColor={palette.text} />
       </View>
+      {customerSuggestions}
     </View>
   );
 

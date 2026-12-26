@@ -107,6 +107,14 @@ export const pressFeedback = (state: PressableStateCallbackType) => ({ transform
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Account number size that fits on one line beside the Copy button: phones work it out from the card's real width.
+function accountNumberSize(text: string, phoneRoom: number | null, fallback: number) {
+  if (phoneRoom === null) return fallback;
+  const width = [...text].reduce((t, c) => t + (/\d/.test(c) ? 0.72 : /\s/.test(c) ? 0.35 : 0.75), 0); // generous, so it never wraps
+  const available = phoneRoom - 18 * 2 - 110 - 10; // card padding, Copy button, gap
+  return Math.max(14, Math.min(fallback, Math.floor(available / Math.max(width, 1))));
+}
+
 export function spaced(accountNumber: string): string {
   const digits = accountNumber.replace(/\s+/g, '');
   return /^\d{10}$/.test(digits) ? `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}` : accountNumber;
@@ -196,10 +204,10 @@ export function StoreBadge({ name, logo }: { name: string; logo: string | null }
   useEffect(() => setFailed(false), [logo]);
   const showLogo = Boolean(logo) && !failed;
   return (
-    <View style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 1.5, borderColor: C.hairline, backgroundColor: showLogo ? '#FFFFFF' : LIME, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <View style={{ width: 60, height: 60, borderRadius: 30, borderWidth: 1.5, borderColor: C.hairline, backgroundColor: showLogo ? '#FFFFFF' : LIME, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {showLogo
-        ? <Image source={{ uri: logo as string }} onError={() => setFailed(true)} resizeMode="contain" style={{ width: 64, height: 64 }} />
-        : <H style={{ color: ON_LIME, fontSize: 24, letterSpacing: -0.5 }}>{initials(name)}</H>}
+        ? <Image source={{ uri: logo as string }} onError={() => setFailed(true)} resizeMode="contain" style={{ width: 53, height: 53 }} />
+        : <H style={{ color: ON_LIME, fontSize: 20, letterSpacing: -0.5 }}>{initials(name)}</H>}
     </View>
   );
 }
@@ -211,8 +219,10 @@ export function usePayLayout() {
   const split = width >= 768;
   const roomy = width >= 1000;
   const side = roomy ? 360 : 290;
-  const pad = split ? (roomy ? 34 : 24) : width >= 360 ? 20 : 14;
-  return { width, split, roomy, side, pad, room: split ? side - pad * 2 : Math.min(width - 20, 440) - pad * 2 };
+  const pad = split ? (roomy ? 34 : 24) : width >= 360 ? 24 : 16;
+  // Phones keep 28px of page either side of the card (18 on very small screens), so nothing runs edge to edge.
+  const gutter = split ? 10 : width >= 360 ? 28 : 18;
+  return { width, split, roomy, side, pad, gutter, room: split ? side - pad * 2 : Math.min(width - gutter * 2, 420) - pad * 2 };
 }
 
 // The amount to pay, as big as fits on one line: up to 60 on web, 48 on phones. Widths are Public Sans 600 as a
@@ -224,7 +234,7 @@ function amountSize(text: string, max: number, room: number) {
 export function BigAmount({ label, center = false }: { label: string; center?: boolean }) {
   const C = useC();
   const L = usePayLayout();
-  const size = amountSize(label, L.split ? 60 : 48, L.room);
+  const size = amountSize(label, L.split ? 60 : 34, L.room);
   return (
     <H numberOfLines={1} style={{ color: C.ink, fontSize: size, lineHeight: Math.round(size * 1.1), letterSpacing: -size * 0.04, fontVariant: ['tabular-nums'], textAlign: center ? 'center' : 'left' }}>
       {label}
@@ -290,13 +300,13 @@ export function LimeButton({ label, enabled, busy = false, onPress }: { label: s
       disabled={!enabled}
       onPress={onPress}
       style={(state) => [
-        { height: 56, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: lit ? (enabled && isHovered(state) ? LIME_HOVER : LIME) : C.disabled },
+        { height: 52, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: lit ? (enabled && isHovered(state) ? LIME_HOVER : LIME) : C.disabled },
         enabled ? pressFeedback(state) : null,
         WEB_TRANSITION,
       ]}
     >
       {busy ? <ActivityIndicator size="small" color={ON_LIME} /> : null}
-      <B style={{ color: lit ? ON_LIME : C.disabledInk, fontSize: 16 }}>{label}</B>
+      <B style={{ color: lit ? ON_LIME : C.disabledInk, fontSize: 15.5 }}>{label}</B>
     </Pressable>
   );
 }
@@ -311,13 +321,13 @@ export function PillButton({ label, onPress, tone, icon }: { label: string; onPr
       accessibilityLabel={label}
       onPress={onPress}
       style={(state) => [
-        { height: 56, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: tone === 'grey' && isHovered(state) ? C.chipHover : bg, opacity: tone === 'solid' && isHovered(state) ? 0.92 : 1 },
+        { height: 52, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: tone === 'grey' && isHovered(state) ? C.chipHover : bg, opacity: tone === 'solid' && isHovered(state) ? 0.92 : 1 },
         pressFeedback(state),
         WEB_TRANSITION,
       ]}
     >
       {icon}
-      <B style={{ color: tone === 'solid' ? C.onSolid : C.ink, fontSize: 16 }}>{label}</B>
+      <B style={{ color: tone === 'solid' ? C.onSolid : C.ink, fontSize: 15.5 }}>{label}</B>
     </Pressable>
   );
 }
@@ -363,7 +373,9 @@ export function BankCard({
   const [main, ...extra] = fields;
   const number = main?.value ?? '';
   // The account number must never be cut off: long ones (IBANs) get smaller.
-  const digits = number.replace(/\s+/g, '').length > 14 ? (width < 390 ? 14 : 17) : roomy ? 36 : width < 360 ? 18 : width < 390 ? 21 : 25;
+  const L = usePayLayout();
+  const cap = number.replace(/\s+/g, '').length > 14 ? (width < 390 ? 14 : 17) : roomy ? 36 : 25;
+  const digits = accountNumberSize(spaced(number), L.split ? null : L.room + L.pad * 2, cap);
   return (
     <View style={{ borderRadius: roomy ? 26 : 22, padding: roomy ? 24 : 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.cardEdge, gap: 14 }}>
       {main ? (
@@ -377,7 +389,7 @@ export function BankCard({
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
               <T style={{ color: '#9D9E94', fontSize: 12, lineHeight: 17 }}>{main.label}</T>
-              <H selectable style={{ color: '#F4F4EF', fontSize: digits, lineHeight: digits + 7, letterSpacing: digits < 25 ? 0 : 0.3, fontVariant: ['tabular-nums'] }}>
+              <H selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: digits, lineHeight: digits + 7, letterSpacing: digits < 25 ? 0 : 0.3, fontVariant: ['tabular-nums'] }}>
                 {spaced(number)}
               </H>
               {bankAccount.accountName ? <T numberOfLines={2} style={{ color: '#B9BAB0', fontSize: 12, lineHeight: 17 }}>{bankAccount.accountName}</T> : null}
@@ -571,12 +583,13 @@ export function ConfirmStep({ state, n, title, detail, first = false }: { state:
 // their content (two-pane dialogs have a minimum height).
 export function PayFrame({ wide, children }: { wide: boolean; children: React.ReactNode }) {
   const C = useC();
+  const L = usePayLayout();
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: wide ? 24 : 10, paddingVertical: wide ? 24 : 14 }}
+          contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: wide ? 24 : L.gutter, paddingVertical: wide ? 24 : 20 }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -594,19 +607,19 @@ export function SingleSheet({ wide, left, badge, children, footer }: { wide: boo
   const L = usePayLayout();
   const withBadge = Boolean(badge) && !wide;
   return (
-    <View style={{ width: '100%', maxWidth: wide ? 460 : 440, gap: 12 }}>
+    <View style={{ width: '100%', maxWidth: wide ? 460 : 420, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, minHeight: left ? 40 : undefined }}>
         <View style={{ width: 40 }}>{left}</View>
         <View style={{ flex: 1, alignItems: 'center' }}><Lockup size={wide ? 15 : 16} /></View>
         <View style={{ width: 40 }} />
       </View>
-      {withBadge ? <View style={{ alignItems: 'center', marginTop: 10, marginBottom: -48, zIndex: 2 }}>{badge}</View> : null}
+      {withBadge ? <View style={{ alignItems: 'center', marginTop: 10, marginBottom: -42, zIndex: 2 }}>{badge}</View> : null}
       <View
         accessibilityRole={'dialog' as never}
         accessibilityLabel="Fyll Pay"
         style={[
           { width: '100%', borderRadius: 28, borderWidth: 1, borderColor: C.dialogEdge, backgroundColor: C.webMain, overflow: 'hidden', gap: 18 },
-          wide ? { padding: 24 } : { paddingHorizontal: L.pad, paddingTop: withBadge ? 50 : 22, paddingBottom: 20 },
+          wide ? { padding: 24 } : { paddingHorizontal: L.pad, paddingTop: withBadge ? 44 : 22, paddingBottom: 20 },
           Platform.OS === 'web' ? ({ boxShadow: '0 8px 28px rgba(30,30,30,0.05)' } as object) : DIALOG_SHADOW,
         ]}
       >

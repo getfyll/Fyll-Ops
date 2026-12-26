@@ -582,7 +582,8 @@ export default function SocialCheckoutDetailScreen() {
   }
 
   const effectiveStatus = getSocialCheckoutEffectiveStatus(draft);
-  const tone = STATUS_TONE[effectiveStatus];
+  const isVoided = effectiveStatus === 'verified' && Boolean(draft.voidedAt);
+  const tone = isVoided ? 'closed' : STATUS_TONE[effectiveStatus];
   const toneStyle = palette.tones[tone];
   const linkedOrder = draft.convertedOrderId ? orders.find((order) => order.id === draft.convertedOrderId) : undefined;
   const linkedOrderNumber = linkedOrder?.orderNumber ?? (draft.convertedOrderId ? 'Linked order' : undefined);
@@ -698,7 +699,7 @@ export default function SocialCheckoutDetailScreen() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: toneStyle.bg }}>
           <StatusIcon size={12} color={toneStyle.ink} strokeWidth={2.8} />
-          <Text style={{ color: toneStyle.ink, fontSize: fs(12.5), fontWeight: '600' }}>{STATUS_LABEL[effectiveStatus]}</Text>
+          <Text style={{ color: toneStyle.ink, fontSize: fs(12.5), fontWeight: '600' }}>{isVoided ? 'Voided, not in your totals' : STATUS_LABEL[effectiveStatus]}</Text>
         </View>
         <Text style={{ color: palette.faint, fontSize: fs(12.5) }}>{formatShortTimestamp(draft.createdAt)}</Text>
       </View>

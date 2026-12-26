@@ -553,7 +553,7 @@ function UpdateNotificationRow({ compact, onOpen }: { compact: boolean; onOpen: 
           {isUpdate ? 'New update available' : `What’s new in ${release.version}`}
         </Text>
         <Text style={{ color: colors.text.muted, fontSize: 12, marginTop: 2 }} numberOfLines={2}>
-          {isUpdate ? 'Tap to see what’s new and refresh.' : release.features.map((f) => f.title).join(' · ')}
+          {isUpdate ? 'Tap to see what’s new and refresh.' : release.features.map((f) => f.title || f.body).join(' · ')}
         </Text>
         {timeAgo ? <Text style={{ color: colors.text.muted, fontSize: 11, marginTop: 4 }}>{timeAgo}</Text> : null}
       </View>
@@ -1741,11 +1741,12 @@ function DashboardScreen() {
     };
     (homePaymentsQuery.data ?? []).forEach((payment) => {
       const status = String(payment.status ?? '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+      if ((payment as { voidedAt?: string }).voidedAt) return; // voided: a test or a mistake, never money in
       if (['verified', 'confirmed', 'payment confirmed', 'paid'].includes(status)) add(Number(payment.amount), payment.updatedAt ?? payment.createdAt);
       if (['proof submitted', 'submitted'].includes(status)) awaiting += 1;
     });
     (socialCheckoutDraftsQuery.data ?? []).forEach((draft) => {
-      if (getSocialCheckoutEffectiveStatus(draft) === 'verified') add(Number(draft.amount), draft.reviewedAt ?? draft.updatedAt);
+      if (getSocialCheckoutEffectiveStatus(draft) === 'verified' && !draft.voidedAt) add(Number(draft.amount), draft.reviewedAt ?? draft.updatedAt);
     });
     return { today, week, awaiting };
   }, [homePaymentsQuery.data, pendingPaymentCount, socialCheckoutDraftsQuery.data]);

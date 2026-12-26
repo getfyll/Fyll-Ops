@@ -43,7 +43,7 @@ const ERROR_COPY: Record<FyllPaySubmitError | 'upload' | 'unknown', string> = {
   invalid_amount: 'Enter the amount you sent.',
   invalid_name: 'Enter your name so the business knows who paid.',
   invalid_phone: 'Enter a phone number the business can reach you on.',
-  invalid_email: 'Check your email address, or leave it empty.',
+  invalid_email: 'Check your email address.',
   invalid_receipt: 'Upload your receipt again and try once more.',
   duplicate: 'Something went wrong. Please try again.',
   rate_limited: 'This business is receiving a lot of payments right now. Please wait a few minutes and try again.',
@@ -128,7 +128,8 @@ export default function FyllPayPublicScreen() {
 
   const amount = fixedAmount ?? Number(amountText.replace(/[^0-9.]/g, ''));
   const amountValid = Number.isFinite(amount) && amount > 0;
-  const emailValid = email.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  // Email is required: it's where the receipt and payment updates go.
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const canSubmit = amountValid && name.trim().length > 1 && phone.replace(/\D/g, '').length >= 7 && emailValid && !!proofUri;
 
   const submit = useMutation({
@@ -271,8 +272,8 @@ export default function FyllPayPublicScreen() {
         <Field label="Phone number">
           <FocusInput value={phone} onChangeText={setPhone} placeholder="0803 000 0000" placeholderTextColor={C.faint} keyboardType="phone-pad" autoComplete="tel" accessibilityLabel="Phone number" style={[inputStyle, noOutline]} />
         </Field>
-        <Field label="Email (optional)">
-          <FocusInput value={email} onChangeText={setEmail} placeholder="you@email.com" placeholderTextColor={C.faint} keyboardType="email-address" autoCapitalize="none" autoComplete="email" accessibilityLabel="Email, optional" style={[inputStyle, noOutline]} />
+        <Field label="Email">
+          <FocusInput value={email} onChangeText={setEmail} placeholder="you@email.com" placeholderTextColor={C.faint} keyboardType="email-address" autoCapitalize="none" autoComplete="email" accessibilityLabel="Email" style={[inputStyle, noOutline]} />
         </Field>
 
         <Pressable

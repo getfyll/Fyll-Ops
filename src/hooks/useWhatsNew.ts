@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { closeInAccount, isClosedInAccount } from '@/lib/dismissed-notices';
 import { storage } from '@/lib/storage';
 import useWhatsNewStore from '@/lib/state/whats-new-store';
-import { CURRENT_RELEASE, compareVersions, type Release } from '@/lib/release-notes';
+import { CURRENT_RELEASE, compareVersions, normalizeRelease, type Release } from '@/lib/release-notes';
 
 // v2: the first release is shown to everyone once, so earlier silent records are ignored.
 const LAST_SEEN_KEY = 'fyll_last_seen_version_v2';
@@ -90,7 +90,7 @@ export function useWhatsNew(enabled: boolean) {
         const latest = data.releases?.[0];
         if (cancelled || !latest?.version) return;
         if (compareVersions(latest.version, CURRENT_RELEASE.version) > 0) {
-          setState({ mode: 'update', release: latest });
+          setState({ mode: 'update', release: normalizeRelease(latest) });
         }
       } catch {
         // Offline or no file (local dev): skip quietly.

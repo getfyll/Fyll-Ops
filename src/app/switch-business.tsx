@@ -45,7 +45,8 @@ export default function SwitchBusinessScreen() {
 
   // Free Fyll Lite is one business: no adding or claiming another. Someone who already has other businesses saved
   // on this device can still move between them; everyone else goes back.
-  const { isLiteLocked } = useBusinessSettings();
+  const { isLite, isLiteLocked: liteLocked } = useBusinessSettings();
+  const isLiteLocked = isLite || liteLocked;
   const hasOtherSaved = businesses.some((b) => !(b.businessId === businessId && b.userId === userId));
   useEffect(() => {
     if (isLiteLocked && isPrimaryQuery.isSuccess && !isPrimary && !hasOtherSaved) router.replace(returnRoute as never);

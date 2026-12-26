@@ -14,6 +14,7 @@ export function buildLiteBillRows(drafts: SocialCheckoutDraft[], orders: Order[]
       createdAtMs: new Date(draft.createdAt).getTime() || 0,
     };
     if (status === 'payment_submitted') return { ...base, detail: 'Receipt added, check your bank', label: 'To check', tone: 'review', needsAction: true };
+    if (status === 'verified' && draft.voidedAt) return { ...base, detail: 'Voided, not counted in your totals', label: 'Voided', tone: 'closed', needsAction: false };
     if (status === 'verified') {
       if (!draft.convertedOrderId) return { ...base, detail: 'Paid, make the order', label: 'To do', tone: 'purple', needsAction: true };
       const finished = /deliver|complete|collect|cancel|refund/i.test(order?.status ?? '') && !/out for delivery|delivery confirmation/i.test(order?.status ?? '');
@@ -31,7 +32,7 @@ export function buildLiteBillRows(drafts: SocialCheckoutDraft[], orders: Order[]
 export function sumReceivedThisWeek(drafts: SocialCheckoutDraft[], now = new Date()): number {
   const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).getTime();
   return drafts.reduce((sum, draft) => {
-    if (draft.status !== 'verified') return sum;
+    if (draft.status !== 'verified' || draft.voidedAt) return sum;
     const receivedAt = new Date(draft.reviewedAt ?? draft.updatedAt).getTime();
     return receivedAt >= monday ? sum + (Number(draft.amount) || 0) : sum;
   }, 0);

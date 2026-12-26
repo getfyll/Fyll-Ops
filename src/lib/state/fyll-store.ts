@@ -349,6 +349,9 @@ export interface SocialCheckoutResolvedItem {
   quantity: number;
 }
 
+/** A voided payment stays on record but never counts towards money in. */
+export const isPaymentVoided = (payment: { voidedAt?: string | null } | null | undefined): boolean => Boolean(payment?.voidedAt);
+
 export interface SocialCheckoutDraft {
   id: string; // == the shareable link code
   businessId: string;
@@ -379,6 +382,9 @@ export interface SocialCheckoutDraft {
   reviewedBy?: string;
   reviewedAt?: string;
   convertedOrderId?: string;
+  // Set when someone voids a verified payment (a test, or a mistake): it stays on record but is left out of every total.
+  voidedAt?: string;
+  voidedBy?: string;
   paymentSubmittedEmailSentAt?: string;
   paymentConfirmedEmailSentAt?: string;
   paymentRejectedEmailSentAt?: string;

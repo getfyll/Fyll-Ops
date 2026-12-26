@@ -10,6 +10,7 @@ import { MilestoneReplay } from '@/components/milestones/MilestoneReplay';
 import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import useFyllStore, { formatCurrency, type DeletedItem, type ThemeMode } from '@/lib/state/fyll-store';
+import { useBusinessSwitcherStore } from '@/lib/state/business-switcher-store';
 import useAuthStore, { ROLE_PERMISSIONS } from '@/lib/state/auth-store';
 import { useResolvedThemeMode, useThemeColors } from '@/lib/theme';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -615,7 +616,7 @@ export default function SettingsScreen() {
   const appVersion = CURRENT_RELEASE.version;
   const appBuild = Application.nativeBuildVersion;
   const appVersionLabel = appBuild ? `Version ${appVersion} · Build ${appBuild}` : `Version ${appVersion}`;
-  const { businessName, businessSlug, featureAccess, pickupSettings, isLite, isLiteLocked } = useBusinessSettings();
+  const { businessName, businessSlug, featureAccess, pickupSettings, isLite } = useBusinessSettings();
   const isServices = useIsServices();
   const { setup: servicesSetup } = useServicesSetup();
   const { section: sectionParam, menu: menuParam, panel: panelParam } = useLocalSearchParams<{ section?: SettingsSection; menu?: WebSettingsMenuKey; panel?: string }>();
@@ -655,6 +656,8 @@ export default function SettingsScreen() {
   const resolvedThemeMode = useResolvedThemeMode();
   const setThemeMode = useFyllStore((s) => s.setThemeMode);
   const businessId = useAuthStore((s) => s.businessId);
+  const currentUserIdForSwitch = useAuthStore((s) => s.currentUser?.id);
+  const savedBusinesses = useBusinessSwitcherStore((s) => s.businesses);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [sectionSaveStatus, setSectionSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
@@ -5836,15 +5839,17 @@ export default function SettingsScreen() {
   }
 
   if (isLite && !(isWebDesktop && normalizedPanelParam)) {
+    const liteHasOtherBusinesses = savedBusinesses.some((b) => !(b.businessId === businessId && b.userId === currentUserIdForSwitch));
     return (
       <LiteMore
         rows={[
           { key: 'business', title: 'Your business', detail: 'Name, logo and WhatsApp number', Icon: Building2, onPress: () => openSettingsPanel('business-settings', '/business-settings?from=settings') },
           { key: 'bank', title: 'Bank accounts', detail: 'Where customers pay you', Icon: Landmark, onPress: () => openSettingsPanel('payment-accounts', { pathname: '/payment-accounts', params: { from: 'settings' } }) },
           { key: 'products', title: 'Products', detail: 'What you sell, saved from your bills', Icon: Package, onPress: () => router.push('/lite-products' as never) },
-          ...(userRole === 'admin' && !isLiteLocked ? [{ key: 'business-console', title: 'Fyll Business console', detail: 'Manage all your businesses at business.fyll.app', Icon: ExternalLink, onPress: openBusinessConsole }] : []),
           { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
-          ...(isLiteLocked ? [] : [{ key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') }]),
+          // Fyll Lite is one business: no business console and no adding another. Someone who already has more than
+          // one business saved can still move between them.
+          ...(liteHasOtherBusinesses ? [{ key: 'switch', title: 'Switch business', detail: 'Move between your businesses', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') }] : []),
           { key: 'log-out', title: 'Log out', detail: 'Sign out of this device', Icon: LogOut, onPress: handleLogout },
         ]}
       />

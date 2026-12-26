@@ -558,7 +558,10 @@ export default function PublicSocialCheckoutScreen() {
       />
       <PayInput label="Delivery address" value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="House number, street, area" autoComplete="street-address" />
       <View ref={stateRowRef} collapsable={false}>
-        {pair(stateField, <PayInput label="Postcode" value={deliveryPostcode} onChangeText={setDeliveryPostcode} placeholder="Optional" autoComplete="postal-code" />)}
+        {/* Phones: State and Postcode each get the full width, so the state name never gets squeezed. */}
+        {wide
+          ? pair(stateField, <PayInput label="Postcode" value={deliveryPostcode} onChangeText={setDeliveryPostcode} placeholder="Optional" autoComplete="postal-code" />)
+          : <>{stateField}<PayInput label="Postcode" value={deliveryPostcode} onChangeText={setDeliveryPostcode} placeholder="Optional" autoComplete="postal-code" /></>}
       </View>
       {statePicker}
     </View>
