@@ -1,20 +1,105 @@
 {
   "releases": [
     {
-      "version": "2.17.1",
-      "date": "2026-12-27T21:00:00Z",
+      "version": "2.17.7",
+      "date": "2026-12-27T22:00:00Z",
       "features": [],
       "fixes": [
-        "Your customers' payment page fits phones better: a smaller logo and amount, more space at the sides, and the State and Postcode boxes each get the full width.",
         "If a business owner turns a business off from business.fyll.app, the team now sees that it was the owner, and the owner gets a button to turn it back on."
+      ]
+    },
+    {
+      "version": "2.17.6",
+      "date": "2026-12-27T19:00:00Z",
+      "features": [],
+      "fixes": [
+        "The bank card on the payment page is cleaner: just the bank name above the account number."
+      ]
+    },
+    {
+      "version": "2.17.5",
+      "date": "2026-12-27T18:00:00Z",
+      "features": [],
+      "fixes": [
+        "The payment page on phones gives its cards more room, and the transfer amount and bank name are the same size."
+      ]
+    },
+    {
+      "version": "2.17.4",
+      "date": "2026-12-27T17:00:00Z",
+      "features": [],
+      "fixes": [
+        "The account number and narration reference on the payment page are easier to read, with even letter spacing."
+      ]
+    },
+    {
+      "version": "2.17.3",
+      "date": "2026-12-27T15:00:00Z",
+      "features": [
+        {
+          "icon": "sparkles",
+          "title": "Void from the payment page",
+          "body": "Open a verified payment and tap the ⋯ menu to void it. Paid quotes and invoices can be voided too, so test payments leave your totals. You can always undo it."
+        }
+      ],
+      "fixes": []
+    },
+    {
+      "version": "2.17.2",
+      "date": "2026-12-27T12:00:00Z",
+      "features": [
+        {
+          "icon": "zap",
+          "title": "Saved customers skip the form",
+          "body": "Pick a saved customer on a new bill and their address goes into Delivery. Their email and address go with the bill too, so they just check them and pay."
+        }
+      ],
+      "fixes": [
+        "The payment page is tidier on phones: the account number shows in full and matches the amount, Your details sits centred with even spacing, and the form fields are evenly spaced.",
+        "Settings → All features is simpler on phones: a plain heading and more room."
+      ]
+    },
+    {
+      "version": "2.17.1",
+      "date": "2026-12-26T10:00:00Z",
+      "features": [
+        {
+          "icon": "zap",
+          "title": "Pick a saved customer",
+          "body": "On a new bill, tap the name or number and your customers drop down. Tap one to fill in their name, number and delivery area."
+        },
+        {
+          "icon": "sparkles",
+          "title": "Void a payment",
+          "body": "Test payment or a mistake? Open the ⋮ menu on a verified payment and tap Void payment. It stays on record as Voided but leaves your totals, and you can undo it."
+        },
+        {
+          "icon": "package",
+          "title": "Cancel an order in Fyll Lite",
+          "body": "Cancel order now sits with the other actions on an order, while it's getting ready or on the way."
+        }
+      ],
+      "fixes": [
+        "What's new shows every update again. Some new features were showing as empty rows.",
+        "Fyll Lite is one business: Settings no longer shows the business console or Add a business.",
+        "Big revenue amounts on Home now shrink to fit instead of being cut off.",
+        "On the payment page, email is now required, State takes the full width on phones, and the account number stays on one line."
       ]
     },
     {
       "version": "2.17.0",
       "date": "2026-12-25T21:00:00Z",
       "features": [
-        "On your phone, a customer's page now has a ⋮ button at the top with Edit customer and Delete customer, so the page ends with their details, not big buttons.",
-        "When a customer accepts a quote, they now pay on the same Fyll Pay page as your payment links: transfer, upload the receipt, and you get told."
+        {
+          "icon": "home",
+          "title": "Tidier customer page",
+          "body": "On your phone, a customer's page now has a ⋮ button at the top with Edit customer and Delete customer, so the page ends with their details, not big buttons."
+        },
+        {
+          "icon": "zap",
+          "title": "Quotes paid on Fyll Pay",
+          "body": "When a customer accepts a quote, they now pay on the same Fyll Pay page as your payment links: transfer, upload the receipt, and you get told."
+        }
       ],
       "fixes": []
     },
@@ -46,7 +131,11 @@
       "version": "2.16.0",
       "date": "2026-12-22T14:00:00Z",
       "features": [
-        "Delivered orders have a new Review section. Send the customer a review link on WhatsApp or copy it, and see when they've reviewed and what they rated."
+        {
+          "icon": "sparkles",
+          "title": "Reviews on delivered orders",
+          "body": "Delivered orders have a new Review section. Send the customer a review link on WhatsApp or copy it, and see when they've reviewed and what they rated."
+        }
       ],
       "fixes": []
     },

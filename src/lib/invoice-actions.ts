@@ -112,8 +112,21 @@ export function useInvoiceActions(invoice: Quote | undefined) {
     activity: { text: 'Invoice cancelled', tone: 'bad' },
   }, () => after?.());
 
+  /** Sets a paid invoice aside (a test or a mistake): it stays on record but leaves every total. Undo puts it back. */
+  const setVoided = (voided: boolean, after?: () => void) => run({
+    change: (current) => {
+      if (voided) {
+        if (current.voidedAt || !(current.depositPaidAt || current.paidAt || ['deposit_paid', 'paid', 'order_created'].includes(current.status))) return null;
+        return { voidedAt: new Date().toISOString(), voidedBy: staff, updatedAt: new Date().toISOString() };
+      }
+      if (!current.voidedAt) return null;
+      return { voidedAt: undefined, voidedBy: undefined, updatedAt: new Date().toISOString() };
+    },
+    activity: voided ? { text: 'Payment voided. Left out of your totals', tone: 'bad' } : { text: 'Void undone. Back in your totals', tone: 'neutral' },
+  }, () => after?.());
+
   /** Notes that it was sent, so the list can tell "Not sent" from "Not paid yet". */
   const noteSent = (text: string) => run({ change: () => ({}), activity: { text } }, undefined, true);
 
-  return { confirmDeposit, rejectReceipt, balanceReceived, paidInFull, cancel, noteSent, busy: change.isPending, problem };
+  return { confirmDeposit, rejectReceipt, balanceReceived, paidInFull, cancel, setVoided, noteSent, busy: change.isPending, problem };
 }

@@ -101,7 +101,12 @@ export interface Quote {
   /** Every payment, oldest first. Older invoices have none saved: read the money from status then. */
   payments?: InvoicePayment[];
   activity?: QuoteActivity[];
+  /** A paid quote or invoice set aside (a test, a mistake): it stays on record but leaves every total. */
+  voidedAt?: string;
+  voidedBy?: string;
 }
+
+export const isQuoteVoided = (quote: { voidedAt?: string | null }) => Boolean(quote.voidedAt);
 
 export const QUOTE_DEPOSIT_OPTIONS = [30, 40, 50, 100] as const;
 export const DEFAULT_QUOTE_VALID_DAYS = 14;

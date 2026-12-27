@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CalendarDays, Check, ChevronRight, MessageCircle, Phone, Plus, Share2, Truck, User, type LucideIcon } from 'lucide-react-native';
+import { CalendarDays, Check, ChevronRight, MessageCircle, Phone, Plus, Share2, Truck, User, XCircle, type LucideIcon } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
 import { ActivityCard } from '@/components/ActivityCard';
@@ -97,16 +97,16 @@ export function LiteOrder() {
     : step === 'out-for-delivery' ? `On the way to ${who}`
     : `${firstName ? `${firstName}, ready` : 'Ready'} by ${formatReadyDate(eta)}`;
 
-  const actionRow = (key: string, Icon: LucideIcon, label: string, detail: string, onPress: () => void, first = false) => (
+  const actionRow = (key: string, Icon: LucideIcon, label: string, detail: string, onPress: () => void, first = false, danger = false) => (
     <Pressable
       key={key}
       accessibilityRole="button"
       onPress={onPress}
       style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: first ? 0 : 1, borderTopColor: palette.hairline, backgroundColor: isHovered(state) || state.pressed ? palette.cardHover : 'transparent' })}
     >
-      <Icon size={20} color={palette.limeOnSurface} strokeWidth={2} />
+      <Icon size={20} color={danger ? palette.danger : palette.limeOnSurface} strokeWidth={2} />
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }}>{label}</Text>
+        <Text style={{ color: danger ? palette.danger : palette.text, fontSize: 15, fontWeight: '600' }}>{label}</Text>
         <Text style={{ color: palette.muted, fontSize: 13 }} numberOfLines={1}>{detail}</Text>
       </View>
       <ChevronRight size={18} color={palette.faint} strokeWidth={2.2} />
@@ -129,6 +129,16 @@ export function LiteOrder() {
       <Text style={[bold ? strong : { fontSize: strong.fontSize }, { color: palette.text, fontVariant: ['tabular-nums'] }]}>{formatMoney(amount)}</Text>
     </View>
   );
+
+  const cancelThisOrder = () => confirmAction('Cancel this order?', 'The tracking page will say it was cancelled. Fyll does not send any money back, so refund the customer from your bank.', 'Cancel order', () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    Promise.resolve(cancelOrder(order.id, businessId, staffName)).catch(() => {
+      const message = 'Could not cancel the order. Check your connection and try again.';
+      if (Platform.OS === 'web') window.alert(message);
+      else Alert.alert('Not cancelled', message);
+    });
+  });
+  const cancelRow = actionRow('cancel', XCircle, 'Cancel order', 'The tracking page will say it was cancelled', cancelThisOrder, false, true);
 
   const nextStepButton = step === 'cancelled' || isChangingDate ? null
     : step === 'processing' ? limeButton("It's on the way", Truck, () => moveTo('out-for-delivery'))
@@ -168,12 +178,14 @@ export function LiteOrder() {
                 </View>
               ) : null}
               {actionRow('track', Share2, 'Send the tracking link', 'Opens WhatsApp with the message ready', () => { void openWhatsApp(order.customerPhone, buildOrderTrackingMessage(order, business)); })}
+              {cancelRow}
             </View>
           ) : null}
 
           {step === 'out-for-delivery' ? (
             <View style={cardStyle}>
               {actionRow('onway', MessageCircle, `Tell ${who} it is on the way`, 'Opens WhatsApp with the tracking link', () => { void openWhatsApp(order.customerPhone, buildOnTheWayMessage(order, business)); }, true)}
+              {cancelRow}
             </View>
           ) : null}
 
@@ -221,21 +233,6 @@ export function LiteOrder() {
             {stepIndex > 0 ? (
               <Pressable accessibilityRole="button" onPress={() => moveTo(LITE_STEPS[stepIndex - 1].key)} style={{ minHeight: 44, justifyContent: 'center' }}>
                 <Text style={{ color: palette.muted, fontSize: 14, fontWeight: '600' }}>Go back a step</Text>
-              </Pressable>
-            ) : null}
-            {step === 'processing' || step === 'out-for-delivery' ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => confirmAction('Cancel this order?', 'The tracking page will say it was cancelled. Fyll does not send any money back, so refund the customer from your bank.', 'Cancel order', () => {
-                  Promise.resolve(cancelOrder(order.id, businessId, staffName)).catch(() => {
-                    const message = 'Could not cancel the order. Check your connection and try again.';
-                    if (Platform.OS === 'web') window.alert(message);
-                    else Alert.alert('Not cancelled', message);
-                  });
-                })}
-                style={{ minHeight: 44, justifyContent: 'center' }}
-              >
-                <Text style={{ color: palette.danger, fontSize: 14, fontWeight: '600' }}>Cancel this order</Text>
               </Pressable>
             ) : null}
           </View>

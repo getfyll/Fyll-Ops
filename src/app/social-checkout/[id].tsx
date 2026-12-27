@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Pressable, Image, Modal, ActivityIndicator, Platform, Alert, TextInput, Linking, type PressableStateCallbackType } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { AlertTriangle, Check, ChevronRight, Clock, Copy, ExternalLink, FileText, Landmark, Link2, Mail, MapPin, MessageCircle, MoreHorizontal, Package, Pencil, Phone, Power, Save, Trash2, X } from 'lucide-react-native';
+import { AlertTriangle, Ban, Check, ChevronRight, Clock, Copy, ExternalLink, FileText, Landmark, Link2, Mail, MapPin, MessageCircle, MoreHorizontal, Package, Pencil, Phone, Power, Save, Trash2, X } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
@@ -539,6 +539,36 @@ export default function SocialCheckoutDetailScreen() {
     }
   };
 
+  // A verified payment that was a test or a mistake: kept on record, left out of every total. Undo puts it back.
+  const [isVoiding, setIsVoiding] = useState<boolean>(false);
+  const performToggleVoid = async () => {
+    if (!draft || !businessId || isVoiding) return;
+    setIsVoiding(true);
+    const now = new Date().toISOString();
+    const updatedDraft: SocialCheckoutDraft = { ...draft, updatedAt: now };
+    if (draft.voidedAt) { delete updatedDraft.voidedAt; delete updatedDraft.voidedBy; } else { updatedDraft.voidedAt = now; updatedDraft.voidedBy = currentUser?.name; }
+    try {
+      await supabaseData.upsertCollection('social_checkouts', businessId, [updatedDraft]);
+      await refreshPaymentQueries();
+      setDraft(updatedDraft);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      Alert.alert('Could not update the payment', 'Please check your connection and try again.');
+    } finally {
+      setIsVoiding(false);
+    }
+  };
+  const handleToggleVoid = () => {
+    if (!draft) return;
+    if (draft.voidedAt) { void performToggleVoid(); return; }
+    confirmDestructiveAction(
+      'Void this payment?',
+      `It stays in your list as Voided but no longer counts in your totals. You can undo this.${draft.convertedOrderId ? ' It made an order: cancel that order too if it should leave your sales.' : ''}`,
+      'Void payment',
+      () => { void performToggleVoid(); }
+    );
+  };
+
   const handleDeleteLink = () => {
     if (!isAdmin) {
       Alert.alert('Admin access required', 'Only admins can delete payment links.');
@@ -582,7 +612,8 @@ export default function SocialCheckoutDetailScreen() {
   }
 
   const effectiveStatus = getSocialCheckoutEffectiveStatus(draft);
-  const tone = STATUS_TONE[effectiveStatus];
+  const isVoided = effectiveStatus === 'verified' && Boolean(draft.voidedAt);
+  const tone = isVoided ? 'closed' : STATUS_TONE[effectiveStatus];
   const toneStyle = palette.tones[tone];
   const linkedOrder = draft.convertedOrderId ? orders.find((order) => order.id === draft.convertedOrderId) : undefined;
   const linkedOrderNumber = linkedOrder?.orderNumber ?? (draft.convertedOrderId ? 'Linked order' : undefined);
@@ -698,7 +729,7 @@ export default function SocialCheckoutDetailScreen() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: toneStyle.bg }}>
           <StatusIcon size={12} color={toneStyle.ink} strokeWidth={2.8} />
-          <Text style={{ color: toneStyle.ink, fontSize: fs(12.5), fontWeight: '600' }}>{STATUS_LABEL[effectiveStatus]}</Text>
+          <Text style={{ color: toneStyle.ink, fontSize: fs(12.5), fontWeight: '600' }}>{isVoided ? 'Voided, not in your totals' : STATUS_LABEL[effectiveStatus]}</Text>
         </View>
         <Text style={{ color: palette.faint, fontSize: fs(12.5) }}>{formatShortTimestamp(draft.createdAt)}</Text>
       </View>
@@ -1220,6 +1251,7 @@ export default function SocialCheckoutDetailScreen() {
     canEditLink && !isEditing ? { key: 'edit', label: 'Edit link', icon: Pencil, onPress: handleStartEdit } : null,
     draft.convertedOrderId ? { key: 'open-order', label: 'Open linked order', icon: ExternalLink, onPress: openLinkedOrder } : null,
     draft.status === 'awaiting_payment' && !isLite ? { key: 'mark-received', label: 'Mark as received', icon: Check, onPress: handleMarkReceived } : null,
+    isAdmin && effectiveStatus === 'verified' ? { key: 'void', label: draft.voidedAt ? 'Undo void' : 'Void payment', icon: Ban, onPress: handleToggleVoid, tone: draft.voidedAt ? undefined : 'warn' as const } : null,
     canDeactivateLink ? { key: 'deactivate', label: 'Deactivate link', icon: Power, onPress: handleDeactivateLink, tone: 'warn' as const } : null,
     isAdmin ? { key: 'delete', label: 'Delete link', icon: Trash2, onPress: handleDeleteLink, tone: 'danger' as const } : null,
   ].filter((action): action is { key: string; label: string; icon: typeof Copy; onPress: () => void; tone?: 'warn' | 'danger' } => Boolean(action));

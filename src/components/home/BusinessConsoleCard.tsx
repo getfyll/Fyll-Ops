@@ -24,10 +24,10 @@ export const openBusinessConsole = () => {
 // Never shown on free Fyll Lite: one business, no business console, until Fyll switches Fyll Ops on.
 export function BusinessConsoleCard() {
   const palette = usePaymentsPalette();
-  const { isLiteLocked } = useBusinessSettings();
+  const { isLite, isLiteLocked } = useBusinessSettings();
   const userId = useAuthStore((s) => s.currentUser?.id ?? '');
   const role = useAuthStore((s) => s.currentUser?.role ?? null);
-  const isAdmin = role === 'admin' && !isLiteLocked;
+  const isAdmin = role === 'admin' && !isLite && !isLiteLocked; // Fyll Lite is one business: no console
   const legacyKey = `${DISMISS_KEY}:${userId}`;
   const notice = useDismissedNotice(isAdmin && userId ? 'console' : null, async () => (await AsyncStorage.getItem(legacyKey)) === '1');
 

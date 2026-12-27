@@ -117,12 +117,20 @@ export function FeaturesSettings({ onConfigure }: { onConfigure: (feature: Featu
 
   return (
     <View style={{ gap: wide ? 18 : 16 }}>
-      <View style={{ position: 'relative', overflow: 'hidden', minHeight: wide ? 138 : undefined, borderRadius: 26, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.inset, padding: wide ? 24 : 20, justifyContent: 'center' }}>
-        <View style={{ position: 'absolute', top: 0, left: 28, right: 28, height: 3, backgroundColor: FYLL_LIME }} />
-        <Text style={{ color: palette.faint, fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 1.15, textTransform: 'uppercase' }}>Workspace tools</Text>
-        <MoneyText style={{ color: palette.text, fontSize: wide ? 28 : 24, lineHeight: wide ? 34 : 29, marginTop: 2 }}>Features</MoneyText>
-        <Text style={{ color: palette.faint, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>Turn tools on or off for your team, and see how each one is set up.</Text>
-      </View>
+      {wide ? (
+        <View style={{ position: 'relative', overflow: 'hidden', minHeight: 138, borderRadius: 26, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.inset, padding: 24, justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', top: 0, left: 28, right: 28, height: 3, backgroundColor: FYLL_LIME }} />
+          <Text style={{ color: palette.faint, fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 1.15, textTransform: 'uppercase' }}>Workspace tools</Text>
+          <MoneyText style={{ color: palette.text, fontSize: 28, lineHeight: 34, marginTop: 2 }}>Features</MoneyText>
+          <Text style={{ color: palette.faint, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>Turn tools on or off for your team, and see how each one is set up.</Text>
+        </View>
+      ) : (
+        // Phones: a plain heading, no styled hero.
+        <View style={{ gap: 4 }}>
+          <Text style={{ color: palette.text, fontSize: 22, lineHeight: 28, fontWeight: '600', letterSpacing: -0.3 }}>Features</Text>
+          <Text style={{ color: palette.faint, fontSize: 13, lineHeight: 19 }}>Turn tools on or off for your team, and see how each one is set up.</Text>
+        </View>
+      )}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 2 }}>
         <Text style={{ color: palette.muted, fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.75, textTransform: 'uppercase' }}>Available features</Text>
@@ -143,14 +151,15 @@ export function FeaturesSettings({ onConfigure }: { onConfigure: (feature: Featu
         </View>
       ) : null}
 
-      <View style={{ borderRadius: 26, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, overflow: 'hidden' }}>
+      {/* Phones: rows sit on the page itself with hairlines between them, no card around them. */}
+      <View style={wide ? { borderRadius: 26, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, overflow: 'hidden' } : { borderTopWidth: 1, borderBottomWidth: 1, borderColor: palette.hairline }}>
         {rows.map((row, index) => {
           const Icon = row.Icon;
           const canFlip = isAdmin && row.platformOn;
           return (
             <View
               key={row.key}
-              style={{ paddingHorizontal: wide ? 22 : 16, paddingVertical: wide ? 14 : 16, borderBottomWidth: index < rows.length - 1 ? 1 : 0, borderBottomColor: palette.hairline, opacity: row.platformOn ? (row.on ? 1 : 0.75) : 0.55 }}
+              style={{ paddingHorizontal: wide ? 22 : 0, paddingVertical: wide ? 14 : 16, borderBottomWidth: index < rows.length - 1 ? 1 : 0, borderBottomColor: palette.hairline, opacity: row.platformOn ? (row.on ? 1 : 0.75) : 0.55 }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: wide ? 16 : 12 }}>
                 <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: palette.nudgeBg, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -180,7 +189,7 @@ export function FeaturesSettings({ onConfigure }: { onConfigure: (feature: Featu
         })}
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16, paddingHorizontal: wide ? 20 : 16, borderRadius: 22, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.outline, backgroundColor: palette.softFill }}>
+      <View style={wide ? { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16, paddingHorizontal: 20, borderRadius: 22, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.outline, backgroundColor: palette.softFill } : { flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
         <Info size={18} color={palette.limeOnSurface} strokeWidth={2} />
         <Text style={{ flex: 1, color: palette.textSoft, fontSize: wide ? 13.5 : 12, lineHeight: wide ? 20 : 18 }}>
           Customers now has its own place in the main menu. Importing contacts lives in Data → Import & export.

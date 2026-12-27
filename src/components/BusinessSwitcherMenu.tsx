@@ -30,7 +30,8 @@ export function BusinessSwitcherMenu({ businessName, modeName, isCollapsed, onLo
   const userId = useAuthStore((s) => s.currentUser?.id);
   const userName = useAuthStore((s) => s.currentUser?.name ?? '');
   const saved = useBusinessSwitcherStore((s) => s.businesses);
-  const { isLiteLocked } = useBusinessSettings();
+  const { isLite, isLiteLocked: liteLocked } = useBusinessSettings();
+  const isLiteLocked = isLite || liteLocked;
 
   const isPrimaryQuery = useQuery({ queryKey: ['is-primary-account'], queryFn: fetchIsPrimaryAccount, staleTime: 60_000 });
   const isPrimary = isPrimaryQuery.data === true;

@@ -60,16 +60,16 @@ export function WhatsNewModal({ state, onDismiss, onUpdate }: Props) {
         {release.features.length > 0 ? (
           <View style={{ gap: 16 }}>
             <Text style={sectionLabel}>New features</Text>
-            {release.features.map((feature) => {
+            {release.features.map((feature, index) => {
               const Icon = ICONS[feature.icon] ?? Sparkles;
               return (
-                <View key={feature.title} style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
+                <View key={`${index}-${feature.title}`} style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
                   <View style={{ width: iconBox, height: iconBox, borderRadius: 12, backgroundColor: limeWash, alignItems: 'center', justifyContent: 'center' }}>
                     <Icon size={isMobile ? 17 : 20} color={colors.text.primary} strokeWidth={1.9} />
                   </View>
                   <View style={{ flex: 1, gap: 3, paddingTop: 2 }}>
-                    <Text style={{ color: colors.text.primary, fontSize: titleSize, ...bold }}>{feature.title}</Text>
-                    <Text style={{ color: colors.text.muted, fontSize: bodySize, lineHeight: bodyLine }}>{feature.body}</Text>
+                    {feature.title ? <Text style={{ color: colors.text.primary, fontSize: titleSize, ...bold }}>{feature.title}</Text> : null}
+                    <Text style={{ color: feature.title ? colors.text.muted : colors.text.secondary, fontSize: bodySize, lineHeight: bodyLine }}>{feature.body}</Text>
                   </View>
                 </View>
               );

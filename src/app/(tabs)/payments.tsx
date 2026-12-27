@@ -5,9 +5,9 @@ import { View, Text, ScrollView, Pressable, TextInput, Platform, RefreshControl,
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Wallet, Link2, Link2Off, Landmark, Store, Check, Trash2, Pencil, AlertTriangle, ChevronRight, FileText, X, MoreVertical } from 'lucide-react-native';
+import { Ban, Plus, Search, Wallet, Link2, Link2Off, Landmark, Store, Check, Trash2, Pencil, AlertTriangle, ChevronRight, FileText, X, MoreVertical } from 'lucide-react-native';
 import { PaymentsCreateMenu } from '@/components/quotes/PaymentsCreateMenu';
-import { useQuotes } from '@/lib/quotes-api';
+import { quotesQueryKey, saveQuote, useQuotes } from '@/lib/quotes-api';
 import { isInvoice } from '@/lib/invoices';
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, getQuoteEffectiveStatus, type QuoteStatus } from '@/lib/quotes';
 import useAuthStore from '@/lib/state/auth-store';
@@ -63,6 +63,8 @@ type SharedPaymentStatus = 'pending' | 'proof_submitted' | 'confirmed' | 'verifi
 type StorefrontPaymentStatus = 'pending' | 'proof_submitted' | 'confirmed' | 'verified' | 'rejected' | 'failed' | 'refunded';
 type SharedPaymentRecord = {
   id: string;
+  voidedAt?: string;
+  voidedBy?: string;
   businessId: string;
   source: 'storefront' | string;
   sourceOrderId: string;
@@ -294,6 +296,11 @@ type PaymentRecord = {
   markReceivedAction?: {
     onMarkReceived: () => void;
   };
+  // Verified payments: void one (a test, or a mistake) so it leaves the totals; voided ones can be restored.
+  voidAction?: {
+    voided: boolean;
+    onToggle: () => void;
+  };
 };
 
 type MenuAnchor = { x: number; y: number; width: number; height: number };
@@ -390,7 +397,7 @@ function PaymentListRow({
 }) {
   const fs = useMobileFont();
   const unsuccessful = isUnsuccessfulTone(record.tone);
-  const hasMoreActions = Boolean(record.editAction || record.deleteAction || record.confirmAction || record.deactivateAction || record.markReceivedAction);
+  const hasMoreActions = Boolean(record.editAction || record.deleteAction || record.confirmAction || record.deactivateAction || record.markReceivedAction || record.voidAction);
   const kebabRef = React.useRef<View>(null);
   const openFromKebab = () => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -486,7 +493,7 @@ const DESKTOP_COLUMNS = {
 function PaymentTableRow({ record, palette, isLast, onOpenActions }: { record: PaymentRecord; palette: PaymentsPalette; isLast: boolean; onOpenActions: (record: PaymentRecord, anchor?: MenuAnchor) => void }) {
   const fs = useMobileFont();
   const unsuccessful = isUnsuccessfulTone(record.tone);
-  const hasMoreActions = Boolean(record.editAction || record.deleteAction || record.deactivateAction || record.markReceivedAction);
+  const hasMoreActions = Boolean(record.editAction || record.deleteAction || record.deactivateAction || record.markReceivedAction || record.voidAction);
   const kebabRef = React.useRef<View>(null);
   const openMenu = () => {
     if (!kebabRef.current) { onOpenActions(record); return; }
@@ -645,6 +652,14 @@ function PaymentActionSheet({ record, anchor, palette, onClose }: { record: Paym
             <Pressable onPress={() => run(record.deactivateAction?.onDeactivate)} style={optionStyle}>
               <Link2Off size={12} color={palette.warn} strokeWidth={2.2} style={{ marginHorizontal: 4 }} />
               <PaymentButtonText style={{ color: palette.warn, fontSize: 12 }}>Deactivate link</PaymentButtonText>
+            </Pressable>
+          ) : null}
+          {record.voidAction ? (
+            <Pressable onPress={() => run(record.voidAction?.onToggle)} style={optionStyle}>
+              {record.voidAction.voided
+                ? <Check size={12} color={palette.muted} strokeWidth={2.2} style={{ marginHorizontal: 4 }} />
+                : <Ban size={12} color={palette.warn} strokeWidth={2.2} style={{ marginHorizontal: 4 }} />}
+              <PaymentButtonText style={{ color: record.voidAction.voided ? palette.text : palette.warn, fontSize: 12 }}>{record.voidAction.voided ? 'Undo void' : 'Void payment'}</PaymentButtonText>
             </Pressable>
           ) : null}
           {record.deleteAction ? (
@@ -998,6 +1013,62 @@ export default function PaymentsScreen() {
     );
   };
 
+  // Void a verified payment (a test, or a mistake): it stays on record, marked Voided, and leaves every total.
+  // Undo puts it back. The customer's receipt is untouched.
+  const voidPaymentMutation = useMutation({
+    mutationFn: async (target: { kind: PaymentSource; id: string; voided: boolean }) => {
+      if (!businessId) throw new Error('No business');
+      const now = new Date().toISOString();
+      const mark = <T extends { voidedAt?: string; voidedBy?: string; updatedAt?: string }>(row: T): T => {
+        const next = { ...row, updatedAt: now } as T;
+        if (target.voided) { delete next.voidedAt; delete next.voidedBy; } else { next.voidedAt = now; next.voidedBy = currentUserName; }
+        return next;
+      };
+      if (target.kind === 'quote') {
+        const quote = (quotesQuery.data ?? []).find((item) => item.id === target.id);
+        if (!quote) throw new Error('Quote not found');
+        await saveQuote(businessId, mark(quote));
+        return;
+      }
+      if (target.kind === 'social_checkout') {
+        const draft = (draftsQuery.data ?? []).find((item) => item.id === target.id);
+        if (!draft) throw new Error('Payment not found');
+        await supabaseData.upsertCollection('social_checkouts', businessId, [mark(draft)]);
+        return;
+      }
+      const payment = (sharedPaymentsQuery.data ?? []).find((item) => item.id === target.id);
+      if (!payment) throw new Error('Payment not found');
+      await supabaseData.upsertCollection('payments', businessId, [mark(payment)]);
+    },
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      queryClient.invalidateQueries({ queryKey: ['social-checkouts', businessId] });
+      queryClient.invalidateQueries({ queryKey: ['shared-payments', businessId] });
+      queryClient.invalidateQueries({ queryKey: quotesQueryKey(businessId) });
+    },
+    onError: () => {
+      const message = 'Could not update the payment. Check your connection and try again.';
+      if (Platform.OS === 'web') window.alert(message);
+      else Alert.alert('Not saved', message);
+    },
+  });
+
+  const handleVoidPayment = (target: { kind: PaymentSource; id: string; reference: string; voided: boolean; hasOrder: boolean }) => {
+    if (voidPaymentMutation.isPending) return;
+    const run = () => voidPaymentMutation.mutate({ kind: target.kind, id: target.id, voided: target.voided });
+    if (target.voided) { run(); return; }
+    const orderNote = target.hasOrder ? ' It made an order: cancel that order too if it should leave your sales.' : '';
+    const message = `It stays in your list as Voided but no longer counts in your totals. You can undo this.${orderNote}`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Void payment ${target.reference}?\n\n${message}`)) run();
+      return;
+    }
+    Alert.alert('Void this payment?', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Void payment', style: 'destructive', onPress: run },
+    ]);
+  };
+
   const deactivateLinkMutation = useMutation({
     mutationFn: async (draftId: string) => {
       const draft = (draftsQuery.data ?? []).find((item) => item.id === draftId);
@@ -1118,6 +1189,7 @@ export default function PaymentsScreen() {
       const status = getSocialCheckoutEffectiveStatus(draft);
       if (status === 'awaiting_payment') result.awaiting += 1;
       if (status === 'payment_submitted') result.needs_review += 1;
+      if (status === 'verified' && draft.voidedAt) { result.expired += 1; return; }
       if (status === 'verified') result.confirmed += 1;
       if (status === 'expired' || status === 'rejected' || status === 'cancelled') result.expired += 1;
     });
@@ -1125,11 +1197,12 @@ export default function PaymentsScreen() {
       const status = getStorefrontPaymentStatus(payment);
       if (status === 'pending') result.awaiting += 1;
       if (status === 'proof_submitted') result.needs_review += 1;
+      if ((status === 'confirmed' || status === 'verified') && payment.voidedAt) { result.expired += 1; return; }
       if (status === 'confirmed' || status === 'verified') result.confirmed += 1;
       if (status === 'rejected' || status === 'failed' || status === 'refunded') result.expired += 1;
     });
     periodQuotes.forEach((quote) => {
-      const group = QUOTE_STATUS_GROUP[getQuoteEffectiveStatus(quote)];
+      const group = quote.voidedAt ? 'expired' : QUOTE_STATUS_GROUP[getQuoteEffectiveStatus(quote)];
       result[group] += 1;
     });
     return result;
@@ -1138,7 +1211,10 @@ export default function PaymentsScreen() {
   const paymentRecordsInPeriod = useMemo<PaymentRecord[]>(() => {
     const socialRecords = periodDrafts.map((draft): PaymentRecord => {
       const effectiveStatus = getSocialCheckoutEffectiveStatus(draft);
-      const statusGroup: PaymentRecord['statusGroup'] = effectiveStatus === 'payment_submitted'
+      const voided = effectiveStatus === 'verified' && Boolean(draft.voidedAt);
+      const statusGroup: PaymentRecord['statusGroup'] = voided
+        ? 'expired'
+        : effectiveStatus === 'payment_submitted'
         ? 'needs_review'
         : effectiveStatus === 'verified'
           ? 'confirmed'
@@ -1154,8 +1230,8 @@ export default function PaymentsScreen() {
         customerName: draft.customerName || '—',
         customerPhone: draft.customerPhone,
         amount: draft.amount,
-        statusLabel: STATUS_LABEL[effectiveStatus],
-        tone: SOCIAL_STATUS_TONE[effectiveStatus],
+        statusLabel: voided ? 'Voided' : STATUS_LABEL[effectiveStatus],
+        tone: voided ? 'closed' : SOCIAL_STATUS_TONE[effectiveStatus],
         statusGroup,
         createdAt: draft.createdAt,
         createdLabel: formatCreatedDate(draft.createdAt),
@@ -1168,6 +1244,9 @@ export default function PaymentsScreen() {
           : undefined,
         deactivateAction: effectiveStatus === 'awaiting_payment'
           ? { onDeactivate: () => handleDeactivateLink(draft.id, `SC-${draft.id}`) }
+          : undefined,
+        voidAction: currentUserRole === 'admin' && effectiveStatus === 'verified'
+          ? { voided, onToggle: () => handleVoidPayment({ kind: 'social_checkout', id: draft.id, reference: `SC-${draft.id}`, voided, hasOrder: Boolean(draft.convertedOrderId) }) }
           : undefined,
         deleteAction: currentUserRole === 'admin'
           ? {
@@ -1186,7 +1265,11 @@ export default function PaymentsScreen() {
 
     const storefrontRecords = periodStorefrontPayments.map((payment): PaymentRecord => {
       const paymentStatus = getStorefrontPaymentStatus(payment);
-      const statusGroup: PaymentRecord['statusGroup'] = paymentStatus === 'confirmed' || paymentStatus === 'verified'
+      const paid = paymentStatus === 'confirmed' || paymentStatus === 'verified';
+      const voided = paid && Boolean(payment.voidedAt);
+      const statusGroup: PaymentRecord['statusGroup'] = voided
+        ? 'expired'
+        : paid
         ? 'confirmed'
         : paymentStatus === 'proof_submitted'
           ? 'needs_review'
@@ -1218,14 +1301,17 @@ export default function PaymentsScreen() {
         customerPhone: payment.customerPhone,
         amount: payment.amount,
         amountCaption,
-        statusLabel: STOREFRONT_STATUS_LABEL[paymentStatus],
-        tone: STOREFRONT_STATUS_TONE[paymentStatus],
+        statusLabel: voided ? 'Voided' : STOREFRONT_STATUS_LABEL[paymentStatus],
+        tone: voided ? 'closed' : STOREFRONT_STATUS_TONE[paymentStatus],
         statusGroup,
         createdAt: payment.createdAt,
         createdLabel: formatCreatedDate(payment.createdAt),
         onPress: () => router.push(`/storefront-payment/${payment.id}` as never),
         editAction: currentUserRole === 'admin'
           ? { onEdit: () => router.push(`/storefront-payment/${payment.id}` as never) }
+          : undefined,
+        voidAction: currentUserRole === 'admin' && paid
+          ? { voided, onToggle: () => handleVoidPayment({ kind: payment.source.trim().toLowerCase() === 'fyll_checkout' ? 'fyll_checkout' : 'storefront', id: payment.id, reference: displayReference, voided, hasOrder: Boolean(explicitLinkedOrder ?? fallbackLinkedOrder) }) }
           : undefined,
         confirmAction: canManuallyConfirmPayment(payment, explicitLinkedOrder ?? fallbackLinkedOrder)
           ? {
@@ -1250,8 +1336,10 @@ export default function PaymentsScreen() {
 
     const quoteRecords = periodQuotes.map((quote): PaymentRecord => {
       const quoteStatus = getQuoteEffectiveStatus(quote);
-      const group = QUOTE_STATUS_GROUP[quoteStatus];
-      const quoteTone = QUOTE_STATUS_TONE[quoteStatus];
+      const paidQuote = quoteStatus === 'deposit_paid' || quoteStatus === 'paid' || quoteStatus === 'order_created';
+      const voided = paidQuote && Boolean(quote.voidedAt);
+      const group = voided ? 'expired' : QUOTE_STATUS_GROUP[quoteStatus];
+      const quoteTone = voided ? 'closed' : QUOTE_STATUS_TONE[quoteStatus];
       return {
         id: `quote-${quote.id}`,
         source: 'quote',
@@ -1264,7 +1352,7 @@ export default function PaymentsScreen() {
         amountCaption: quoteStatus === 'order_created' || group === 'expired'
           ? undefined
           : `${quote.depositPercent >= 100 ? 'Pay in full' : `Deposit ${formatCurrency(quote.depositAmount)}`}`,
-        statusLabel: QUOTE_STATUS_LABEL[quoteStatus],
+        statusLabel: voided ? 'Voided' : QUOTE_STATUS_LABEL[quoteStatus],
         tone: quoteTone === 'neutral' ? 'awaiting' : quoteTone,
         statusGroup: group,
         createdAt: quote.createdAt,
@@ -1272,6 +1360,9 @@ export default function PaymentsScreen() {
         onPress: () => router.push(`/quote/${quote.id}` as never),
         editAction: ['sent', 'changes_requested', 'declined', 'expired'].includes(quoteStatus)
           ? { onEdit: () => router.push(`/quote/new?id=${quote.id}` as never) }
+          : undefined,
+        voidAction: currentUserRole === 'admin' && paidQuote
+          ? { voided, onToggle: () => handleVoidPayment({ kind: 'quote', id: quote.id, reference: quote.quoteNumber, voided, hasOrder: Boolean(quote.convertedOrderId) }) }
           : undefined,
       };
     });

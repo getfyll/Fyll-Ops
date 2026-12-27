@@ -8,6 +8,7 @@ import { useInvoiceActions } from '@/lib/invoice-actions';
 import { balanceAsked, invoiceCollected, invoiceStage } from '@/lib/invoices';
 import { useInvoices } from '@/lib/invoices-api';
 import { formatQuoteDate, formatQuoteTime } from '@/lib/quotes';
+import useAuthStore from '@/lib/state/auth-store';
 import useFyllStore from '@/lib/state/fyll-store';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { InvoiceReceipt } from '@/components/services/InvoiceReceipt';
@@ -26,6 +27,8 @@ export default function InvoiceScreen() {
   const actions = useInvoiceActions(invoice);
   const [confirmCancel, setConfirmCancel] = useState<boolean>(false);
   const { isDesktop } = useBreakpoint();
+  const [confirmVoid, setConfirmVoid] = useState<boolean>(false);
+  const isAdmin = useAuthStore((s) => (s.currentUser?.role ?? 'staff') === 'admin');
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as never));
 
   if (!invoice) {
@@ -53,6 +56,9 @@ export default function InvoiceScreen() {
   const toPaid = (got: number) => router.replace(`/invoice/paid?id=${encodeURIComponent(invoice.id)}&got=${got}` as never);
 
   const canCancel = stage === 'waiting' || stage === 'check';
+  const voided = Boolean(invoice.voidedAt);
+  // Money came in (a deposit or the lot): an admin can void it, for a test or a mistake.
+  const canVoid = isAdmin && (voided || stage === 'deposit_paid' || stage === 'paid');
 
   const moneyPanel = (
     <>
@@ -114,6 +120,22 @@ export default function InvoiceScreen() {
       {invoice.bookingId ? <BigButton kind="soft" label="Open the booking" onPress={() => router.push(`/(tabs)/bookings?open=${encodeURIComponent(invoice.bookingId ?? '')}` as never)} /> : null}
       {savedCustomer ? <BigButton kind="soft" label="Open customer" onPress={() => router.push(`/customer/${encodeURIComponent(savedCustomer.id)}` as never)} /> : null}
 
+      {canVoid && !voided && confirmVoid ? (
+        <Panel>
+          <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>Void this payment?</Text>
+          <Muted>{`The ${formatMoney(paid)} stays on record as Voided but leaves your totals. Use it for test payments or mistakes. You can undo it.`}</Muted>
+          <BigButton label="Yes, void it" busy={actions.busy} onPress={() => actions.setVoided(true, () => setConfirmVoid(false))} />
+          <BigButton kind="ghost" label="Keep it" onPress={() => setConfirmVoid(false)} />
+        </Panel>
+      ) : null}
+      {voided ? (
+        <Panel>
+          <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>Voided</Text>
+          <Muted>This payment is kept on record but left out of your totals.</Muted>
+          {isAdmin ? <BigButton kind="soft" label="Undo void" busy={actions.busy} onPress={() => actions.setVoided(false)} /> : null}
+        </Panel>
+      ) : null}
+
       {actions.problem ? <Text accessibilityRole="alert" style={{ color: c.warn, fontSize: 15, fontWeight: '600' }}>{actions.problem}</Text> : null}
 
       {stage === 'waiting' ? (
@@ -121,7 +143,11 @@ export default function InvoiceScreen() {
           <Text style={{ color: c.muted, fontSize: 14, textDecorationLine: 'underline' }}>{first} paid another way. Mark {formatMoney(invoice.depositAmount)} as paid</Text>
         </Pressable>
       ) : null}
-
+      {canVoid && !voided && !confirmVoid ? (
+        <Pressable accessibilityRole="button" onPress={() => setConfirmVoid(true)} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: c.palette.danger, fontSize: 14, textDecorationLine: 'underline' }}>Void this payment</Text>
+        </Pressable>
+      ) : null}
 
     </>
   );

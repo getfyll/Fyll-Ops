@@ -12,9 +12,20 @@ export type Release = {
   fixes: string[];
 };
 
-// Newest first. Add a new entry at the top of src/data/release-notes.json for every release;
+// Newest first. Each feature is { icon, title, body } (a short title and one sentence); fixes are sentences.
+// Add a new entry at the top of src/data/release-notes.json for every release;
 // the build also publishes that file as /release-notes.json so open tabs can detect a new version.
-export const RELEASES: Release[] = (releaseNotes as { releases: Release[] }).releases;
+// A feature written as a plain sentence (no title) still shows: the sentence becomes its text.
+type RawRelease = Omit<Release, 'features'> & { features?: (ReleaseFeature | string)[] };
+export const normalizeRelease = (raw: RawRelease): Release => ({
+  ...raw,
+  features: (raw.features ?? []).map((feature) => (
+    typeof feature === 'string' ? { icon: 'sparkles' as const, title: '', body: feature } : feature
+  )),
+  fixes: raw.fixes ?? [],
+});
+
+export const RELEASES: Release[] = (releaseNotes as { releases: RawRelease[] }).releases.map(normalizeRelease);
 
 export const CURRENT_RELEASE: Release = RELEASES[0];
 
