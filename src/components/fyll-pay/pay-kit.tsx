@@ -380,12 +380,8 @@ export function BankCard({
     <View style={{ borderRadius: roomy ? 26 : 22, padding: roomy ? 24 : 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.cardEdge, gap: 14 }}>
       {main ? (
         <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <H numberOfLines={1} style={{ color: '#B9BAB0', fontSize: 14, lineHeight: 19, flexShrink: 1 }}>
-              Transfer exactly <H style={{ color: '#F4F4EF' }}>{amountLabel}</H>
-            </H>
-            {bankAccount.bankName ? <H numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 14, lineHeight: 19, flexShrink: 1, textAlign: 'right' }}>{bankAccount.bankName}</H> : null}
-          </View>
+          {/* Just the bank: the amount is already big at the top of the page. */}
+          {bankAccount.bankName ? <H numberOfLines={1} accessibilityLabel={`Pay ${amountLabel} to ${bankAccount.bankName}`} style={{ color: '#F4F4EF', fontSize: 14, lineHeight: 19 }}>{bankAccount.bankName}</H> : null}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
               <T style={{ color: '#9D9E94', fontSize: 12, lineHeight: 17 }}>{main.label}</T>
