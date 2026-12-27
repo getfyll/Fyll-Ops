@@ -111,7 +111,7 @@ export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function accountNumberSize(text: string, phoneRoom: number | null, fallback: number) {
   if (phoneRoom === null) return fallback;
   const width = [...text].reduce((t, c) => t + (/\d/.test(c) ? 0.78 : /\s/.test(c) ? 0.36 : 0.8), 0); // measured wide, so it never runs out of room
-  const available = phoneRoom - 18 * 2 - 88 - 10; // bank card padding, Copy button, gap
+  const available = phoneRoom - 18 * 2 - 88 - 10 - text.length; // bank card padding, Copy button, gap, 1px letter spacing
   return Math.max(14, Math.min(fallback, Math.floor(available / Math.max(width, 1))));
 }
 
@@ -389,7 +389,7 @@ export function BankCard({
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
               <T style={{ color: '#9D9E94', fontSize: 12, lineHeight: 17 }}>{main.label}</T>
-              <H selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: digits, lineHeight: digits + 7, letterSpacing: -digits * 0.04 }}>
+              <H selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: digits, lineHeight: digits + 7, letterSpacing: 1 }}>
                 {spaced(number)}
               </H>
               {bankAccount.accountName ? <T numberOfLines={2} style={{ color: '#B9BAB0', fontSize: 12, lineHeight: 17 }}>{bankAccount.accountName}</T> : null}
@@ -406,7 +406,7 @@ export function BankCard({
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <T style={{ color: '#9D9E94', fontSize: 12, lineHeight: 17 }}>Add to narration</T>
-              <H selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 17, lineHeight: 23, letterSpacing: -0.5 }}>{reference}</H>
+              <H selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 17, lineHeight: 23, letterSpacing: 1 }}>{reference}</H>
             </View>
             <CopyPill label="Payment reference" copied={copiedKey === 'reference'} onPress={() => onCopy('reference', reference)} />
           </View>

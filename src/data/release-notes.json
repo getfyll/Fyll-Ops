@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.17.4",
+      "date": "2026-12-27T17:00:00Z",
+      "features": [],
+      "fixes": [
+        "The account number and narration reference on the payment page are easier to read, with even letter spacing."
+      ]
+    },
+    {
       "version": "2.17.3",
       "date": "2026-12-27T15:00:00Z",
       "features": [
