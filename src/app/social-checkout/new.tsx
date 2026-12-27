@@ -61,6 +61,8 @@ export default function NewSocialCheckoutScreen() {
   const [deliveryFee, setDeliveryFee] = useState<string>('');
   // Fields Fyll filled from the note keep following it until the seller types in them.
   const [deliveryTouched, setDeliveryTouched] = useState<boolean>(false);
+  // True once the seller types the delivery area themselves: picking a customer then leaves it alone.
+  const [areaTyped, setAreaTyped] = useState<boolean>(false);
   const [amount, setAmount] = useState<string>('');
   const [amountEdited, setAmountEdited] = useState<boolean>(false);
   // "New bill for Tola" opens this page with the customer already filled in.
@@ -79,6 +81,8 @@ export default function NewSocialCheckoutScreen() {
   // Saved customers drop down under the name and number boxes: tap one to fill the bill in.
   const customers = useFyllStore((s) => s.customers);
   const [customerPickerFor, setCustomerPickerFor] = useState<'name' | 'phone' | null>(null);
+  // The saved customer the seller picked: their email and address go on the bill, so the pay page can skip the form.
+  const [pickedCustomer, setPickedCustomer] = useState<Customer | null>(null);
 
   useEffect(() => {
     if (!businessId) return;
@@ -139,11 +143,25 @@ export default function NewSocialCheckoutScreen() {
     else router.replace('/(tabs)/payments' as never);
   };
 
+  const billCustomerDetails = (): Pick<SocialCheckoutDraft, 'customerEmail' | 'deliveryAddress' | 'deliveryState' | 'deliveryPostcode'> => {
+    const picked = pickedCustomer && pickedCustomer.fullName.trim() === customerName.trim() ? pickedCustomer : null;
+    if (!picked) return {};
+    const sendAddress = deliveryMode === 'delivery' && !areaTyped;
+    return {
+      customerEmail: picked.email?.trim() || undefined,
+      deliveryAddress: sendAddress ? picked.defaultAddress?.trim() || undefined : undefined,
+      deliveryState: sendAddress ? picked.defaultState?.trim() || undefined : undefined,
+      deliveryPostcode: sendAddress ? picked.defaultPostcode?.trim() || undefined : undefined,
+    };
+  };
+
   const resetForm = () => {
     setCreated(null);
     setBillText('');
     setDeliveryMode('delivery');
     setDeliveryArea('');
+    setAreaTyped(false);
+    setPickedCustomer(null);
     setDeliveryFee('');
     setDeliveryTouched(false);
     setNameTouched(false);
@@ -181,6 +199,9 @@ export default function NewSocialCheckoutScreen() {
         updatedAt: new Date(now).toISOString(),
         customerName: customerName.trim() || undefined,
         customerPhone: customerPhone.trim() || undefined,
+        // A saved customer brings their email and address, so on the pay page they just check them (with Edit
+        // there for a different address) instead of typing everything again.
+        ...billCustomerDetails(),
       };
 
       await supabaseData.upsertCollection('social_checkouts', businessId, [draft]);
@@ -349,7 +370,15 @@ export default function NewSocialCheckoutScreen() {
     setNameTouched(true);
     setCustomerName(customer.fullName.trim());
     if (customer.phone?.trim()) { setPhoneTouched(true); setCustomerPhone(customer.phone.trim()); }
-    if (!deliveryTouched && deliveryMode === 'delivery' && !deliveryArea.trim() && customer.defaultAddress?.trim()) setDeliveryArea(customer.defaultAddress.trim());
+    // Their saved address goes into Delivery, unless the seller typed an area or chose pick up.
+    const address = customer.defaultAddress?.trim() ?? '';
+    const state = customer.defaultState?.trim() ?? '';
+    const where = address && state && !address.toLowerCase().includes(state.toLowerCase()) ? `${address}, ${state}` : address || state;
+    if (where && !areaTyped && deliveryMode === 'delivery') {
+      setDeliveryTouched(true); // stop the bill reader from replacing it
+      setDeliveryArea(where);
+    }
+    setPickedCustomer(customer);
     setCustomerPickerFor(null);
   };
   // Blur fires before the tap on a suggestion lands (web), so close the list a moment later.
@@ -419,7 +448,7 @@ export default function NewSocialCheckoutScreen() {
       </View>
       {deliveryMode === 'delivery' ? (
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput accessibilityLabel="Delivery area" placeholder="Area, like Lekki Phase 1" placeholderTextColor={palette.faint} value={deliveryArea} onChangeText={(text) => { setDeliveryTouched(true); setDeliveryArea(text); }} onFocus={() => setFocusedField('area')} onBlur={() => setFocusedField(null)} style={fieldStyle('area', { flex: 1, minWidth: 0 })} selectionColor={palette.text} />
+          <TextInput accessibilityLabel="Delivery area" placeholder="Area, like Lekki Phase 1" placeholderTextColor={palette.faint} value={deliveryArea} onChangeText={(text) => { setDeliveryTouched(true); setAreaTyped(true); setDeliveryArea(text); }} onFocus={() => setFocusedField('area')} onBlur={() => setFocusedField(null)} style={fieldStyle('area', { flex: 1, minWidth: 0 })} selectionColor={palette.text} />
           {moneyField('delivery-fee', deliveryFee, (text) => { setDeliveryTouched(true); setDeliveryFee(text); }, 'Delivery fee', isDesktop ? 150 : 130)}
         </View>
       ) : (

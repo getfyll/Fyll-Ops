@@ -110,8 +110,8 @@ export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Account number size that fits on one line beside the Copy button: phones work it out from the card's real width.
 function accountNumberSize(text: string, phoneRoom: number | null, fallback: number) {
   if (phoneRoom === null) return fallback;
-  const width = [...text].reduce((t, c) => t + (/\d/.test(c) ? 0.72 : /\s/.test(c) ? 0.35 : 0.75), 0); // generous, so it never wraps
-  const available = phoneRoom - 18 * 2 - 110 - 10; // card padding, Copy button, gap
+  const width = [...text].reduce((t, c) => t + (/\d/.test(c) ? 0.78 : /\s/.test(c) ? 0.36 : 0.8), 0); // measured wide, so it never runs out of room
+  const available = phoneRoom - 18 * 2 - 88 - 10; // bank card padding, Copy button, gap
   return Math.max(14, Math.min(fallback, Math.floor(available / Math.max(width, 1))));
 }
 
@@ -375,7 +375,7 @@ export function BankCard({
   // The account number must never be cut off: long ones (IBANs) get smaller.
   const L = usePayLayout();
   const cap = number.replace(/\s+/g, '').length > 14 ? (width < 390 ? 14 : 17) : roomy ? 36 : 25;
-  const digits = accountNumberSize(spaced(number), L.split ? null : L.room + L.pad * 2, cap);
+  const digits = accountNumberSize(spaced(number), L.split ? null : L.room, cap);
   return (
     <View style={{ borderRadius: roomy ? 26 : 22, padding: roomy ? 24 : 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.cardEdge, gap: 14 }}>
       {main ? (
@@ -389,7 +389,7 @@ export function BankCard({
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
               <T style={{ color: '#9D9E94', fontSize: 12, lineHeight: 17 }}>{main.label}</T>
-              <H selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: digits, lineHeight: digits + 7, letterSpacing: digits < 25 ? 0 : 0.3, fontVariant: ['tabular-nums'] }}>
+              <H selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: digits, lineHeight: digits + 7, letterSpacing: -digits * 0.04 }}>
                 {spaced(number)}
               </H>
               {bankAccount.accountName ? <T numberOfLines={2} style={{ color: '#B9BAB0', fontSize: 12, lineHeight: 17 }}>{bankAccount.accountName}</T> : null}
@@ -406,7 +406,7 @@ export function BankCard({
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <T style={{ color: '#9D9E94', fontSize: 12, lineHeight: 17 }}>Add to narration</T>
-              <H selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 17, lineHeight: 23, letterSpacing: 0.4 }}>{reference}</H>
+              <H selectable numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 17, lineHeight: 23, letterSpacing: -0.5 }}>{reference}</H>
             </View>
             <CopyPill label="Payment reference" copied={copiedKey === 'reference'} onPress={() => onCopy('reference', reference)} />
           </View>

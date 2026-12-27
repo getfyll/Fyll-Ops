@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "version": "2.17.2",
+      "date": "2026-12-27T12:00:00Z",
+      "features": [
+        {
+          "icon": "zap",
+          "title": "Saved customers skip the form",
+          "body": "Pick a saved customer on a new bill and their address goes into Delivery. Their email and address go with the bill too, so they just check them and pay."
+        }
+      ],
+      "fixes": [
+        "The payment page is tidier on phones: the account number shows in full and matches the amount, Your details sits centred with even spacing, and the form fields are evenly spaced.",
+        "Settings → All features is simpler on phones: a plain heading and more room."
+      ]
+    },
+    {
       "version": "2.17.1",
       "date": "2026-12-26T10:00:00Z",
       "features": [

@@ -4301,6 +4301,8 @@ export default function SettingsScreen() {
         );
 
       case 'all-features':
+        // Phones: the list sits straight on the page, no outlined box around it (that cost 28px each side).
+        if (!isWebDesktop) return <FeaturesSettings onConfigure={handleConfigureFeature} />;
         return (
           <View style={{ backgroundColor: settingsPalette.page, borderWidth: 1, borderColor: settingsPalette.border, borderRadius: 26, padding: 28 }}>
             <FeaturesSettings onConfigure={handleConfigureFeature} />

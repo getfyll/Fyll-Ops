@@ -557,7 +557,7 @@ export default function PublicSocialCheckoutScreen() {
         hint={wide ? undefined : 'For your confirmation and payment updates.'}
       />
       <PayInput label="Delivery address" value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="House number, street, area" autoComplete="street-address" />
-      <View ref={stateRowRef} collapsable={false}>
+      <View ref={stateRowRef} collapsable={false} style={wide ? undefined : { gap: 14 }}>
         {/* Phones: State and Postcode each get the full width, so the state name never gets squeezed. */}
         {wide
           ? pair(stateField, <PayInput label="Postcode" value={deliveryPostcode} onChangeText={setDeliveryPostcode} placeholder="Optional" autoComplete="postal-code" />)
@@ -729,9 +729,11 @@ export default function PublicSocialCheckoutScreen() {
     return withTheme(
       <PayFrame wide={false}>
         <SingleSheet wide={false} left={backButton(() => setStep('bill'), 'Back to the bill')} footer={continueToPay}>
-          <View style={{ gap: 4, paddingTop: 10, paddingBottom: 8 }}>
-            <T style={{ color: C.label, fontSize: 13 }}>{`Step 1 of 3 · ${amountLabel}`}</T>
-            <H accessibilityRole="header" style={{ color: C.ink, fontSize: 28, lineHeight: 33, letterSpacing: -0.6 }}>Your details</H>
+          {/* Centred, like the rest of the phone bill page and the Saved badge under it. */}
+          {/* Small quiet step line, clear heading, then the same 20px rhythm as the badge and card below. */}
+          <View style={{ gap: 8, paddingTop: 6, paddingBottom: 2, alignItems: 'center' }}>
+            <T style={{ color: C.label, fontSize: 12.5, lineHeight: 16, textAlign: 'center' }}>{`Step 1 of 3 · ${amountLabel}`}</T>
+            <H accessibilityRole="header" style={{ color: C.ink, fontSize: wide ? 24 : 21, lineHeight: wide ? 29 : 26, letterSpacing: wide ? -0.5 : -0.4, textAlign: 'center' }}>Your details</H>
           </View>
           {detailsBody}
         </SingleSheet>
