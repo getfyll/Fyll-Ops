@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.17.5",
+      "date": "2026-12-27T18:00:00Z",
+      "features": [],
+      "fixes": [
+        "The payment page on phones gives its cards more room, and the transfer amount and bank name are the same size."
+      ]
+    },
+    {
       "version": "2.17.4",
       "date": "2026-12-27T17:00:00Z",
       "features": [],

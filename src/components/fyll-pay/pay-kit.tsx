@@ -219,7 +219,7 @@ export function usePayLayout() {
   const split = width >= 768;
   const roomy = width >= 1000;
   const side = roomy ? 360 : 290;
-  const pad = split ? (roomy ? 34 : 24) : width >= 360 ? 24 : 16;
+  const pad = split ? (roomy ? 34 : 24) : width >= 360 ? 18 : 14; // phones: a slimmer inside edge, so the cards within get the room
   // Phones keep 28px of page either side of the card (18 on very small screens), so nothing runs edge to edge.
   const gutter = split ? 10 : width >= 360 ? 28 : 18;
   return { width, split, roomy, side, pad, gutter, room: split ? side - pad * 2 : Math.min(width - gutter * 2, 420) - pad * 2 };
@@ -381,7 +381,7 @@ export function BankCard({
       {main ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <H numberOfLines={1} style={{ color: '#B9BAB0', fontSize: 12.5, lineHeight: 17, flexShrink: 1 }}>
+            <H numberOfLines={1} style={{ color: '#B9BAB0', fontSize: 14, lineHeight: 19, flexShrink: 1 }}>
               Transfer exactly <H style={{ color: '#F4F4EF' }}>{amountLabel}</H>
             </H>
             {bankAccount.bankName ? <H numberOfLines={1} style={{ color: '#F4F4EF', fontSize: 14, lineHeight: 19, flexShrink: 1, textAlign: 'right' }}>{bankAccount.bankName}</H> : null}
