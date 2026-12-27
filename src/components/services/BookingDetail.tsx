@@ -15,6 +15,7 @@ import { useBookingInvoice } from '@/lib/booking-invoice';
 import { openWhatsApp } from '@/lib/open-whatsapp';
 import { balanceAsked } from '@/lib/invoices';
 import { useInvoiceActions } from '@/lib/invoice-actions';
+import { invoicePaymentList } from '@/lib/invoice-receipt';
 import { formatQuoteTime } from '@/lib/quotes';
 import { errorText, useChangeBooking } from '@/lib/services-api';
 import useAuthStore from '@/lib/state/auth-store';
@@ -216,6 +217,9 @@ export function BookingDetail({ booking, onClose, onEdit, onOpenCustomer }: { bo
               <Text style={{ color: palette.muted, fontSize: 13 }}>Invoice {payLink.invoice.quoteNumber} · {invoiceChip(payLink.invoice).label}</Text>
               <ChevronRight size={14} color={palette.faint} />
             </Pressable>
+          ) : null}
+          {payLink.invoice && invoicePaymentList(payLink.invoice).length ? (
+            <TextButton label="Send receipt" onPress={() => { onClose(); router.push(`/invoice/${encodeURIComponent(payLink.invoice?.id ?? '')}` as never); }} />
           ) : null}
           {closed && paid > 0 ? <Text style={{ color: palette.muted, fontSize: 13, lineHeight: 18 }}>If you agreed a refund, send it from your bank. Fyll does not move the money.</Text> : null}
         </View>

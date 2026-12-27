@@ -444,7 +444,24 @@ const handleClaim = async (caller: { id: string }, body: Record<string, unknown>
   return { status, businessId }
 }
 
+// The Fyll Business console (business.fyll.app) calls this function too, but
+// ALLOWED_ORIGIN is shared with the other functions and holds one address.
+// Echo the caller's origin back when it's one of ours; otherwise keep ALLOWED_ORIGIN.
+const EXTRA_ORIGINS = new Set(['https://business.fyll.app', 'http://localhost:5180'])
+
+const pickOrigin = (request: Request) => {
+  const origin = request.headers.get('origin') ?? ''
+  return EXTRA_ORIGINS.has(origin) ? origin : ALLOWED_ORIGIN
+}
+
 serve(async (request) => {
+  const response = await handle(request)
+  response.headers.set('Access-Control-Allow-Origin', pickOrigin(request))
+  response.headers.append('Vary', 'Origin')
+  return response
+})
+
+async function handle(request: Request): Promise<Response> {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (request.method !== 'POST') return jsonResponse(405, { error: 'Method not allowed.' })
 
@@ -466,4 +483,4 @@ serve(async (request) => {
     console.error('primary-account failed:', error)
     return jsonResponse(500, { error: 'Something went wrong. Please try again.', code: 'server_error' })
   }
-})
+}

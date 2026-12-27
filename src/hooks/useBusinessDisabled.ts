@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import useAuthStore from '@/lib/state/auth-store';
 
-// A platform admin can disable a business from the Fyll console. This checks the signed-in
+// A platform admin can disable a business from the Fyll console, or the owner can deactivate it
+// from business.fyll.app (data.disabledBy = 'owner'). This checks the signed-in
 // business so everyone in it is stopped on a "This account has been disabled" screen.
 // Re-checked every minute, so a disable takes effect without anyone signing out.
 export function useBusinessDisabled() {
@@ -17,13 +18,14 @@ export function useBusinessDisabled() {
     refetchOnWindowFocus: true,
     queryFn: async () => {
       const { data } = await supabase.from('businesses').select('data').eq('id', businessId!).maybeSingle();
-      const businessData = (data?.data ?? {}) as { disabled?: unknown; disabledReason?: unknown };
+      const businessData = (data?.data ?? {}) as { disabled?: unknown; disabledReason?: unknown; disabledBy?: unknown };
       return {
         disabled: businessData.disabled === true,
         reason: typeof businessData.disabledReason === 'string' ? businessData.disabledReason : '',
+        byOwner: businessData.disabledBy === 'owner',
       };
     },
   });
 
-  return { isDisabled: query.data?.disabled === true, reason: query.data?.reason ?? '' };
+  return { isDisabled: query.data?.disabled === true, reason: query.data?.reason ?? '', byOwner: query.data?.byOwner === true };
 }

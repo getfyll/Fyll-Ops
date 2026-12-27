@@ -57,6 +57,7 @@ import { useBusinessNavItems } from '@/lib/useBusinessNavItems';
 import { usePartnerNavItems, type PartnerNavKey } from '@/lib/usePartnerNavItems';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { useIsServices } from '@/lib/services-api';
+import { NotificationAsk } from '@/components/services/NotificationAsk';
 import { useServicesSetup } from '@/lib/services-setup';
 import { isOnServicesHost } from '@/lib/services-host';
 import { ServicesHostNotice } from '@/components/services/ServicesHostNotice';
@@ -1017,7 +1018,12 @@ export default function RootLayout() {
             <RootLayoutNav colorScheme={colorScheme} />
           </KeyboardProvider>
         </GestureHandlerRootView>
-        {showNotificationPrompt ? (
+        {/* Fyll Services: a window asking to allow payment notifications. Fyll Ops: the corner card. */}
+        <NotificationAsk
+          show={showNotificationPrompt}
+          onEnable={handleEnableNotifications}
+          onDismiss={dismissNotificationPrompt}
+          fallback={(
           <View
             style={{
               position: 'absolute',
@@ -1059,7 +1065,8 @@ export default function RootLayout() {
               </Pressable>
             </View>
           </View>
-        ) : null}
+          )}
+        />
       </SafeAreaProvider>
     </QueryClientProvider>
   );

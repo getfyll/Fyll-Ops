@@ -143,7 +143,8 @@ export default function SendInvoiceScreen() {
 
   // The QR code on its own: title and one line above, no card around it.
   const qrCard = (
-    <View style={{ alignItems: 'center', gap: 12, paddingVertical: 6 }}>
+    // Same space above and below on phones: 30px between the amount, the code and the message.
+    <View style={{ alignItems: 'center', gap: 12, paddingTop: 6, paddingBottom: 16 }}>
       <View style={{ gap: 2, alignItems: 'center' }}>
         <Text style={{ color: c.text, fontSize: 16, fontWeight: '600', textAlign: 'center' }}>Scan to pay</Text>
         <Muted style={{ fontSize: 13, textAlign: 'center' }}>Opens the Fyll Pay page</Muted>

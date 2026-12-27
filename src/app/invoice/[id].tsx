@@ -10,6 +10,7 @@ import { useInvoices } from '@/lib/invoices-api';
 import { formatQuoteDate, formatQuoteTime } from '@/lib/quotes';
 import useFyllStore from '@/lib/state/fyll-store';
 import { useBreakpoint } from '@/lib/useBreakpoint';
+import { InvoiceReceipt } from '@/components/services/InvoiceReceipt';
 
 const SENT_TEXT: Record<string, string> = { whatsapp: 'Sent on WhatsApp', email: 'Sent by email' };
 
@@ -176,6 +177,7 @@ export default function InvoiceScreen() {
           <View style={{ width: 380, gap: 14 }}>
             {pdfCard}
             {buttons}
+            <InvoiceReceipt invoice={invoice} />
           </View>
         </View>
       ) : (
@@ -183,6 +185,7 @@ export default function InvoiceScreen() {
           {moneyPanel}
           {pdfCard}
           {buttons}
+          <InvoiceReceipt invoice={invoice} />
           {activityList}
         </>
       )}

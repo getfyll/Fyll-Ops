@@ -8,6 +8,7 @@ import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { amountDue, invoiceCollected, invoiceStage } from '@/lib/invoices';
 import { useInvoices } from '@/lib/invoices-api';
 import { useServicesSetup } from '@/lib/services-setup';
+import { InvoiceReceipt } from '@/components/services/InvoiceReceipt';
 import useFyllStore from '@/lib/state/fyll-store';
 
 const detailWord = (setup: { details: string[]; customKinds: { kind: string; name: string }[] }) => {
@@ -50,6 +51,9 @@ export default function PaymentReceivedScreen() {
         <Title style={{ marginTop: 10, textAlign: 'center' }}>{formatMoney(amount)} received</Title>
         <Muted style={{ textAlign: 'center' }}>{left > 0 ? `${formatMoney(left)} is left to collect.` : 'Nothing left to pay.'}</Muted>
       </View>
+
+      {/* Straight after the money comes in: send them their receipt. */}
+      {invoice ? <InvoiceReceipt invoice={invoice} /> : null}
 
       {invoice ? (
         <Panel>
