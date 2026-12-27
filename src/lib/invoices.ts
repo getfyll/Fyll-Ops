@@ -23,7 +23,9 @@ export const nextInvoiceNumber = (quotes: Pick<Quote, 'quoteNumber'>[]) => {
 
 export type InvoiceStage = 'waiting' | 'check' | 'deposit_paid' | 'paid' | 'closed';
 
-export const invoiceStage = (quote: Pick<Quote, 'status' | 'validUntil'> & { paying?: Quote['paying'] }): InvoiceStage => {
+export const invoiceStage = (quote: Pick<Quote, 'status' | 'validUntil'> & { paying?: Quote['paying']; voidedAt?: string }): InvoiceStage => {
+  // Voided: kept on record, but nothing is collected or owed, so every total leaves it out.
+  if (quote.voidedAt) return 'closed';
   const status: QuoteStatus = getQuoteEffectiveStatus(quote);
   if (status === 'proof_submitted') return 'check';
   // A balance receipt that was turned down: the deposit is still in, the balance is still owed.
@@ -54,7 +56,7 @@ export const INVOICE_STAGE_TONE: Record<InvoiceStage, 'awaiting' | 'review' | 'v
 export const isPayInFull = (quote: Pick<Quote, 'depositAmount' | 'total'>) => quote.depositAmount >= quote.total;
 
 /** Money the business has confirmed so far on this invoice. */
-export const invoiceCollected = (quote: Pick<Quote, 'status' | 'validUntil' | 'depositAmount' | 'total'> & { paying?: Quote['paying'] }) => {
+export const invoiceCollected = (quote: Pick<Quote, 'status' | 'validUntil' | 'depositAmount' | 'total'> & { paying?: Quote['paying']; voidedAt?: string }) => {
   const stage = invoiceStage(quote);
   if (stage === 'paid') return quote.total;
   if (stage === 'deposit_paid' || (stage === 'check' && quote.paying === 'balance')) return quote.depositAmount;

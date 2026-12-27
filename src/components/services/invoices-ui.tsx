@@ -59,7 +59,7 @@ export function InvoiceRow({ invoice, onPress }: { invoice: Quote; onPress: () =
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${invoice.customerName}, ${formatMoney(invoice.total)}, ${INVOICE_STAGE_LABEL[stage]}`}
+      accessibilityLabel={`${invoice.customerName}, ${formatMoney(invoice.total)}, ${(invoice.voidedAt ? 'Voided' : INVOICE_STAGE_LABEL[stage])}`}
       onPress={onPress}
       style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: check ? FYLL_LIME : palette.border, backgroundColor: state.pressed || isHovered(state) ? palette.cardHover : palette.card, opacity: stage === 'closed' ? 0.55 : 1 })}
     >
@@ -70,7 +70,7 @@ export function InvoiceRow({ invoice, onPress }: { invoice: Quote; onPress: () =
         </View>
         {sub ? <Text style={{ color: palette.muted, fontSize: 13 }} numberOfLines={1}>{sub}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ flex: 1 }}><StatusDot tone={INVOICE_STAGE_TONE[stage]} label={INVOICE_STAGE_LABEL[stage]} palette={palette} fontSize={13} /></View>
+          <View style={{ flex: 1 }}><StatusDot tone={INVOICE_STAGE_TONE[stage]} label={(invoice.voidedAt ? 'Voided' : INVOICE_STAGE_LABEL[stage])} palette={palette} fontSize={13} /></View>
           <Text style={{ color: palette.faint, fontSize: 12 }}>{invoice.quoteNumber} · {formatQuoteDate(invoice.createdAt)}</Text>
         </View>
         {check ? (

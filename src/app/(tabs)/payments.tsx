@@ -7,7 +7,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ban, Plus, Search, Wallet, Link2, Link2Off, Landmark, Store, Check, Trash2, Pencil, AlertTriangle, ChevronRight, FileText, X, MoreVertical } from 'lucide-react-native';
 import { PaymentsCreateMenu } from '@/components/quotes/PaymentsCreateMenu';
-import { useQuotes } from '@/lib/quotes-api';
+import { quotesQueryKey, saveQuote, useQuotes } from '@/lib/quotes-api';
 import { isInvoice } from '@/lib/invoices';
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, getQuoteEffectiveStatus, type QuoteStatus } from '@/lib/quotes';
 import useAuthStore from '@/lib/state/auth-store';
@@ -1024,6 +1024,12 @@ export default function PaymentsScreen() {
         if (target.voided) { delete next.voidedAt; delete next.voidedBy; } else { next.voidedAt = now; next.voidedBy = currentUserName; }
         return next;
       };
+      if (target.kind === 'quote') {
+        const quote = (quotesQuery.data ?? []).find((item) => item.id === target.id);
+        if (!quote) throw new Error('Quote not found');
+        await saveQuote(businessId, mark(quote));
+        return;
+      }
       if (target.kind === 'social_checkout') {
         const draft = (draftsQuery.data ?? []).find((item) => item.id === target.id);
         if (!draft) throw new Error('Payment not found');
@@ -1038,6 +1044,7 @@ export default function PaymentsScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       queryClient.invalidateQueries({ queryKey: ['social-checkouts', businessId] });
       queryClient.invalidateQueries({ queryKey: ['shared-payments', businessId] });
+      queryClient.invalidateQueries({ queryKey: quotesQueryKey(businessId) });
     },
     onError: () => {
       const message = 'Could not update the payment. Check your connection and try again.';
@@ -1195,7 +1202,7 @@ export default function PaymentsScreen() {
       if (status === 'rejected' || status === 'failed' || status === 'refunded') result.expired += 1;
     });
     periodQuotes.forEach((quote) => {
-      const group = QUOTE_STATUS_GROUP[getQuoteEffectiveStatus(quote)];
+      const group = quote.voidedAt ? 'expired' : QUOTE_STATUS_GROUP[getQuoteEffectiveStatus(quote)];
       result[group] += 1;
     });
     return result;
@@ -1329,8 +1336,10 @@ export default function PaymentsScreen() {
 
     const quoteRecords = periodQuotes.map((quote): PaymentRecord => {
       const quoteStatus = getQuoteEffectiveStatus(quote);
-      const group = QUOTE_STATUS_GROUP[quoteStatus];
-      const quoteTone = QUOTE_STATUS_TONE[quoteStatus];
+      const paidQuote = quoteStatus === 'deposit_paid' || quoteStatus === 'paid' || quoteStatus === 'order_created';
+      const voided = paidQuote && Boolean(quote.voidedAt);
+      const group = voided ? 'expired' : QUOTE_STATUS_GROUP[quoteStatus];
+      const quoteTone = voided ? 'closed' : QUOTE_STATUS_TONE[quoteStatus];
       return {
         id: `quote-${quote.id}`,
         source: 'quote',
@@ -1343,7 +1352,7 @@ export default function PaymentsScreen() {
         amountCaption: quoteStatus === 'order_created' || group === 'expired'
           ? undefined
           : `${quote.depositPercent >= 100 ? 'Pay in full' : `Deposit ${formatCurrency(quote.depositAmount)}`}`,
-        statusLabel: QUOTE_STATUS_LABEL[quoteStatus],
+        statusLabel: voided ? 'Voided' : QUOTE_STATUS_LABEL[quoteStatus],
         tone: quoteTone === 'neutral' ? 'awaiting' : quoteTone,
         statusGroup: group,
         createdAt: quote.createdAt,
@@ -1351,6 +1360,9 @@ export default function PaymentsScreen() {
         onPress: () => router.push(`/quote/${quote.id}` as never),
         editAction: ['sent', 'changes_requested', 'declined', 'expired'].includes(quoteStatus)
           ? { onEdit: () => router.push(`/quote/new?id=${quote.id}` as never) }
+          : undefined,
+        voidAction: currentUserRole === 'admin' && paidQuote
+          ? { voided, onToggle: () => handleVoidPayment({ kind: 'quote', id: quote.id, reference: quote.quoteNumber, voided, hasOrder: Boolean(quote.convertedOrderId) }) }
           : undefined,
       };
     });

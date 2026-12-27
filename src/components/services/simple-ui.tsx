@@ -194,6 +194,7 @@ export function StatusChip({ label, tone, big = false }: { label: string; tone: 
 export const wasSent = (invoice: Pick<Quote, 'activity'>) => (invoice.activity ?? []).some((entry) => /^(Sent |Invoice emailed|Reminder sent|Balance reminder|Balance request)/.test(entry.text));
 
 export const invoiceChip = (invoice: Quote): { label: string; tone: ChipTone } => {
+  if (invoice.voidedAt) return { label: 'Voided', tone: 'closed' };
   const stage = invoiceStage(invoice);
   if (stage === 'paid') return { label: 'Paid in full', tone: 'good' };
   if (stage === 'deposit_paid') return { label: 'Deposit paid', tone: 'good' };

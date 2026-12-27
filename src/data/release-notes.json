@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "version": "2.17.3",
+      "date": "2026-12-27T15:00:00Z",
+      "features": [
+        {
+          "icon": "sparkles",
+          "title": "Void from the payment page",
+          "body": "Open a verified payment and tap the ⋯ menu to void it. Paid quotes and invoices can be voided too, so test payments leave your totals. You can always undo it."
+        }
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.17.2",
       "date": "2026-12-27T12:00:00Z",
       "features": [

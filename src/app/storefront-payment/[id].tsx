@@ -5,7 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { AlertTriangle, Check, ChevronRight, Clock, Copy, CreditCard, ExternalLink, FileText, Landmark, Mail, MapPin, MoreHorizontal, Package, Pencil, Phone, Save, User, X } from 'lucide-react-native';
+import { AlertTriangle, Ban, Check, ChevronRight, Clock, Copy, CreditCard, ExternalLink, FileText, Landmark, Mail, MapPin, MoreHorizontal, Package, Pencil, Phone, Save, User, X } from 'lucide-react-native';
 import { DesktopSidebar } from '@/components/DesktopSidebar';
 import { formatDeliveryLocation, normalizeDeliveryStateValue } from '@/lib/format-address';
 import useAuthStore from '@/lib/state/auth-store';
@@ -30,6 +30,9 @@ type SharedPaymentStatus = 'pending' | 'proof_submitted' | 'confirmed' | 'verifi
 type StorefrontPaymentStatus = 'pending' | 'proof_submitted' | 'confirmed' | 'verified' | 'rejected' | 'failed' | 'refunded';
 
 type SharedPaymentRecord = {
+  /** Voided (a test or a mistake): kept on record, left out of every total. */
+  voidedAt?: string;
+  voidedBy?: string;
   id: string;
   businessId: string;
   source: 'storefront' | string;
@@ -1369,6 +1372,46 @@ export default function StorefrontPaymentDetailScreen() {
     },
   });
 
+  const voidPaymentMutation = useMutation({
+    mutationFn: async () => {
+      if (!payment || !businessId) return null;
+      const timestamp = new Date().toISOString();
+      const undo = Boolean(payment.voidedAt);
+      const updatedPayment: SharedPaymentRecord = {
+        ...payment,
+        updatedAt: timestamp,
+        activityLog: [
+          ...(payment.activityLog ?? []),
+          { id: `payment-void-${timestamp}`, action: undo ? 'Void undone. Back in your totals' : 'Payment voided. Left out of your totals', actor: currentUserName, createdAt: timestamp },
+        ],
+      };
+      if (undo) { delete updatedPayment.voidedAt; delete updatedPayment.voidedBy; } else { updatedPayment.voidedAt = timestamp; updatedPayment.voidedBy = currentUserName; }
+      await supabaseData.upsertCollection('payments', businessId, [updatedPayment]);
+      return updatedPayment;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['storefront-payment-detail', businessId, paymentId] });
+      queryClient.invalidateQueries({ queryKey: ['shared-payments', businessId] });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    },
+    onError: () => {
+      Alert.alert('Could not update the payment', 'Please check your connection and try again.');
+    },
+  });
+  const handleToggleVoid = () => {
+    if (!payment || voidPaymentMutation.isPending) return;
+    if (payment.voidedAt) { voidPaymentMutation.mutate(); return; }
+    const message = `It stays in your list as Voided but no longer counts in your totals. You can undo this.${linkedOrder ? ' It made an order: cancel that order too if it should leave your sales.' : ''}`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Void this payment?\n\n${message}`)) voidPaymentMutation.mutate();
+      return;
+    }
+    Alert.alert('Void this payment?', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Void payment', style: 'destructive', onPress: () => voidPaymentMutation.mutate() },
+    ]);
+  };
+
   const verifyPaymentMutation = useMutation({
     mutationFn: async () => {
       if (!payment || !businessId) return null;
@@ -1760,7 +1803,7 @@ export default function StorefrontPaymentDetailScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: toneStyle.bg }}>
             <StatusIcon size={12} color={toneStyle.ink} strokeWidth={2.8} />
-            <Text style={{ color: toneStyle.ink, fontSize: fs(12.5), fontWeight: '600' }}>{STATUS_LABEL[paymentStatus]}</Text>
+            <Text style={{ color: toneStyle.ink, fontSize: fs(12.5), fontWeight: '600' }}>{isVerified && payment.voidedAt ? 'Voided, not in your totals' : STATUS_LABEL[paymentStatus]}</Text>
           </View>
           <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: palette.softFill }}>
             <CreditCard size={12} color={palette.textSoft} strokeWidth={2.2} />
@@ -1952,6 +1995,7 @@ export default function StorefrontPaymentDetailScreen() {
     canEditPaymentAmount && !isEditingAmount ? { key: 'edit', label: 'Edit amount', icon: Pencil, onPress: () => { setEditAmount(String(payment.amount || '')); setIsEditingAmount(true); } } : null,
     { key: 'copy', label: 'Copy summary', icon: Copy, onPress: () => { void handleCopySummary(); } },
     linkedOrder ? { key: 'order', label: 'Open linked order', icon: ExternalLink, onPress: handleViewLinkedOrder } : null,
+    isAdmin && isVerified ? { key: 'void', label: payment.voidedAt ? 'Undo void' : 'Void payment', icon: Ban, onPress: handleToggleVoid } : null,
   ].filter((action): action is { key: string; label: string; icon: typeof Copy; onPress: () => void } => Boolean(action)) : [];
 
   const contentGap = 14;
