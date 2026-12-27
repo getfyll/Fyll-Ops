@@ -41,6 +41,17 @@ export interface QuoteActivity {
   at: string;
 }
 
+/** One payment on an invoice: how it came in and who confirmed it. Fyll Pay = paid on the link, receipt confirmed. */
+export type InvoicePaymentMethod = 'Fyll Pay' | 'Transfer' | 'Cash' | 'Card';
+export interface InvoicePayment {
+  id: string;
+  kind: 'deposit' | 'balance' | 'full';
+  amount: number;
+  method: InvoicePaymentMethod;
+  at: string;
+  by?: string;
+}
+
 export interface Quote {
   id: string; // == the shareable link code
   businessId: string;
@@ -85,6 +96,10 @@ export interface Quote {
   paying?: 'deposit' | 'balance';
   /** Invoices: whether the customer picks it up or it is delivered (a delivery fee is an item named Delivery). */
   handover?: 'pickup' | 'delivery';
+  /** An invoice made to ask for a booking's money. */
+  bookingId?: string;
+  /** Every payment, oldest first. Older invoices have none saved: read the money from status then. */
+  payments?: InvoicePayment[];
   activity?: QuoteActivity[];
 }
 

@@ -7,6 +7,7 @@ import { BackButton, FYLL_LIME, FYLL_LIME_INK, StatusDot, isHovered, usePayments
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { INVOICE_STAGE_LABEL, INVOICE_STAGE_TONE, invoiceStage } from '@/lib/invoices';
 import { formatQuoteDate, type Quote } from '@/lib/quotes';
+import { usePageHeadingStyle } from '@/lib/page-heading';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 
 /** A page opened from Fyll Services (an invoice, a new invoice, the setup): back button, title, content and a pinned footer. */
@@ -14,7 +15,26 @@ export function ServicesPage({ title, onBack, footer, children }: { title: strin
   const palette = usePaymentsPalette();
   const router = useRouter();
   const { isDesktop, isMobile } = useBreakpoint();
+  const heading = usePageHeadingStyle(false);
   const back = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as never)));
+  // On a computer it sits like the More page: left-aligned, 760 wide, the big page heading. Phones keep the top bar.
+  if (isDesktop) {
+    return (
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: palette.page }}>
+        <DesktopSidebar />
+        <View style={{ flex: 1 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 28, paddingTop: 36, paddingBottom: 48, gap: 22, width: '100%', maxWidth: 760 }}>
+            <View style={{ gap: 14 }}>
+              <BackButton onPress={back} palette={palette} />
+              <Text accessibilityRole="header" style={{ color: palette.text, ...heading }}>{title}</Text>
+            </View>
+            {children}
+            {footer ? <View style={{ gap: 10, paddingTop: 4 }}>{footer}</View> : null}
+          </ScrollView>
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: palette.page }}>
       {isDesktop ? <DesktopSidebar /> : null}

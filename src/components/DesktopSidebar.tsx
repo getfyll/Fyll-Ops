@@ -87,7 +87,7 @@ const liteNavItems: NavItem[] = [
   { name: 'More', href: '/settings', icon: MoreHorizontal },
 ];
 
-// Fyll Services: Home and the calendar, then services, customers and settings.
+// Fyll Services with bookings: everything without bookings, plus the calendar and services.
 const servicesNavItems: NavItem[] = [
   { name: 'Home', href: '/', icon: LayoutDashboard },
   { name: 'Calendar', href: '/bookings', icon: CalendarDays },

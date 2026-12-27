@@ -9,6 +9,7 @@ import { balanceAsked, invoiceCollected, invoiceStage } from '@/lib/invoices';
 import { useInvoices } from '@/lib/invoices-api';
 import { formatQuoteDate, formatQuoteTime } from '@/lib/quotes';
 import useFyllStore from '@/lib/state/fyll-store';
+import { useBreakpoint } from '@/lib/useBreakpoint';
 
 const SENT_TEXT: Record<string, string> = { whatsapp: 'Sent on WhatsApp', email: 'Sent by email' };
 
@@ -23,6 +24,7 @@ export default function InvoiceScreen() {
   const invoice = query.invoices.find((item) => item.id === id);
   const actions = useInvoiceActions(invoice);
   const [confirmCancel, setConfirmCancel] = useState<boolean>(false);
+  const { isDesktop } = useBreakpoint();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as never));
 
   if (!invoice) {
@@ -51,33 +53,8 @@ export default function InvoiceScreen() {
 
   const canCancel = stage === 'waiting' || stage === 'check';
 
-  return (
-    <SimpleScreen>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <BackCircle onPress={back} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          {canCancel && !confirmCancel ? (
-            <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setConfirmCancel(true)} style={(state) => ({ height: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: state.pressed ? c.palette.dangerBg : 'transparent', borderWidth: 1, borderColor: c.palette.dangerBorder })}>
-              <Text style={{ color: c.palette.danger, fontSize: 13, fontWeight: '600' }}>Cancel invoice</Text>
-            </Pressable>
-          ) : null}
-          <StatusChip big label={chip.label} tone={chip.tone} />
-        </View>
-      </View>
-      {canCancel && confirmCancel ? (
-        <Panel>
-          <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>Cancel this invoice?</Text>
-          <Muted>The link stops taking payments. You can make a new invoice any time.</Muted>
-          <BigButton label="Yes, cancel it" busy={actions.busy} onPress={() => actions.cancel(() => setConfirmCancel(false))} />
-          <BigButton kind="ghost" label="Keep it" onPress={() => setConfirmCancel(false)} />
-        </Panel>
-      ) : null}
-      <View style={{ gap: 6 }}>
-        <Title>{invoice.customerName}</Title>
-        <Muted>{invoice.quoteNumber}, made {formatQuoteDate(invoice.createdAt)}</Muted>
-      </View>
-      {sentText ? <Text accessibilityRole="alert" style={{ color: c.lime, fontSize: 15, fontWeight: '600' }}>{sentText}</Text> : null}
-
+  const moneyPanel = (
+    <>
       <Panel>
         {invoice.items.map((item) => (
           <View key={item.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 14 }}>
@@ -91,6 +68,9 @@ export default function InvoiceScreen() {
         <KeyValue strong label="Left to pay" value={formatMoney(stage === 'closed' ? 0 : invoice.total - paid)} />
       </Panel>
 
+    </>
+  );
+  const pdfCard = (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Invoice PDF. Preview, share or save"
@@ -114,15 +94,23 @@ export default function InvoiceScreen() {
         </View>
         <ChevronRight size={18} color={c.muted} strokeWidth={2} />
       </Pressable>
+  );
+  const buttons = (
+    <>
+      {sentText ? <Text accessibilityRole="alert" style={{ color: c.lime, fontSize: 15, fontWeight: '600' }}>{sentText}</Text> : null}
 
       {stage === 'check' ? <BigButton label="Check the receipt" onPress={() => open('/invoice/check')} /> : null}
       {stage === 'waiting' ? <BigButton label={wasSent(invoice) ? 'Send it again' : 'Send it'} onPress={() => open('/invoice/send')} /> : null}
       {stage === 'deposit_paid' ? (
         <>
           <BigButton label={balanceAsked(invoice) ? `Remind ${first} about the ${formatMoney(invoice.balance)} balance` : `Ask for the ${formatMoney(invoice.balance)} balance`} onPress={() => open('/invoice/send')} />
-          <BigButton kind="soft" label={`Balance received, ${formatMoney(invoice.balance)}`} busy={actions.busy} onPress={() => actions.balanceReceived(() => toPaid(invoice.balance))} />
+          {/* Fyll Pay first: marking it by hand is only for money that came another way. */}
+          <Pressable accessibilityRole="button" disabled={actions.busy} onPress={() => actions.balanceReceived(() => toPaid(invoice.balance))} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: c.muted, fontSize: 14, textDecorationLine: 'underline' }}>{first} paid the balance another way. Mark {formatMoney(invoice.balance)} as paid</Text>
+          </Pressable>
         </>
       ) : null}
+      {invoice.bookingId ? <BigButton kind="soft" label="Open the booking" onPress={() => router.push(`/(tabs)/bookings?open=${encodeURIComponent(invoice.bookingId ?? '')}` as never)} /> : null}
       {savedCustomer ? <BigButton kind="soft" label="Open customer" onPress={() => router.push(`/customer/${encodeURIComponent(savedCustomer.id)}` as never)} /> : null}
 
       {actions.problem ? <Text accessibilityRole="alert" style={{ color: c.warn, fontSize: 15, fontWeight: '600' }}>{actions.problem}</Text> : null}
@@ -134,6 +122,10 @@ export default function InvoiceScreen() {
       ) : null}
 
 
+    </>
+  );
+  const activityList = (
+    <>
       <SectionTitle>Activity</SectionTitle>
       <ListPanel>
         {activity.map((item) => (
@@ -146,6 +138,54 @@ export default function InvoiceScreen() {
           </View>
         ))}
       </ListPanel>
+    </>
+  );
+
+  // On a computer: left-aligned like the other pages, the invoice on the left and what to do on the right.
+  return (
+    <SimpleScreen wide={isDesktop}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <BackCircle onPress={back} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {canCancel && !confirmCancel ? (
+            <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setConfirmCancel(true)} style={(state) => ({ height: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: state.pressed ? c.palette.dangerBg : 'transparent', borderWidth: 1, borderColor: c.palette.dangerBorder })}>
+              <Text style={{ color: c.palette.danger, fontSize: 13, fontWeight: '600' }}>Cancel invoice</Text>
+            </Pressable>
+          ) : null}
+          <StatusChip big label={chip.label} tone={chip.tone} />
+        </View>
+      </View>
+      {canCancel && confirmCancel ? (
+        <Panel>
+          <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>Cancel this invoice?</Text>
+          <Muted>The link stops taking payments. You can make a new invoice any time.</Muted>
+          <BigButton label="Yes, cancel it" busy={actions.busy} onPress={() => actions.cancel(() => setConfirmCancel(false))} />
+          <BigButton kind="ghost" label="Keep it" onPress={() => setConfirmCancel(false)} />
+        </Panel>
+      ) : null}
+      <View style={{ gap: 6 }}>
+        <Title>{invoice.customerName}</Title>
+        <Muted>{invoice.quoteNumber}, made {formatQuoteDate(invoice.createdAt)}</Muted>
+      </View>
+      {isDesktop ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 24 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 18 }}>
+            {moneyPanel}
+            {activityList}
+          </View>
+          <View style={{ width: 380, gap: 14 }}>
+            {pdfCard}
+            {buttons}
+          </View>
+        </View>
+      ) : (
+        <>
+          {moneyPanel}
+          {pdfCard}
+          {buttons}
+          {activityList}
+        </>
+      )}
     </SimpleScreen>
   );
 }

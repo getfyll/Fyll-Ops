@@ -28,6 +28,8 @@ import type { BankAccount } from '@/lib/state/fyll-store';
 import { InternalSettingsHeader } from '@/components/settings/InternalSettingsHeader';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
+import { useIsServices } from '@/lib/services-api';
+import { SimpleBankAccounts } from '@/components/services/SimpleBankAccounts';
 import {
   bankAccountFormIsComplete,
   bankAccountFromForm,
@@ -125,7 +127,13 @@ function BankField({ label, value, onChangeText, placeholder, palette, compact, 
   );
 }
 
-export default function PaymentAccountsScreen({ embeddedInSettings = false }: PaymentAccountsScreenProps) {
+// Fyll Services gets a plainer page (like More); Fyll Ops keeps this one. Both save the same accounts.
+export default function PaymentAccountsScreen(props: PaymentAccountsScreenProps) {
+  const isServices = useIsServices();
+  return isServices ? <SimpleBankAccounts /> : <OpsPaymentAccounts {...props} />;
+}
+
+function OpsPaymentAccounts({ embeddedInSettings = false }: PaymentAccountsScreenProps) {
   const buttonLabelStyle = useBricolageButtonLabel();
   const { from } = useLocalSearchParams<{ from?: string | string[] }>();
   const goBack = useSettingsBack();

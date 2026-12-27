@@ -28,6 +28,9 @@ import { getTabBarStyle, shouldHideMobileTabBar, useMobileNavMetrics } from '@/l
 import { supabaseData } from '@/lib/supabase/data';
 import { POLL_MS } from '@/lib/polling';
 import { PrintQueuePill } from '@/components/labels/PrintQueuePill';
+// The same copy expo-router's Tabs uses (bun.lock keeps it under expo-router), so its props and contexts match.
+import { BottomTabBar } from 'expo-router/node_modules/@react-navigation/bottom-tabs';
+import { PlusToClose, ServicesNewMenu } from '@/components/services/ServicesNewMenu';
 
 const ORDERS_TAB_BADGE_SEEN_KEY_PREFIX = 'orders-tab-badge-seen';
 const getOrdersTabBadgeSeenKey = (businessId: string) =>
@@ -117,7 +120,7 @@ export default function TabLayout() {
   const { featureAccess, isLite: isLiteMode } = useBusinessSettings();
   // Fyll Services (bookings) and Fyll Lite each show four places; Services wins if both are on.
   const isServices = useIsServices();
-  // A service business without bookings has Invoices and a + for a new invoice in their place.
+  // Invoices are always there; turning bookings on adds Bookings, and the + then asks booking or invoice.
   const { setup: servicesSetup } = useServicesSetup();
   const servicesBookings = isServices && servicesSetup.bookings;
   const servicesInvoices = isServices && !servicesSetup.bookings;
@@ -244,6 +247,10 @@ export default function TabLayout() {
     : getTabBarStyle(colors, isDesktop, isMobile, insets.bottom);
   const isDark = colors.text.primary === '#FFFFFF';
   const navMetrics = useMobileNavMetrics();
+  // Fyll Services with bookings: the + opens a small New booking / New invoice menu above the bar.
+  const [newOpen, setNewOpen] = useState<boolean>(false);
+  useEffect(() => { setNewOpen(false); }, [pathname]);
+  const newMenuBottom = 28 + Math.max(14, insets.bottom + 6) + navMetrics.barHeight + 12;
 
   // Finance, Insights and Customers share one small nav: a round Home button and a pill with the three of them.
   const businessPath = pathname.split('?')[0]?.replace(/\/+$/, '') ?? '';
@@ -259,6 +266,21 @@ export default function TabLayout() {
       {/* Main Content with Tabs */}
       <View style={{ flex: 1 }}>
         <Tabs
+          // The menu is drawn here, under the bar and over the page, so the bar (and its ×) stays on top.
+          tabBar={(props) => (
+            <>
+              {servicesBookings && isMobile ? (
+                <ServicesNewMenu
+                  open={newOpen}
+                  onClose={() => setNewOpen(false)}
+                  onPick={(path) => { setNewOpen(false); router.push(path as never); }}
+                  bottom={newMenuBottom}
+                  side={navMetrics.sideInset}
+                />
+              ) : null}
+              <BottomTabBar {...props} />
+            </>
+          )}
           screenOptions={{
             sceneStyle: { backgroundColor: colors.bg.primary },
             tabBarActiveTintColor: colors.tabBar.active,
@@ -339,27 +361,23 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="new-booking"
-        listeners={{ tabPress: (event) => { event.preventDefault(); router.push('/(tabs)/bookings?new=1' as never); } }}
+        listeners={{ tabPress: (event) => { event.preventDefault(); setNewOpen((current) => !current); } }}
         options={{
-          title: 'New booking',
-          tabBarAccessibilityLabel: 'New booking',
-          tabBarIcon: () => (
-            <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: FYLL_LIME }}>
-              <Plus size={24} color={FYLL_LIME_INK} strokeWidth={2.6} />
-            </View>
-          ),
+          title: 'New',
+          tabBarAccessibilityLabel: newOpen ? 'Close' : 'New booking or invoice',
+          tabBarIcon: () => <PlusToClose open={newOpen} />,
           headerShown: false,
           href: servicesBookings && !isDesktop ? undefined : null,
         }}
       />
-      {/* Fyll Services without bookings: Invoices, then a round + for a new invoice. */}
+      {/* Fyll Services: Invoices always; without bookings the round + is a new invoice. */}
       <Tabs.Screen
         name="invoices"
         options={{
           title: 'Invoices',
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={FileText} color={color} focused={focused} label="Invoices" isMobile={isMobile} />,
           headerShown: false,
-          href: servicesInvoices ? undefined : null,
+          href: isServices ? undefined : null,
         }}
       />
       <Tabs.Screen
@@ -476,7 +494,8 @@ export default function TabLayout() {
           title: 'Customers',
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={Users} color={color} focused={focused} label={isSimple ? 'Customers' : 'Partners'} isMobile={isMobile} />,
           headerShown: false,
-          href: isMobile && !isSimple ? null : undefined,
+          // Services with bookings on a phone: Customers lives in More, so More keeps its place in the bar.
+          href: (isMobile && !isSimple) || (servicesBookings && isMobile) ? null : undefined,
         }}
       />
       <Tabs.Screen

@@ -395,8 +395,13 @@ export function CustomerDetailPanel({ customerId, onEdit, onClose }: CustomerDet
             </View>
           </View>
 
-          {isServices ? <CustomerRecordsCard customerId={customer.id} /> : null}
-          {isServices ? <CustomerInvoicesCard customerId={customer.id} /> : null}
+          {/* Same 20px gap as the other sections, so the cards never touch. */}
+          {isServices ? (
+            <View style={{ marginTop: 20, gap: 20 }}>
+              <CustomerRecordsCard customerId={customer.id} />
+              <CustomerInvoicesCard customerId={customer.id} />
+            </View>
+          ) : null}
 
           {/* Order History */}
           <View

@@ -20,6 +20,8 @@ export interface Booking {
   customerName: string;
   customerPhone: string;
   serviceId?: string;
+  /** When more than one service is booked together: all of them, in order. serviceName joins their names. */
+  serviceIds?: string[];
   serviceName: string;
   staffName: string; // '' = nobody chosen
   date: string; // YYYY-MM-DD, the business's own calendar day
@@ -30,6 +32,11 @@ export interface Booking {
   payments: BookingPayment[];
   status: BookingStatus;
   note?: string;
+  /** The Fyll Pay invoice that asks for this booking's money, and how much of it is already recorded here. */
+  invoiceId?: string;
+  invoicePaid?: number;
+  /** What happened, oldest first: check in, done, cancelled and so on. Payments carry their own times. */
+  activity?: { id: string; text: string; at: string; tone?: 'good' | 'warn' | 'bad' | 'neutral' }[];
   createdAt: string;
   createdBy?: string;
   updatedAt: string;

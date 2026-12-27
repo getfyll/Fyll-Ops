@@ -11,6 +11,7 @@ import { errorText } from '@/lib/services-api';
 import { serviceDetails, withDuration, type ServiceDetails } from '@/lib/simple-services';
 import useAuthStore from '@/lib/state/auth-store';
 import useFyllStore, { generateProductId, generateVariantBarcode } from '@/lib/state/fyll-store';
+import { usePageHeadingStyle } from '@/lib/page-heading';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useTabBarHeight } from '@/lib/useTabBarHeight';
 
@@ -21,6 +22,7 @@ export function SimpleServices() {
   const palette = usePaymentsPalette();
   const { isMobile, isDesktop } = useBreakpoint();
   const tabBarHeight = useTabBarHeight();
+  const heading = usePageHeadingStyle(isMobile);
   const { formatMoney } = useBusinessCurrency();
   const products = useFyllStore((s) => s.products);
   const services = useMemo(() => products.map(serviceDetails).filter((item): item is ServiceDetails => item !== null).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)), [products]);
@@ -29,17 +31,35 @@ export function SimpleServices() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.page }}>
-      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: isMobile ? 20 : 32, paddingTop: 24, paddingBottom: isDesktop ? 48 : tabBarHeight + 24, gap: 22, width: '100%', maxWidth: 760 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Text style={{ flex: 1, color: palette.text, fontSize: 22, fontWeight: '600' }}>Services</Text>
+      <SafeAreaView style={{ flex: 1 }} edges={isDesktop ? [] : ['top']}>
+        {/* Same frame as Invoices and Customers: 1456 wide with 28px sides on a computer. */}
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: isDesktop ? 28 : isMobile ? 24 : 28, paddingTop: isDesktop ? 36 : 14, paddingBottom: isDesktop ? 48 : tabBarHeight + 24, gap: 18, width: '100%', maxWidth: isDesktop ? 1456 : 760, alignSelf: isDesktop ? undefined : 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <Text accessibilityRole="header" style={{ color: palette.text, ...heading }} numberOfLines={1}>Services</Text>
+              {isDesktop ? <Text style={{ color: palette.faint, fontSize: 14 }}>What you do, the price, the deposit and how long it takes.</Text> : null}
+            </View>
             <ServicesButton label="Add service" Icon={Plus} onPress={() => setEditing('new')} />
           </View>
           {services.length === 0 ? (
             <Text style={{ color: palette.muted, fontSize: 15, lineHeight: 22 }}>Add what you do, the price and how long it takes. You will pick from this list when you book someone.</Text>
           ) : (
             <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, overflow: 'hidden' }}>
-              {services.map((item, index) => (
+              {isDesktop ? (
+                <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 22, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: palette.hairline }}>
+                  {[['Service', 1], ['Length', 0], ['Deposit', 0], ['Price', 0]].map(([label, grow]) => (
+                    <Text key={String(label)} style={{ flex: Number(grow) || undefined, width: grow ? undefined : 130, textAlign: grow ? 'left' : 'right', color: palette.muted, fontSize: 13, fontWeight: '500' }}>{label}</Text>
+                  ))}
+                </View>
+              ) : null}
+              {services.map((item, index) => isDesktop ? (
+                <Pressable key={item.id} accessibilityRole="button" onPress={() => setEditing(item.id)} style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 60, paddingHorizontal: 22, borderTopWidth: index ? 1 : 0, borderTopColor: palette.hairline, opacity: item.active ? 1 : 0.55, backgroundColor: isHovered(state) || state.pressed ? palette.cardHover : 'transparent' })}>
+                  <Text style={{ flex: 1, color: palette.text, fontSize: 15, fontWeight: '500' }} numberOfLines={1}>{item.name}{item.active ? '' : ' · hidden from booking'}</Text>
+                  <Text style={{ width: 130, textAlign: 'right', color: palette.textSoft, fontSize: 14 }}>{formatDuration(item.durationMinutes)}</Text>
+                  <Text style={{ width: 130, textAlign: 'right', color: palette.textSoft, fontSize: 14, fontVariant: ['tabular-nums'] }}>{item.deposit ? formatMoney(item.deposit) : 'None'}</Text>
+                  <Text style={{ width: 130, textAlign: 'right', color: palette.text, fontSize: 15, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{item.price ? formatMoney(item.price) : 'Changes'}</Text>
+                </Pressable>
+              ) : (
                 <Pressable key={item.id} accessibilityRole="button" onPress={() => setEditing(item.id)} style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: index ? 1 : 0, borderTopColor: palette.hairline, opacity: item.active ? 1 : 0.55, backgroundColor: isHovered(state) || state.pressed ? palette.cardHover : 'transparent' })}>
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }} numberOfLines={1}>{item.name}</Text>

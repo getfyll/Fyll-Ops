@@ -197,14 +197,13 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
     },
   ];
   // Fyll Lite: Bills, Orders, Customers and More, the same as its tab bar.
-  // Fyll Services: Home, Bookings (or Invoices when bookings are off), Customers and More, the same as its tab bar.
+  // Fyll Services, the same as its tab bar: Home, Invoices, Customers and More; bookings add Bookings and move Customers into More.
   const items = isServices ? [
     fullItems[0],
-    servicesSetup.bookings
-      ? { key: 'bookings', label: 'Bookings', route: '/(tabs)/bookings' as const, Icon: CalendarDays, active: pathname.startsWith('/bookings') }
-      : { key: 'invoices', label: 'Invoices', route: '/(tabs)/invoices' as const, Icon: FileText, active: pathname.startsWith('/invoice') },
-    { key: 'customers', label: 'Customers', route: '/(tabs)/customers' as const, Icon: Users, active: pathname.startsWith('/customer') },
-    { ...fullItems[4], active: !pathname.startsWith('/customer') && !pathname.startsWith('/bookings') && !pathname.startsWith('/invoice') && !fullItems[0].active },
+    ...(servicesSetup.bookings ? [{ key: 'bookings', label: 'Bookings', route: '/(tabs)/bookings' as const, Icon: CalendarDays, active: pathname.startsWith('/bookings') }] : []),
+    { key: 'invoices', label: 'Invoices', route: '/(tabs)/invoices' as const, Icon: FileText, active: pathname.startsWith('/invoice') },
+    ...(servicesSetup.bookings ? [] : [{ key: 'customers', label: 'Customers', route: '/(tabs)/customers' as const, Icon: Users, active: pathname.startsWith('/customer') }]),
+    { ...fullItems[4], active: (servicesSetup.bookings || !pathname.startsWith('/customer')) && !pathname.startsWith('/bookings') && !pathname.startsWith('/invoice') && !fullItems[0].active },
   ] : isLite ? [
     { ...fullItems[0], label: 'Bills', Icon: Receipt },
     fullItems[1],

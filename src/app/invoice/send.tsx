@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Copy, Link2, Mail, MessageCircle } from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { BigButton, Muted, Panel, SimpleInput, SimpleScreen, TopBar, firstNameOf, useSimpleColors } from '@/components/services/simple-ui';
@@ -11,6 +12,8 @@ import { balanceAsked, invoiceStage } from '@/lib/invoices';
 import { useInvoiceActions } from '@/lib/invoice-actions';
 import { useEmailInvoice, useInvoices } from '@/lib/invoices-api';
 import { buildQuoteUrl, buildWhatsAppUrl, quoteLinkLabel, type Quote } from '@/lib/quotes';
+import { generateQrMatrix } from '@/lib/qrcode';
+import { useBreakpoint } from '@/lib/useBreakpoint';
 
 /** The message she sends, written the way she would say it. She can change it before sending. */
 const startingMessage = (invoice: Quote, formatMoney: (value: number) => string, balanceStage: boolean, reminder: boolean) => {
@@ -24,6 +27,21 @@ const startingMessage = (invoice: Quote, formatMoney: (value: number) => string,
     ? `Hi ${first}, here’s your invoice for ${formatMoney(invoice.total)}. Please pay the ${formatMoney(invoice.depositAmount)} deposit so I can start:`
     : `Hi ${first}, here’s your invoice for ${formatMoney(invoice.total)}. You can pay it here:`;
 };
+
+/** The pay link as a QR code: the customer points their phone camera at it and the Fyll Pay page opens. */
+function PayQr({ link, size }: { link: string; size: number }) {
+  const matrix = useMemo(() => generateQrMatrix(link, 'M'), [link]);
+  // One path for every dark square, so even a big code draws fast.
+  const d = useMemo(() => matrix.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ''))).join(''), [matrix]);
+  const quiet = 2;
+  return (
+    <View style={{ padding: 14, borderRadius: 20, backgroundColor: '#FFFFFF', alignSelf: 'center' }}>
+      <Svg width={size} height={size} viewBox={`${-quiet} ${-quiet} ${matrix.length + quiet * 2} ${matrix.length + quiet * 2}`}>
+        <Path d={d} fill="#111111" />
+      </Svg>
+    </View>
+  );
+}
 
 // Send the invoice: how much they pay now, the message, then WhatsApp, email or copy the message with its link.
 export default function SendInvoiceScreen() {
@@ -40,6 +58,7 @@ export default function SendInvoiceScreen() {
   const [copied, setCopied] = useState<boolean>(false);
   const [askEmail, setAskEmail] = useState<boolean>(false);
   const [address, setAddress] = useState<string>('');
+  const { isDesktop } = useBreakpoint();
   useEffect(() => { if (invoice?.customerEmail && !address) setAddress(invoice.customerEmail); }, [invoice?.customerEmail, address]);
 
   if (!invoice) {
@@ -83,16 +102,8 @@ export default function SendInvoiceScreen() {
     else void Linking.openURL(link);
   };
 
-  return (
-    <SimpleScreen>
-      <TopBar title={`Send to ${first}`} />
-
-      <View style={{ alignItems: 'center', gap: 4, paddingTop: 14, paddingBottom: 10 }}>
-        <Muted>{first} pays now</Muted>
-        <Text style={{ color: c.text, fontSize: 44, lineHeight: 50, fontWeight: '600', letterSpacing: -1.8, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{formatMoney(askAmount)}</Text>
-        <Muted>{of}</Muted>
-      </View>
-
+  const form = (
+    <>
       <Panel padding={16}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
           <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>Your message</Text>
@@ -127,6 +138,49 @@ export default function SendInvoiceScreen() {
       {email.error instanceof Error || actions.problem ? (
         <Text accessibilityRole="alert" style={{ color: c.warn, fontSize: 15, fontWeight: '600', textAlign: 'center' }}>{email.error instanceof Error ? email.error.message : actions.problem}</Text>
       ) : null}
+    </>
+  );
+
+  // The QR code on its own: title and one line above, no card around it.
+  const qrCard = (
+    <View style={{ alignItems: 'center', gap: 12, paddingVertical: 6 }}>
+      <View style={{ gap: 2, alignItems: 'center' }}>
+        <Text style={{ color: c.text, fontSize: 16, fontWeight: '600', textAlign: 'center' }}>Scan to pay</Text>
+        <Muted style={{ fontSize: 13, textAlign: 'center' }}>Opens the Fyll Pay page</Muted>
+      </View>
+      <PayQr link={link} size={isDesktop ? 230 : 210} />
+    </View>
+  );
+
+  // On a computer: left-aligned like the other pages, the message on the left and the QR code on the right.
+  return (
+    <SimpleScreen wide={isDesktop}>
+      <TopBar title={`Send to ${first}`} />
+      {isDesktop ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 24 }}>
+          <View style={{ flex: 1, minWidth: 0, maxWidth: 720, gap: 14 }}>
+            <View style={{ gap: 4, paddingBottom: 6 }}>
+              <Muted>{first} pays now</Muted>
+              <Text style={{ color: c.text, fontSize: 44, lineHeight: 50, fontWeight: '600', letterSpacing: -1.8, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{formatMoney(askAmount)}</Text>
+              <Muted>{of}</Muted>
+            </View>
+            {form}
+          </View>
+          <View style={{ width: 340 }}>{qrCard}</View>
+        </View>
+      ) : (
+        <>
+      <View style={{ alignItems: 'center', gap: 4, paddingTop: 14, paddingBottom: 10 }}>
+        <Muted>{first} pays now</Muted>
+        <Text style={{ color: c.text, fontSize: 44, lineHeight: 50, fontWeight: '600', letterSpacing: -1.8, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{formatMoney(askAmount)}</Text>
+        <Muted>{of}</Muted>
+      </View>
+
+          {/* Phones: the QR code always shows, between the amount and the message. */}
+          {qrCard}
+          {form}
+        </>
+      )}
     </SimpleScreen>
   );
 }

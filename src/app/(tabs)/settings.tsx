@@ -5820,7 +5820,7 @@ export default function SettingsScreen() {
     return (
       <ServicesMore
         rows={[
-          ...(servicesSetup.bookings ? [{ key: 'invoices', title: 'Invoices', detail: 'Send an invoice with a pay link', Icon: FileText, onPress: () => router.push('/invoices' as never) }] : []),
+          ...(isMobile && servicesSetup.bookings ? [{ key: 'customers', title: 'Customers', detail: 'Everyone you work for, and what you saved about them', Icon: Users, onPress: () => router.push('/(tabs)/customers' as never) }] : []),
           ...(isMobile && servicesSetup.bookings ? [{ key: 'services', title: 'Services', detail: 'What you do, prices and deposits', Icon: Briefcase, onPress: () => router.push('/(tabs)/services') }] : []),
           { key: 'setup', title: 'Your business type', detail: `${SERVICES_BUSINESS_TYPES.find((item) => item.type === servicesSetup.type)?.title ?? 'Not chosen yet'}, and what you save about customers`, Icon: Sparkles, onPress: () => router.push('/services-setup' as never) },
           { key: 'bank', title: 'Bank accounts', detail: 'Where customers pay you', Icon: Landmark, onPress: () => openSettingsPanel('payment-accounts', { pathname: '/payment-accounts', params: { from: 'settings' } }) },
@@ -5848,6 +5848,15 @@ export default function SettingsScreen() {
           { key: 'log-out', title: 'Log out', detail: 'Sign out of this device', Icon: LogOut, onPress: handleLogout },
         ]}
       />
+    );
+  }
+
+  // Fyll Services bank accounts on a computer: its own clean page (like More and Your business type), not boxed in a card.
+  if (isServices && isWebDesktop && activeWebInlinePanel === 'payment-accounts') {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg.primary }}>
+        <SettingsBackOverrideProvider onBack={closeWebInlinePanel}>{renderWebInlinePanelComponent()}</SettingsBackOverrideProvider>
+      </View>
     );
   }
 

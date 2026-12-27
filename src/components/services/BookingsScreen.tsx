@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CalendarDays, Plus } from 'lucide-react-native';
@@ -8,7 +8,7 @@ import { FYLL_LIME, FYLL_LIME_INK, StatusDot, isHovered, usePaymentsPalette } fr
 import { BookingDetail } from '@/components/services/BookingDetail';
 import { BookingForm } from '@/components/services/BookingForm';
 import { DayMoney } from '@/components/services/DayMoney';
-import { DayStrip, ServicesButton, ServicesSheet } from '@/components/services/services-ui';
+import { DayStrip, ServicesButton } from '@/components/services/services-ui';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import {
   DAY_END_MINUTES, DAY_START_MINUTES, bookingDue, bookingLabel, formatTime, fromDateKey, layoutColumn, nextBookingStep, sortBookings, summarizeDay, toDateKey, type Booking,
@@ -30,6 +30,9 @@ export function BookingsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ new?: string; open?: string }>();
   const { isMobile, isDesktop } = useBreakpoint();
+  // The web side panel: wide enough to read a booking, and as tall as the window so it rarely needs its own scroll.
+  const { height: windowHeight } = useWindowDimensions();
+  const panelHeight = Math.max(680, windowHeight - 72);
   const tabBarHeight = useTabBarHeight();
   const { formatMoney } = useBusinessCurrency();
   const teamMembers = useAuthStore((s) => s.teamMembers);
@@ -62,7 +65,8 @@ export function BookingsScreen() {
   const close = () => setPanel(null);
   const go = (path: string) => { close(); router.push(path as never); };
 
-  const content = (panel?.type === 'new' || (panel?.type === 'edit' && open)) ? (
+  const isForm = panel?.type === 'new' || (panel?.type === 'edit' && Boolean(open));
+  const content = isForm && panel ? (
     <BookingForm
       key={`${panel.type}-${panel.id ?? ''}`}
       booking={panel.type === 'edit' ? open : undefined}
@@ -92,7 +96,8 @@ export function BookingsScreen() {
   if (isDesktop) {
     return (
       <View style={{ flex: 1, backgroundColor: palette.page }}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 32, paddingTop: 28, paddingBottom: 48, gap: 20 }}>
+        {/* Same frame as Customers and Invoices: 1456 wide, 28px sides. */}
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingTop: 36, paddingBottom: 48, gap: 20, width: '100%', maxWidth: 1456 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
             <View style={{ gap: 6 }}>
               <Text style={{ color: palette.text, fontSize: 34, fontWeight: '700', letterSpacing: -1.2 }}>{heading}</Text>
@@ -100,14 +105,14 @@ export function BookingsScreen() {
             </View>
             <ServicesButton label="New booking" Icon={Plus} onPress={() => setPanel({ type: 'new' })} disabled={!query.data} />
           </View>
-          <View style={{ maxWidth: 620 }}><DayStrip value={date} onChange={(next) => { setDate(next); close(); }} marked={marked} /></View>
+          <DayStrip weeks={2} value={date} onChange={(next) => { setDate(next); close(); }} marked={marked} />
           <DayMoney bookings={day} label={isToday ? 'booked today' : 'booked this day'} />
           {list ?? (
             <View style={{ flexDirection: 'row', gap: 20, alignItems: 'flex-start' }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <TeamCalendar bookings={day} team={teamMembers.map((member) => member.name?.trim()).filter(Boolean)} selected={shown?.id} now={isToday ? now : null} onOpen={pick} />
               </View>
-              <View style={{ width: 380, height: 680, borderRadius: 26, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, padding: 22 }}>
+              <View style={{ width: 480, height: panelHeight, position: 'sticky' as never, top: 24, borderRadius: 26, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, padding: 22 }}>
                 {content ?? (
                   <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 12 }}>
                     <CalendarDays size={28} color={palette.faint} />
@@ -152,7 +157,12 @@ export function BookingsScreen() {
           ))}
         </ScrollView>
       </SafeAreaView>
-      <ServicesSheet onClose={close}>{content}</ServicesSheet>
+      {/* On a phone a booking opens full screen: its details, and making or changing it in two steps. */}
+      <Modal visible={content !== null} animationType="fade" onRequestClose={close}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: palette.page }} edges={['top', 'bottom']}>
+          <View style={{ flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 12, paddingBottom: 8 }}>{content}</View>
+        </SafeAreaView>
+      </Modal>
     </View>
   );
 }

@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Bell, ChevronRight, Plus, Search } from 'lucide-react-native';
+import { Bell, CalendarDays, ChevronRight, Plus, Search } from 'lucide-react-native';
 import { BusinessConsoleCard } from '@/components/home/BusinessConsoleCard';
 import { SkeletonBox } from '@/components/SkeletonLoader';
 import { LiteRows } from '@/components/lite/LiteRowList';
 import type { LiteRow, LiteTone } from '@/lib/lite-rows';
 import { MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
-import { SetupSteps, StillOwed } from '@/components/services/HomeExtras';
+import { SetupSteps, StillOwed, TodayBookings } from '@/components/services/HomeExtras';
+import { useServicesSetup } from '@/lib/services-setup';
 import { ServicesSheet, SheetBody } from '@/components/services/services-ui';
 import { BigButton, Muted, invoiceChip, type ChipTone, ProgressBar, SectionTitle, SimpleScreen, StatStrip, firstNameOf, useSimpleColors } from '@/components/services/simple-ui';
 import { InvoiceTable } from '@/components/services/InvoicesScreen';
@@ -139,6 +140,7 @@ export function SimpleInvoiceHome() {
   const { businessName } = useBusinessSettings();
   const query = useInvoices();
   const [bell, setBell] = useState<boolean>(false);
+  const { setup } = useServicesSetup();
   const now = new Date();
   const toCheck = query.invoices.filter((invoice) => invoiceStage(invoice) === 'check');
   const open = (invoice: Quote) => router.push((invoiceStage(invoice) === 'check' ? `/invoice/check?id=${encodeURIComponent(invoice.id)}` : `/invoice/${encodeURIComponent(invoice.id)}`) as never);
@@ -173,6 +175,7 @@ export function SimpleInvoiceHome() {
           </Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -8 }}>
+          {wide && setup.bookings ? <BigButton small kind="soft" label="New booking" Icon={CalendarDays} onPress={() => router.push('/(tabs)/bookings?new=1' as never)} /> : null}
           {wide ? <View style={{ marginRight: 4 }}><BigButton small label="New invoice" Icon={Plus} onPress={newInvoice} /></View> : null}
           <IconSquare label="Search" onPress={() => router.push('/invoice/search' as never)}><Search size={21} color={c.text} strokeWidth={2} /></IconSquare>
           <IconSquare label={toCheck.length ? `Notifications, ${toCheck.length} to check` : 'Notifications'} badge={toCheck.length} onPress={() => setBell(true)}><Bell size={21} color={c.text} strokeWidth={2} /></IconSquare>
@@ -191,6 +194,8 @@ export function SimpleInvoiceHome() {
         ]} />
       ) : <MoneyRows invoices={query.invoices} onPress={() => router.push('/invoice/money' as never)} />}
       {wide ? null : <BigButton label="New invoice" Icon={Plus} onPress={newInvoice} />}
+
+      <TodayBookings />
 
       {toCheck.length ? (
         <View style={{ gap: 10 }}>

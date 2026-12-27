@@ -97,12 +97,21 @@ export function ErrorLine({ text }: { text: string }) {
 }
 
 /** Title, scrolling content and a pinned footer, used inside ServicesSheet. */
-export function SheetBody({ title, onClose, footer, children }: { title: string; onClose: () => void; footer?: React.ReactNode; children: React.ReactNode }) {
+export function SheetBody({ title, sub, onClose, onBack, actions, footer, children }: { title: string; sub?: string; onClose: () => void; onBack?: () => void; actions?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode }) {
   const palette = usePaymentsPalette();
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 14 }}>
-        <Text style={{ flex: 1, color: palette.text, fontSize: 20, fontWeight: '600' }} numberOfLines={1}>{title}</Text>
+        {onBack ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={6} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.softFill }}>
+            <ChevronLeft size={19} color={palette.text} strokeWidth={2.2} />
+          </Pressable>
+        ) : null}
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={{ color: palette.text, fontSize: 20, fontWeight: '600' }} numberOfLines={1}>{title}</Text>
+          {sub ? <Text style={{ color: palette.muted, fontSize: 14 }} numberOfLines={1}>{sub}</Text> : null}
+        </View>
+        {actions}
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.softFill }}>
           <X size={17} color={palette.text} strokeWidth={2.2} />
         </Pressable>
@@ -134,11 +143,15 @@ export function ServicesSheet({ onClose, children }: { onClose: () => void; chil
 }
 
 /** One week of days with arrows. Shared by the calendar and the booking form. */
-export function DayStrip({ value, onChange, marked }: { value: string; onChange: (date: string) => void; marked?: Set<string> }) {
+/** weeks: how many weeks show at once. One on phones; the wide web calendar shows two so it fills the page. */
+export function DayStrip({ value, onChange, marked, weeks = 1 }: { value: string; onChange: (date: string) => void; marked?: Set<string>; weeks?: number }) {
   const palette = usePaymentsPalette();
   const today = toDateKey(new Date());
   const monday = addDays(value, -((fromDateKey(value).getDay() + 6) % 7));
-  const days = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+  // With two weeks, the strip moves in fixed two-week blocks, so tapping a day in the second week does not shift it.
+  const weekIndex = Math.round((fromDateKey(monday).getTime() - fromDateKey('2024-01-01').getTime()) / (7 * 86400000));
+  const start = addDays(monday, -7 * (((weekIndex % weeks) + weeks) % weeks));
+  const days = Array.from({ length: 7 * weeks }, (_, index) => addDays(start, index));
   const arrow = (label: string, Icon: LucideIcon, step: number) => (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => onChange(addDays(value, step))} hitSlop={4} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.softFill }}>
       <Icon size={18} color={palette.text} strokeWidth={2.2} />
@@ -149,8 +162,8 @@ export function DayStrip({ value, onChange, marked }: { value: string; onChange:
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ flex: 1, color: palette.text, fontSize: 15, fontWeight: '600' }}>{fromDateKey(value).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</Text>
         {value !== today ? <TextButton label="Today" onPress={() => onChange(today)} /> : null}
-        {arrow('Week before', ChevronLeft, -7)}
-        {arrow('Week after', ChevronRight, 7)}
+        {arrow(weeks > 1 ? 'Weeks before' : 'Week before', ChevronLeft, -7 * weeks)}
+        {arrow(weeks > 1 ? 'Weeks after' : 'Week after', ChevronRight, 7 * weeks)}
       </View>
       <View style={{ flexDirection: 'row', gap: 4 }}>
         {days.map((day) => {
