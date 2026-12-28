@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.17.12",
+      "date": "2026-12-28T20:00:00Z",
+      "features": [],
+      "fixes": [
+        "The free refund policy tool on fyll.app is now called the Refund and returns policy generator, so it's easy to find when you need a returns policy."
+      ]
+    },
+    {
       "version": "2.17.11",
       "date": "2026-12-28T19:00:00Z",
       "features": [
