@@ -91,6 +91,13 @@ const getAppId = () => {
         ?? process.env.EXPO_PUBLIC_ONESIGNAL_FYLL_APP_ID
         ?? '';
     }
+    // Fyll Services has its own OneSignal web app; there is no fallback, because another origin's app would refuse it.
+    if (hostname === 'services.fyll.app') {
+      return Constants.expoConfig?.extra?.servicesOnesignalAppId
+        ?? process.env.EXPO_PUBLIC_ONESIGNAL_SERVICES_APP_ID
+        // The Fyll Services web app's ID. App IDs are public; the secret REST key stays on the server.
+        ?? '90158f55-a86c-45b9-be7d-241206bb6b9e';
+    }
     if (hostname === 'www.fyll.app') {
       return Constants.expoConfig?.extra?.wwwOnesignalAppId
         ?? process.env.EXPO_PUBLIC_ONESIGNAL_WWW_APP_ID
@@ -124,6 +131,9 @@ const getSafariWebId = () => {
         ?? process.env.EXPO_PUBLIC_ONESIGNAL_FYLL_SAFARI_WEB_ID
         ?? '';
     }
+    if (hostname === 'services.fyll.app') {
+      return process.env.EXPO_PUBLIC_ONESIGNAL_SERVICES_SAFARI_WEB_ID ?? '';
+    }
     if (hostname === 'www.fyll.app') {
       return Constants.expoConfig?.extra?.wwwOnesignalSafariWebId
         ?? process.env.EXPO_PUBLIC_ONESIGNAL_WWW_SAFARI_WEB_ID
@@ -152,7 +162,7 @@ const isAlreadyInitializedError = (error: unknown) => {
 
 // Each browser origin uses its own OneSignal web app. Web push subscriptions,
 // permissions, and service workers cannot be shared across origins.
-const ONESIGNAL_AUTHORIZED_HOSTNAMES = new Set(['dashboard.fyll.app', 'fyll.app', 'www.fyll.app', 'partner.fyll.app']);
+const ONESIGNAL_AUTHORIZED_HOSTNAMES = new Set(['dashboard.fyll.app', 'fyll.app', 'www.fyll.app', 'partner.fyll.app', 'services.fyll.app']);
 
 const isOneSignalAuthorizedOrigin = () => {
   if (typeof window === 'undefined') return false;

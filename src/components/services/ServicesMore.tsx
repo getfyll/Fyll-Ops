@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react-native';
 import { LegalFooter } from '@/components/LegalFooter';
+import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { FYLL_LIME, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { usePageHeadingStyle } from '@/lib/page-heading';
 import useFyllStore, { type ThemeMode } from '@/lib/state/fyll-store';
@@ -67,6 +68,8 @@ export function ServicesMore({ rows }: { rows: { key: string; title: string; det
             ))}
           </View>
 
+          <NotificationsCard />
+
           <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, padding: 16, gap: 14 }}>
             <View style={{ gap: 2 }}>
               <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }}>Appearance</Text>
@@ -95,6 +98,76 @@ export function ServicesMore({ rows }: { rows: { key: string; title: string; det
           </View>
         </ScrollView>
       </SafeAreaView>
+    </View>
+  );
+}
+
+type BrowserPermission = 'default' | 'granted' | 'denied' | 'unsupported';
+
+const browserPermission = (): BrowserPermission => {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  return window.Notification.permission as BrowserPermission;
+};
+
+// Payment alerts for this device. Anyone who tapped Not now on the ask can turn them on here, and off again.
+function NotificationsCard() {
+  const palette = usePaymentsPalette();
+  const { isReady, getPushEnabled, setPushEnabled } = useWebPushNotifications();
+  const queryClient = useQueryClient();
+  const [permission, setPermission] = useState<BrowserPermission>(browserPermission);
+  const status = useQuery({ queryKey: ['push-enabled', isReady], queryFn: getPushEnabled, enabled: Platform.OS === 'web' && isReady });
+  const toggle = useMutation({
+    mutationFn: setPushEnabled,
+    onSuccess: (on) => {
+      queryClient.setQueryData(['push-enabled', isReady], on);
+      setPermission(browserPermission());
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        try { window.localStorage.setItem('fyll-notification-prompt-dismissed', '1'); } catch { /* private mode */ }
+      }
+    },
+  });
+
+  const native = Platform.OS !== 'web';
+  const on = Boolean(status.data) && permission === 'granted';
+  const canSwitch = !native && isReady && permission !== 'denied' && permission !== 'unsupported';
+  const detail = native
+    ? 'Turn alerts on or off in your phone\'s Settings.'
+    : permission === 'unsupported'
+      ? 'On iPhone, add Fyll Services to your Home Screen first, then turn this on.'
+      : !isReady
+        ? 'Alerts are not ready on this device yet.'
+        : permission === 'denied'
+          ? 'Blocked by your browser. Allow notifications for this site in your browser settings.'
+          : toggle.isPending
+            ? (on ? 'Turning off…' : 'Turning on…')
+            : on
+              ? 'On. You hear the moment a customer pays.'
+              : 'Get told the moment a customer pays.';
+
+  return (
+    <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }}>Payment notifications</Text>
+        <Text style={{ color: palette.muted, fontSize: 13, lineHeight: 18 }}>{detail}</Text>
+      </View>
+      {native ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => { void Linking.openSettings(); }}
+          style={(state) => ({ height: 36, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) || state.pressed ? palette.outline : palette.softFill })}
+        >
+          <Text style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}>Settings</Text>
+        </Pressable>
+      ) : (
+        <Switch
+          accessibilityLabel="Payment notifications"
+          value={toggle.isPending ? !on : on}
+          disabled={!canSwitch || toggle.isPending || status.isLoading}
+          onValueChange={(next) => toggle.mutate(next)}
+          trackColor={{ false: palette.outline, true: FYLL_LIME }}
+          thumbColor="#FFFFFF"
+        />
+      )}
     </View>
   );
 }

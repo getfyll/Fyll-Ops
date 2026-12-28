@@ -194,6 +194,45 @@ export function useWebPushNotifications() {
     });
   }, [isReady]);
 
+  // Whether this browser gets pushes: allowed by the browser and not turned off in Fyll.
+  const getPushEnabled = useCallback(async () => {
+    if (typeof window === 'undefined' || !isReady) return false;
+    return await new Promise<boolean>((resolve) => {
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push((OneSignal: any) => {
+        resolve(Boolean(OneSignal?.Notifications?.permission) && Boolean(OneSignal?.User?.PushSubscription?.optedIn));
+      });
+      setTimeout(() => resolve(false), 4000);
+    });
+  }, [isReady]);
+
+  // Turns pushes on or off for this browser. Turning on asks the browser first when it has not been asked.
+  const setPushEnabled = useCallback(async (on: boolean) => {
+    if (typeof window === 'undefined' || !isReady) return false;
+    return await new Promise<boolean>((resolve) => {
+      let settled = false;
+      const finish = (value: boolean) => { if (!settled) { settled = true; resolve(value); } };
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push(async (OneSignal: any) => {
+        try {
+          if (!on) {
+            await OneSignal?.User?.PushSubscription?.optOut?.();
+            finish(false);
+            return;
+          }
+          if (!OneSignal?.Notifications?.permission) await OneSignal.Notifications.requestPermission();
+          if (!OneSignal?.Notifications?.permission) { finish(false); return; }
+          await OneSignal?.User?.PushSubscription?.optIn?.();
+          finish(Boolean(OneSignal?.User?.PushSubscription?.optedIn));
+        } catch (err) {
+          console.warn('[OneSignal] push switch error:', err);
+          finish(false);
+        }
+      });
+      setTimeout(() => finish(false), 10000);
+    });
+  }, [isReady]);
+
   const setUserTag = useCallback((key: string, value: string) => {
     if (typeof window === 'undefined' || !isReady) return;
     setOneSignalTag(key, value);
@@ -243,6 +282,8 @@ export function useWebPushNotifications() {
   return {
     isReady,
     promptForPermission,
+    getPushEnabled,
+    setPushEnabled,
     setUserTag,
     tagWithBusinessId,
     loginUser,
