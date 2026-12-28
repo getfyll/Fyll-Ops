@@ -81,7 +81,7 @@
       t += '\n';
     });
     if (note) h += '<p class="note">' + esc(note) + '</p>';
-    return { html: h, text: t.trim() };
+    return { html: h, text: t.trim(), model: { title: title, meta: biz() + ' · Last updated ' + longDate(), intro: intro, sections: sections, note: note } };
   };
   var NOTE = 'This template is a starting point written for businesses in Nigeria. It is not legal advice. Review it, and speak to a lawyer for anything specific to your business.';
   var where = function () { return st.bizUrl.trim() ? 'our online store at ' + st.bizUrl.trim() : 'our online store'; };
@@ -397,6 +397,61 @@
       b.disabled = true; b.textContent = 'Preparing…';
       snapshot().then(function (cv) { return kind === 'pdf' ? makePdf(cv).then(function (bl) { return saveBlob(bl, fileName('pdf')); }) : toBlob(cv).then(function (bl) { return saveBlob(bl, fileName('png')); }); })
         .catch(function () { toast('Could not create the file. Check your connection and try again.'); })
+        .then(function () { b.disabled = false; b.textContent = label; });
+    });
+  });
+
+  /* ---------- policies: download as a PDF of real text (selectable, breaks cleanly across pages) ---------- */
+  // The PDF's built-in fonts have no naira sign, so amounts read "NGN 5,000" in the file (the preview keeps ₦).
+  var pdfText = function (v) { return String(v == null ? '' : v).replace(/₦\s?/g, 'NGN ').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"'); };
+  var policyPdf = function (m) {
+    return loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', function () { return window.jspdf; }).then(function () {
+      var pdf = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' }), W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight();
+      var L = 60, R = W - 60, TOP = 64, BOTTOM = H - 64, width = R - L, y = TOP;
+      var room = function (h) { if (y + h > BOTTOM) { pdf.addPage(); y = TOP; } };
+      var write = function (text, o) {
+        pdf.setFont('helvetica', o.bold ? 'bold' : o.italic ? 'italic' : 'normal'); pdf.setFontSize(o.size); pdf.setTextColor(o.color || '#1E1E1E');
+        var lines = pdf.splitTextToSize(pdfText(text), width - (o.indent || 0)), lh = o.size * (o.lh || 1.45);
+        lines.forEach(function (line, i) {
+          room(lh);
+          if (o.bullet && i === 0) pdf.text('•', L + 4, y + o.size);
+          pdf.text(line, L + (o.indent || 0), y + o.size);
+          y += lh;
+        });
+        y += o.after || 0;
+      };
+      write(m.title, { size: 21, bold: true, lh: 1.25, after: 4 });
+      write(m.meta, { size: 10, color: '#6B6B66', after: 18 });
+      if (m.intro) write(m.intro, { size: 11, after: 12 });
+      m.sections.forEach(function (sec, i) {
+        room(48); // keep a heading with the first lines under it
+        write((i + 1) + '. ' + sec.h, { size: 13, bold: true, lh: 1.3, after: 6 });
+        (sec.p || []).forEach(function (para) { write(para, { size: 11, after: 7 }); });
+        (sec.ul || []).forEach(function (li) { write(li, { size: 11, bullet: true, indent: 16, after: 3 }); });
+        y += 10;
+      });
+      if (m.note) { y += 6; write(m.note, { size: 9, italic: true, color: '#6B6B66' }); }
+      var pages = pdf.getNumberOfPages();
+      for (var n = 1; n <= pages; n++) {
+        pdf.setPage(n); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); pdf.setTextColor('#9A9A93');
+        pdf.text('Made with the free policy tools at fyll.app/tools', L, H - 36);
+        if (pages > 1) pdf.text(n + ' of ' + pages, R, H - 36, { align: 'right' });
+      }
+      return pdf.output('blob');
+    });
+  };
+  var policyFile = function (m) {
+    var who = (st.bizName || '').trim().replace(/[^\w\-]+/g, '-').replace(/^-+|-+$/g, '');
+    var what = m.title.replace(/[^\w\-]+/g, '-').replace(/^-+|-+$/g, '');
+    return ((who ? who + '-' : '') + what).toLowerCase() + '.pdf';
+  };
+  $$('[data-pdf]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!current.model) return;
+      var label = b.textContent, m = current.model;
+      b.disabled = true; b.textContent = 'Preparing…';
+      policyPdf(m).then(function (bl) { return saveBlob(bl, policyFile(m)); })
+        .catch(function () { toast('Could not create the PDF. Check your connection and try again.'); })
         .then(function () { b.disabled = false; b.textContent = label; });
     });
   });

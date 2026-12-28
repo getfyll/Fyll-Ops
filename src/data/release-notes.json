@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.17.11",
+      "date": "2026-12-28T19:00:00Z",
+      "features": [
+        "The free policy tools on fyll.app (delivery, refunds and returns, terms and conditions) now have a Download PDF button, so you can save your policy as a file to share or print."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.17.10",
       "date": "2026-12-28T18:00:00Z",
       "features": [],
