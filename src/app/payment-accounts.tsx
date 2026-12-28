@@ -22,6 +22,8 @@ import { useResolvedThemeMode } from '@/lib/theme';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useTabBarHeight } from '@/lib/useTabBarHeight';
 import { supabaseSettings } from '@/lib/supabase/settings';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { fetchPayAskEmail, payAskEmailKey, savePayAskEmail } from '@/lib/pay-ask-email';
 import { getSettingsWebPanelStyles, isFromSettingsRoute } from '@/lib/settings-web-panel';
 import { useSettingsBack } from '@/lib/useSettingsBack';
 import type { BankAccount } from '@/lib/state/fyll-store';
@@ -97,6 +99,55 @@ const innerSettingsFont = (size: number, compact: boolean) => {
 
 function SectionLabel({ children, palette }: { children: React.ReactNode; palette: PaymentPalette }) {
   return <Text style={{ color: palette.faint, fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 1.1, textTransform: 'uppercase', marginLeft: 6, marginBottom: 10 }}>{children}</Text>;
+}
+
+// The pay page's email box. On by default; a business whose customers would rather get everything on WhatsApp
+// can switch it off, and the box is gone from their pay pages (Fyll Pay and the bill page).
+function PayAskEmailCard({ businessId, palette, cardStyle }: { businessId: string | null; palette: PaymentPalette; cardStyle: ViewStyle }) {
+  const queryClient = useQueryClient();
+  const key = payAskEmailKey(businessId);
+  const { data: on = true, isLoading } = useQuery({ queryKey: key, queryFn: () => fetchPayAskEmail(businessId!), enabled: Boolean(businessId) });
+  const save = useMutation({
+    mutationFn: (next: boolean) => savePayAskEmail(businessId!, next),
+    onMutate: async (next: boolean) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const before = queryClient.getQueryData<boolean>(key);
+      queryClient.setQueryData(key, next);
+      return { before };
+    },
+    onError: (_error, _next, context) => queryClient.setQueryData(key, context?.before ?? true),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+  const flip = () => {
+    if (!businessId || isLoading || save.isPending) return;
+    void Haptics.selectionAsync().catch(() => undefined);
+    save.mutate(!on);
+  };
+  return (
+    <View style={{ marginTop: 24 }}>
+      <SectionLabel palette={palette}>Customer details</SectionLabel>
+      <View style={[cardStyle, { paddingHorizontal: 18, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }]}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: palette.ink, fontSize: 14, lineHeight: 20, fontWeight: '600' }}>Ask customers for their email</Text>
+          <Text style={{ color: palette.muted, fontSize: 12, lineHeight: 17, marginTop: 2 }}>
+            {on ? 'Your pay page asks for an email, and customers get their updates there.' : 'No email box on your pay page. Send updates and receipts on WhatsApp.'}
+          </Text>
+          {save.isError ? <Text style={{ color: palette.danger, fontSize: 12, lineHeight: 17, marginTop: 4 }}>Couldn’t save. Check your connection and try again.</Text> : null}
+        </View>
+        <Pressable
+          onPress={flip}
+          disabled={!businessId || isLoading}
+          hitSlop={8}
+          accessibilityRole="switch"
+          accessibilityLabel="Ask customers for their email"
+          accessibilityState={{ checked: on, disabled: !businessId || isLoading }}
+          style={{ width: 44, height: 26, borderRadius: 999, padding: 3, flexDirection: 'row', justifyContent: on ? 'flex-end' : 'flex-start', backgroundColor: on ? palette.lime : (palette === DARK_PALETTE ? '#3A3B36' : '#D6D7CF'), opacity: isLoading ? 0.6 : 1 }}
+        >
+          <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: on ? '#141414' : '#FFFFFF' }} />
+        </Pressable>
+      </View>
+    </View>
+  );
 }
 
 function BankField({ label, value, onChangeText, placeholder, palette, compact, keyboardType = 'default' }: {
@@ -433,6 +484,8 @@ function OpsPaymentAccounts({ embeddedInSettings = false }: PaymentAccountsScree
               ))}
             </View>
           )}
+
+          <PayAskEmailCard businessId={businessId} palette={palette} cardStyle={cardStyle} />
         </KeyboardAwareScrollView>
 
         <Modal visible={Boolean(deleteAccount)} transparent animationType="fade" onRequestClose={() => { if (!isSaving) setDeleteAccount(null); }}>

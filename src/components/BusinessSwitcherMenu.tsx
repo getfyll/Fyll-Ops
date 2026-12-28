@@ -8,6 +8,7 @@ import useAuthStore from '@/lib/state/auth-store';
 import { useBusinessSwitcherStore } from '@/lib/state/business-switcher-store';
 import { fetchIsPrimaryAccount, fetchMyBusinesses } from '@/lib/primary-account';
 import { switchPrimaryBusiness, switchToSavedBusiness } from '@/lib/switch-business';
+import { openSwitchBusiness } from '@/lib/state/switch-business-modal';
 import { areBusinessIdsEquivalent } from '@/lib/business-id';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 
@@ -68,7 +69,7 @@ export function BusinessSwitcherMenu({ businessName, modeName, isCollapsed, onLo
   const switchTo = useMutation({
     mutationFn: async (entry: Entry) => {
       if (!entry.canQuickSwitch) {
-        router.push('/switch-business' as never);
+        openSwitchBusiness();
         return;
       }
       await entry.switchTo();
@@ -81,7 +82,6 @@ export function BusinessSwitcherMenu({ businessName, modeName, isCollapsed, onLo
     if (!triggerRef.current) { setAnchor(null); setOpen(true); return; }
     triggerRef.current.measureInWindow((x, y, width, height) => { setAnchor({ x, y, width, height }); setOpen(true); });
   };
-  const go = (path: string) => { setOpen(false); router.push(path as never); };
 
   const initial = (title.trim()[0] ?? 'F').toUpperCase();
   const footerRow = (key: string, label: string, Icon: typeof Plus, onPress: () => void, tone: 'lime' | 'muted') => (
@@ -182,8 +182,8 @@ export function BusinessSwitcherMenu({ businessName, modeName, isCollapsed, onLo
             })}
             {switchTo.error ? <Text style={{ color: palette.danger, fontSize: 13, paddingHorizontal: 12, paddingVertical: 6 }}>{switchTo.error instanceof Error ? switchTo.error.message : 'Could not switch. Try again.'}</Text> : null}
             {showList ? <View style={{ height: 1, backgroundColor: palette.hairline, marginVertical: 6, marginHorizontal: 4 }} /> : null}
-            {isLiteLocked ? null : footerRow('add', 'Add a business', Plus, () => go('/switch-business'), 'lime')}
-            {isPrimary && !isLiteLocked ? footerRow('claim', 'Claim an existing business', Link2, () => go('/switch-business'), 'lime') : null}
+            {isLiteLocked ? null : footerRow('add', 'Add a business', Plus, () => { setOpen(false); openSwitchBusiness('add'); }, 'lime')}
+            {isPrimary && !isLiteLocked ? footerRow('claim', 'Claim an existing business', Link2, () => { setOpen(false); openSwitchBusiness(); }, 'lime') : null}
             {footerRow('sign-out', 'Sign out', LogOut, () => { setOpen(false); onLogout(); }, 'muted')}
           </Pressable>
         </Pressable>

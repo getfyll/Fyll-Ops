@@ -128,8 +128,10 @@ export default function FyllPayPublicScreen() {
 
   const amount = fixedAmount ?? Number(amountText.replace(/[^0-9.]/g, ''));
   const amountValid = Number.isFinite(amount) && amount > 0;
-  // Email is required: it's where the receipt and payment updates go.
-  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  // Email is required unless the business switched the email box off (Settings → Bank Accounts):
+  // many customers would rather get everything on WhatsApp.
+  const asksEmail = info?.askEmail ?? true;
+  const emailValid = asksEmail ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) : true;
   const canSubmit = amountValid && name.trim().length > 1 && phone.replace(/\D/g, '').length >= 7 && emailValid && !!proofUri;
 
   const submit = useMutation({
@@ -148,7 +150,7 @@ export default function FyllPayPublicScreen() {
         amount,
         customerName: name.trim(),
         customerPhone: phone.trim(),
-        customerEmail: email.trim(),
+        customerEmail: asksEmail ? email.trim() : '',
         proofImageUrl: publicUrl,
       });
       if (!result.ok) throw new Error(result.error ?? 'unknown');
@@ -272,9 +274,9 @@ export default function FyllPayPublicScreen() {
         <Field label="Phone number">
           <FocusInput value={phone} onChangeText={setPhone} placeholder="0803 000 0000" placeholderTextColor={C.faint} keyboardType="phone-pad" autoComplete="tel" accessibilityLabel="Phone number" style={[inputStyle, noOutline]} />
         </Field>
-        <Field label="Email">
+        {asksEmail ? <Field label="Email">
           <FocusInput value={email} onChangeText={setEmail} placeholder="you@email.com" placeholderTextColor={C.faint} keyboardType="email-address" autoCapitalize="none" autoComplete="email" accessibilityLabel="Email" style={[inputStyle, noOutline]} />
-        </Field>
+        </Field> : null}
 
         <Pressable
           onPress={pickReceipt}

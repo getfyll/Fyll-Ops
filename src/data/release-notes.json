@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "2.17.9",
+      "date": "2026-12-28T16:00:00Z",
+      "features": [
+        "Switch business now opens over the screen you're on, instead of a separate page. Tap + to add another business.",
+        "You can stop asking customers for their email. Turn off \"Ask customers for their email\" in Settings → Bank Accounts, and your pay pages won't show the email box. That suits customers who'd rather get everything on WhatsApp."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.17.8",
       "date": "2026-12-28T12:00:00Z",
       "features": [],

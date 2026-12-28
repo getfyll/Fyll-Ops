@@ -49,6 +49,7 @@ import { RootErrorBoundary } from '@/components/RootErrorBoundary';
 import { DirectPrintHost } from '@/components/printer/DirectPrintHost';
 import { LaunchSplash } from '@/components/LaunchSplash';
 import { PrinterSettingsSheet } from '@/components/printer/PrinterSettingsSheet';
+import { SwitchBusinessModal } from '@/components/SwitchBusinessModal';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useThemeColors } from '@/lib/theme';
 import { FocusBottomNav } from '@/components/FocusBottomNav';
@@ -886,6 +887,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
         {showGlobalFloatingActions && !isServices ? <GlobalFloatingActions /> : null}
         <WhatsNewModal state={isFyllConsole || (isServices && whatsNew.state?.mode !== 'update') ? null : whatsNew.state} onDismiss={whatsNew.dismiss} onUpdate={whatsNew.applyUpdate} />
         <PrinterSettingsSheet />
+        {isAuthenticated && !isFyllConsole ? <SwitchBusinessModal /> : null}
         <DirectPrintHost />
         <LaunchSplash ready />
       </RootErrorBoundary>

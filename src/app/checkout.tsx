@@ -135,7 +135,8 @@ export default function PublicSocialCheckoutScreen() {
     if (address) setDeliveryAddress(address);
     if (stateValue) setDeliveryState(stateValue);
     if (postcode) setDeliveryPostcode(postcode);
-    if (name.length > 1 && phone.length >= 7 && EMAIL_PATTERN.test(email) && address.length > 4 && stateValue) {
+    const emailFine = draftData.askEmail ? EMAIL_PATTERN.test(email) : !email || EMAIL_PATTERN.test(email);
+    if (name.length > 1 && phone.length >= 7 && emailFine && address.length > 4 && stateValue) {
       setHasSavedDetails(true);
     }
   }, [draftData]);
@@ -237,10 +238,12 @@ export default function PublicSocialCheckoutScreen() {
     }
   };
 
+  // A business can switch the email box off (Settings → Bank Accounts): many customers would rather get everything on WhatsApp.
+  const asksEmail = draftData?.askEmail ?? true;
   const areDetailsValid =
     customerName.trim().length > 1 &&
     customerPhone.trim().length >= 7 &&
-    EMAIL_PATTERN.test(customerEmail.trim()) &&
+    (asksEmail ? EMAIL_PATTERN.test(customerEmail.trim()) : !customerEmail.trim() || EMAIL_PATTERN.test(customerEmail.trim())) &&
     deliveryAddress.trim().length > 4 &&
     deliveryState.trim().length > 0;
 
@@ -423,7 +426,7 @@ export default function PublicSocialCheckoutScreen() {
         </H>
         <T style={{ color: C.body, fontSize: wide ? 14 : 15, lineHeight: wide ? 20 : 22, marginTop: 6, textAlign: 'center', maxWidth: 340 }}>
           {confirmed
-            ? `${storeName} has confirmed your ${paidLabel} and is preparing your order. We've emailed you the details.`
+            ? `${storeName} has confirmed your ${paidLabel} and is preparing your order.${customerEmail.trim() ? " We've emailed you the details." : ''}`
             : `${storeName} is checking your ${paidLabel}. This usually takes a few minutes.`}
         </T>
         <View style={{ width: '100%', marginTop: wide ? 16 : 24, borderRadius: 22, backgroundColor: C.surface, borderWidth: 1, borderColor: C.hairline, paddingHorizontal: 18, paddingVertical: 2 }}>
@@ -449,7 +452,7 @@ export default function PublicSocialCheckoutScreen() {
       />
     ) : (
       <>
-        <T style={{ color: C.body, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>You can close this. We'll email you once it's confirmed.</T>
+        <T style={{ color: C.body, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>{customerEmail.trim() ? "You can close this. We'll email you once it's confirmed." : 'You can close this. Open this link again to see your receipt.'}</T>
         <PillButton
           tone="grey"
           label={proofShareCopied ? 'Copied, paste it in your chat' : 'Share proof of payment'}
@@ -547,15 +550,17 @@ export default function PublicSocialCheckoutScreen() {
   const detailsForm = (
     <View style={{ gap: wide ? 10 : 14 }}>
       {wide ? pair(nameInput, phoneInput) : <>{nameInput}{phoneInput}</>}
-      <PayInput
-        label="Email"
-        value={customerEmail}
-        onChangeText={setCustomerEmail}
-        placeholder="you@email.com"
-        keyboardType="email-address"
-        autoComplete="email"
-        hint={wide ? undefined : 'For your confirmation and payment updates.'}
-      />
+      {asksEmail ? (
+        <PayInput
+          label="Email"
+          value={customerEmail}
+          onChangeText={setCustomerEmail}
+          placeholder="you@email.com"
+          keyboardType="email-address"
+          autoComplete="email"
+          hint={wide ? undefined : 'For your confirmation and payment updates.'}
+        />
+      ) : null}
       <PayInput label="Delivery address" value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="House number, street, area" autoComplete="street-address" />
       <View ref={stateRowRef} collapsable={false} style={wide ? undefined : { gap: 14 }}>
         {/* Phones: State and Postcode each get the full width, so the state name never gets squeezed. */}
@@ -606,7 +611,7 @@ export default function PublicSocialCheckoutScreen() {
       >
         {summaryRow('Name', customerName.trim(), true)}
         {summaryRow('Phone', customerPhone.trim())}
-        {summaryRow('Email', customerEmail.trim())}
+        {customerEmail.trim() || asksEmail ? summaryRow('Email', customerEmail.trim()) : null}
         {summaryRow('Deliver to', [deliveryAddress.trim(), deliveryState.trim()].filter(Boolean).join(', '))}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: wide ? 10 : 15, borderTopWidth: 1, borderTopColor: wide ? C.hairline : C.softLine }}>
           <T w="600" style={{ color: C.link, fontSize: wide ? 12 : 14 }}>Change details</T>

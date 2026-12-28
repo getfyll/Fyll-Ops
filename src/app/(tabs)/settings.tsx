@@ -11,6 +11,7 @@ import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import useFyllStore, { formatCurrency, type DeletedItem, type ThemeMode } from '@/lib/state/fyll-store';
 import { useBusinessSwitcherStore } from '@/lib/state/business-switcher-store';
+import { openSwitchBusiness } from '@/lib/state/switch-business-modal';
 import useAuthStore, { ROLE_PERMISSIONS } from '@/lib/state/auth-store';
 import { useResolvedThemeMode, useThemeColors } from '@/lib/theme';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -4597,7 +4598,7 @@ export default function SettingsScreen() {
 
   // All settings items for search
   const searchItems: { id: string; title: string; description?: string; icon: React.ReactNode; onPress?: () => void; rightText?: string }[] = [
-    { id: 'switch-business', title: 'Switch Business', description: 'Add and open existing businesses', icon: <Building2 size={18} color="#10B981" />, onPress: () => router.push('/switch-business?from=settings') },
+    { id: 'switch-business', title: 'Switch Business', description: 'Add and open existing businesses', icon: <Building2 size={18} color="#10B981" />, onPress: () => openSwitchBusiness() },
     ...(currentUser ? [
       { id: 'my-account', title: 'My Account', description: 'Profile and password', icon: <UserCircle size={18} color="#3B82F6" strokeWidth={2} />, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
     ] : []),
@@ -5833,7 +5834,7 @@ export default function SettingsScreen() {
           { key: 'team', title: 'Team', detail: servicesSetup.bookings ? 'People who take bookings' : 'People who help you', Icon: Users, onPress: () => router.push('/team') },
           ...(userRole === 'admin' ? [{ key: 'business-console', title: 'Fyll Business console', detail: 'Manage all your businesses at business.fyll.app', Icon: ExternalLink, onPress: openBusinessConsole }] : []),
           { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
-          { key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') },
+          { key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => openSwitchBusiness() },
           { key: 'log-out', title: 'Log out', detail: 'Sign out of this device', Icon: LogOut, onPress: handleLogout },
         ]}
       />
@@ -5851,7 +5852,7 @@ export default function SettingsScreen() {
           { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
           // Fyll Lite is one business: no business console and no adding another. Someone who already has more than
           // one business saved can still move between them.
-          ...(liteHasOtherBusinesses ? [{ key: 'switch', title: 'Switch business', detail: 'Move between your businesses', Icon: Building2, onPress: () => router.push('/switch-business?from=settings') }] : []),
+          ...(liteHasOtherBusinesses ? [{ key: 'switch', title: 'Switch business', detail: 'Move between your businesses', Icon: Building2, onPress: () => openSwitchBusiness() }] : []),
           { key: 'log-out', title: 'Log out', detail: 'Sign out of this device', Icon: LogOut, onPress: handleLogout },
         ]}
       />
@@ -6111,7 +6112,7 @@ export default function SettingsScreen() {
                   title="Switch Business"
                   description="Add and open existing businesses"
                   icon={<Building2 size={18} color="#10B981" strokeWidth={2} />}
-                  onPress={() => router.push('/switch-business?from=settings')}
+                  onPress={() => openSwitchBusiness()}
                 />
                 </View>
               </View>
