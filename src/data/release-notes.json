@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.17.13",
+      "date": "2026-12-28T20:30:00Z",
+      "features": [],
+      "fixes": [
+        "The free invoice generator on fyll.app now has Download PDF and Download image buttons, named like the policy tools so they're easy to spot."
+      ]
+    },
+    {
       "version": "2.17.12",
       "date": "2026-12-28T20:00:00Z",
       "features": [],
