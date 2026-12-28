@@ -8,6 +8,7 @@ import { PasswordEyeToggle } from '@/components/PasswordEyeToggle';
 import useAuthStore from '@/lib/state/auth-store';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 import { useBreakpoint } from '@/lib/useBreakpoint';
+import { usePaymentsPalette } from '@/components/payments/payments-ui';
 import {
   fetchBusinessPrimaryLink,
   fetchIsPrimaryAccount,
@@ -22,6 +23,7 @@ import {
 // businesses.
 export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', servicesButtons = false }: { fieldBorderColor: string; appearance?: 'default' | 'account-dark' | 'account-light'; servicesButtons?: boolean }) {
   const { isMobile } = useBreakpoint();
+  const sp = usePaymentsPalette();
   // Fyll Services: buttons sized like its Save button (50 high; full width on phones, from 220 wide on computers).
   const servicesButtonSize = { ...(isMobile ? { width: '100%' as const } : { alignSelf: 'flex-start' as const, minWidth: 220 }) };
   const themeColors = useThemeColors();
@@ -158,15 +160,19 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
     return (
       <View style={{ marginBottom: usesAccountAppearance ? 26 : 32 }}>
         <Text
-          style={usesAccountAppearance
-            ? { color: colors.text.tertiary, fontWeight: servicesButtons ? '600' : '700', fontSize: 12, lineHeight: 16, letterSpacing: servicesButtons ? 0.8 : 0.75, textTransform: 'uppercase', marginLeft: 2, marginBottom: 10 }
-            : { color: colors.text.tertiary }}
-          className={usesAccountAppearance ? undefined : 'text-xs font-semibold uppercase mb-3 tracking-wider'}
+          style={servicesButtons
+            ? { color: sp.text, fontSize: 15, fontWeight: '600', marginBottom: 2 }
+            : usesAccountAppearance
+              ? { color: colors.text.tertiary, fontWeight: '700', fontSize: 12, lineHeight: 16, letterSpacing: 0.75, textTransform: 'uppercase', marginLeft: 2, marginBottom: 10 }
+              : { color: colors.text.tertiary }}
+          className={usesAccountAppearance || servicesButtons ? undefined : 'text-xs font-semibold uppercase mb-3 tracking-wider'}
         >
           Primary email
         </Text>
         {messageBox}
-        <View style={{ minHeight: usesAccountAppearance ? 78 : undefined, borderRadius: usesAccountAppearance ? 26 : 14, borderWidth: 1, borderColor: colors.border.light, backgroundColor: colors.bg.card, paddingHorizontal: usesAccountAppearance ? 18 : 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={servicesButtons
+          ? { borderRadius: 20, borderWidth: 1, borderColor: sp.border, backgroundColor: sp.card, paddingHorizontal: 18, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }
+          : { minHeight: usesAccountAppearance ? 78 : undefined, borderRadius: usesAccountAppearance ? 26 : 14, borderWidth: 1, borderColor: colors.border.light, backgroundColor: colors.bg.card, paddingHorizontal: usesAccountAppearance ? 18 : 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           {usesAccountAppearance ? <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: accountAccentWash }}><CheckCircle2 size={18} color={accountAccent} strokeWidth={2} /></View> : <CheckCircle2 size={20} color="#16A34A" strokeWidth={2} />}
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ color: colors.text.primary, fontSize: usesAccountAppearance ? 14 : 15, lineHeight: usesAccountAppearance ? 18 : undefined, letterSpacing: 0, fontWeight: '600' }} numberOfLines={1}>{loginEmail}</Text>
@@ -213,18 +219,30 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
     borderColor: fieldBorderColor,
   };
   const input = { flex: 1, color: colors.input.text, fontSize: usesAccountAppearance ? 14 : 16, lineHeight: usesAccountAppearance ? 18 : undefined, letterSpacing: 0, marginLeft: 12 };
+  // Fyll Services: fields like the rest of My account (no icons, the page's own outline and fill).
+  if (servicesButtons) {
+    Object.assign(field, { height: 50, borderRadius: 14, paddingHorizontal: 14, backgroundColor: sp.inputBg, borderColor: sp.outline });
+    Object.assign(input, { color: sp.text, fontSize: 16, lineHeight: undefined, marginLeft: 0, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) });
+  }
+  const fieldLabel = servicesButtons
+    ? { color: sp.muted, fontSize: 13, marginBottom: 7 }
+    : { color: colors.text.secondary, fontSize: usesAccountAppearance ? 12 : 14, lineHeight: 16, letterSpacing: 0 };
+  const fieldLabelClass = servicesButtons ? undefined : 'font-medium mb-2';
+  const placeholderColor = servicesButtons ? sp.faint : colors.input.placeholder;
 
   return (
     <View style={{ marginBottom: usesAccountAppearance ? 26 : 32 }}>
       <Text
-          style={usesAccountAppearance
-            ? { color: colors.text.tertiary, fontWeight: servicesButtons ? '600' : '700', fontSize: 12, lineHeight: 16, letterSpacing: servicesButtons ? 0.8 : 0.75, textTransform: 'uppercase', marginLeft: 2, marginBottom: 10 }
-            : { color: colors.text.tertiary }}
-          className={usesAccountAppearance ? undefined : 'text-xs font-semibold uppercase mb-3 tracking-wider'}
+          style={servicesButtons
+            ? { color: sp.text, fontSize: 15, fontWeight: '600', marginBottom: 2 }
+            : usesAccountAppearance
+              ? { color: colors.text.tertiary, fontWeight: '700', fontSize: 12, lineHeight: 16, letterSpacing: 0.75, textTransform: 'uppercase', marginLeft: 2, marginBottom: 10 }
+              : { color: colors.text.tertiary }}
+          className={usesAccountAppearance || servicesButtons ? undefined : 'text-xs font-semibold uppercase mb-3 tracking-wider'}
         >
         Primary email
       </Text>
-      <Text style={{ color: colors.text.secondary, fontSize: usesAccountAppearance ? 12 : 13, lineHeight: usesAccountAppearance ? 18 : 19, letterSpacing: 0, maxWidth: usesAccountAppearance ? 820 : undefined, marginBottom: 14, marginLeft: usesAccountAppearance ? 2 : 0 }}>
+      <Text style={servicesButtons ? { color: sp.muted, fontSize: 13, lineHeight: 18, marginBottom: 16 } : { color: colors.text.secondary, fontSize: usesAccountAppearance ? 12 : 13, lineHeight: usesAccountAppearance ? 18 : 19, letterSpacing: 0, maxWidth: usesAccountAppearance ? 820 : undefined, marginBottom: 14, marginLeft: usesAccountAppearance ? 2 : 0 }}>
         Your primary email is the owner's own sign-in for every Fyll product, and can own more than one business. Your work login keeps working as it does today.
       </Text>
 
@@ -234,7 +252,9 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
         <ActivityIndicator color={colors.text.primary} />
       ) : existingLink && !changing ? (
         <View
-          style={{ minHeight: usesAccountAppearance ? 78 : undefined, borderRadius: usesAccountAppearance ? 26 : 14, borderWidth: 1, borderColor: colors.border.light, backgroundColor: colors.bg.card, paddingHorizontal: usesAccountAppearance ? 18 : 16, paddingVertical: usesAccountAppearance ? 12 : 16, gap: 12 }}
+          style={servicesButtons
+            ? { borderRadius: 20, borderWidth: 1, borderColor: sp.border, backgroundColor: sp.card, paddingHorizontal: 18, paddingVertical: 14, gap: 14 }
+            : { minHeight: usesAccountAppearance ? 78 : undefined, borderRadius: usesAccountAppearance ? 26 : 14, borderWidth: 1, borderColor: colors.border.light, backgroundColor: colors.bg.card, paddingHorizontal: usesAccountAppearance ? 18 : 16, paddingVertical: usesAccountAppearance ? 12 : 16, gap: 12 }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             {usesAccountAppearance ? (
@@ -256,7 +276,7 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
 
           {existingLink.status === 'pending' ? (
             <>
-              <View style={{ ...field, height: 52 }}>
+              <View style={{ ...field, height: servicesButtons ? 50 : 52 }}>
                 <TextInput
                   value={code}
                   onChangeText={(text) => {
@@ -264,7 +284,7 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
                     setMessage(null);
                   }}
                   placeholder="6-digit code"
-                  placeholderTextColor={colors.input.placeholder}
+                  placeholderTextColor={placeholderColor}
                   keyboardType="number-pad"
                   autoComplete="one-time-code"
                   maxLength={6}
@@ -317,9 +337,9 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
       ) : (
         <View>
           <View style={{ marginBottom: 14 }}>
-            <Text style={{ color: colors.text.secondary, fontSize: usesAccountAppearance ? 12 : 14, lineHeight: 16, letterSpacing: 0 }} className="font-medium mb-2">Primary email</Text>
+            <Text style={fieldLabel} className={fieldLabelClass}>Primary email</Text>
             <View style={field}>
-              <Mail size={20} color={colors.text.tertiary} strokeWidth={1.5} />
+              {servicesButtons ? null : <Mail size={20} color={colors.text.tertiary} strokeWidth={1.5} />}
               <TextInput
                 value={email}
                 onChangeText={(text) => {
@@ -327,7 +347,7 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
                   setMessage(null);
                 }}
                 placeholder="you@gmail.com"
-                placeholderTextColor={colors.input.placeholder}
+                placeholderTextColor={placeholderColor}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -337,9 +357,9 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
             </View>
           </View>
           <View style={{ marginBottom: 14 }}>
-            <Text style={{ color: colors.text.secondary, fontSize: usesAccountAppearance ? 12 : 14, lineHeight: 16, letterSpacing: 0 }} className="font-medium mb-2">Password for this email</Text>
+            <Text style={fieldLabel} className={fieldLabelClass}>Password for this email</Text>
             <View style={field}>
-              <Lock size={20} color={colors.text.tertiary} strokeWidth={1.5} />
+              {servicesButtons ? null : <Lock size={20} color={colors.text.tertiary} strokeWidth={1.5} />}
               <TextInput
                 value={password}
                 onChangeText={(text) => {
@@ -347,7 +367,7 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
                   setMessage(null);
                 }}
                 placeholder="At least 8 characters"
-                placeholderTextColor={colors.input.placeholder}
+                placeholderTextColor={placeholderColor}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 style={input}
@@ -357,9 +377,9 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
             </View>
           </View>
           <View style={{ marginBottom: 14 }}>
-            <Text style={{ color: colors.text.secondary, fontSize: usesAccountAppearance ? 12 : 14, lineHeight: 16, letterSpacing: 0 }} className="font-medium mb-2">Confirm password</Text>
+            <Text style={fieldLabel} className={fieldLabelClass}>Confirm password</Text>
             <View style={field}>
-              <Lock size={20} color={colors.text.tertiary} strokeWidth={1.5} />
+              {servicesButtons ? null : <Lock size={20} color={colors.text.tertiary} strokeWidth={1.5} />}
               <TextInput
                 value={confirmPassword}
                 onChangeText={(text) => {
@@ -367,7 +387,7 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
                   setMessage(null);
                 }}
                 placeholder="Repeat the password"
-                placeholderTextColor={colors.input.placeholder}
+                placeholderTextColor={placeholderColor}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 style={input}
@@ -398,7 +418,7 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
               <Text style={{ color: actionTextColor, fontSize: 15, ...actionFontStyle }}>Add primary email</Text>
             )}
           </Pressable>
-          <Text style={{ color: colors.text.muted, fontSize: 12, lineHeight: 18, marginTop: 10 }}>
+          <Text style={servicesButtons ? { color: sp.faint, fontSize: 13, lineHeight: 18, marginTop: 10 } : { color: colors.text.muted, fontSize: 12, lineHeight: 18, marginTop: 10 }}>
             We'll email a 6-digit code to this address. Once confirmed, your primary email can't be changed. An email already used as a Fyll login can't be a primary email.
           </Text>
           {changing ? (
@@ -408,10 +428,10 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', ser
           ) : null}
 
           {loginEmail ? (
-            <View style={{ marginTop: 22, borderRadius: 14, borderWidth: 1, borderColor: colors.border.light, backgroundColor: colors.bg.card, padding: 16, gap: 12 }}>
+            <View style={servicesButtons ? { marginTop: 22, gap: 12 } : { marginTop: 22, borderRadius: 14, borderWidth: 1, borderColor: colors.border.light, backgroundColor: colors.bg.card, padding: 16, gap: 12 }}>
               <View style={{ gap: 2 }}>
-                <Text style={{ color: colors.text.primary, fontSize: 14, fontWeight: '600' }}>Already signed in with your own email?</Text>
-                <Text style={{ color: colors.text.tertiary, fontSize: 13, lineHeight: 19 }}>
+                <Text style={{ color: servicesButtons ? sp.text : colors.text.primary, fontSize: servicesButtons ? 15 : 14, fontWeight: '600' }}>Already signed in with your own email?</Text>
+                <Text style={{ color: servicesButtons ? sp.muted : colors.text.tertiary, fontSize: 13, lineHeight: servicesButtons ? 18 : 19 }}>
                   Use {loginEmail} as your primary email. No code needed, because you're already signed in with it.
                 </Text>
               </View>
