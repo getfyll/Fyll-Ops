@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "2.18.0",
+      "date": "2026-12-28T23:30:00Z",
+      "features": [
+        "Fyll Lite has a Credit tab for customers who buy now and pay later. Record what they bought, pick when they'll pay (month end, next Friday, in 2 weeks or another date), and see who owes you at a glance.",
+        "Each credit sale or payment gets a receipt in the same design as your regular Fyll receipt, showing what they still owe and when it's due. Send it on WhatsApp or save it as a picture.",
+        "Send a statement: one tap sends the customer everything they still owe with a Fyll Pay link. When you confirm their payment, it's taken off their credit for you.",
+        "Record payment lets you choose all, half or another amount."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.17.15",
       "date": "2026-12-28T23:00:00Z",
       "features": [
