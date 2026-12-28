@@ -5,12 +5,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Plus } from 'lucide-react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { BackButton, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
-import { Chip, ErrorLine, Field, Group, ServicesButton, TextButton } from '@/components/services/services-ui';
+import { Chip, ErrorLine, Field, Group, SavedLine, ServicesButton, TextButton } from '@/components/services/services-ui';
 import { useBusinessSettings } from '@/hooks/useBusinessSettings';
 import {
   bankAccountFormIsComplete, bankAccountFromForm, bankAccountToForm, emptyBankAccountForm, getBankAccountRegion, getBankAccountTransferFields, type BankAccountForm,
 } from '@/lib/bank-account-regions';
-import { usePageHeadingStyle } from '@/lib/page-heading';
+import { useSettingsHeadingStyle } from '@/lib/page-heading';
 import useAuthStore from '@/lib/state/auth-store';
 import type { BankAccount } from '@/lib/state/fyll-store';
 import { supabaseSettings } from '@/lib/supabase/settings';
@@ -23,7 +23,7 @@ import { useTabBarHeight } from '@/lib/useTabBarHeight';
 export function SimpleBankAccounts() {
   const palette = usePaymentsPalette();
   const { isDesktop, isMobile } = useBreakpoint();
-  const heading = usePageHeadingStyle(isMobile);
+  const heading = useSettingsHeadingStyle(isMobile);
   const tabBarHeight = useTabBarHeight();
   const goBack = useSettingsBack();
   const queryClient = useQueryClient();
@@ -34,6 +34,8 @@ export function SimpleBankAccounts() {
   const [editing, setEditing] = useState<string | null>(null); // an account id, or 'new'
   const [form, setForm] = useState<BankAccountForm>(() => emptyBankAccountForm(country));
   const [removing, setRemoving] = useState<boolean>(false);
+  // What the last save did, shown on the list so people know it went through.
+  const [notice, setNotice] = useState<string>('');
 
   // Same key as invoices use, so a new account shows there straight away.
   const queryKey = ['invoice-bank-accounts', businessId];
@@ -49,11 +51,17 @@ export function SimpleBankAccounts() {
       await supabaseSettings.upsertSettings('payment_accounts', businessId, next, staff);
       return next;
     },
-    onSuccess: (next) => { queryClient.setQueryData(queryKey, next); setEditing(null); setRemoving(false); },
+    onSuccess: (next) => {
+      queryClient.setQueryData(queryKey, next);
+      setNotice(next.length < accounts.length ? 'Bank account removed.' : next.length > accounts.length ? 'Bank account added.' : 'Saved.');
+      setEditing(null);
+      setRemoving(false);
+    },
   });
 
   const open = (account?: BankAccount) => {
     save.reset();
+    setNotice('');
     setRemoving(false);
     setForm(account ? bankAccountToForm(account, country) : emptyBankAccountForm(country));
     setEditing(account?.id ?? 'new');
@@ -124,6 +132,7 @@ export function SimpleBankAccounts() {
             </View>
           ) : (
             <>
+              <SavedLine text={notice} />
               {accounts.length ? (
                 <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, overflow: 'hidden' }}>
                   {accounts.map((account, index) => (

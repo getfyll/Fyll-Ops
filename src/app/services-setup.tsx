@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, X } from 'lucide-react-native';
 import { FYLL_LIME, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { Card, ServicesPage } from '@/components/services/invoices-ui';
-import { Chip, ErrorLine, Field, ServicesButton, TextButton } from '@/components/services/services-ui';
+import { Chip, ErrorLine, Field, SavedLine, ServicesButton, TextButton } from '@/components/services/services-ui';
 import { LimeToggle } from '@/components/settings/LimeToggle';
 import { BUILT_IN_KINDS, makeRecordKind } from '@/lib/customer-records';
 import { SERVICES_BUSINESS_TYPES, setupForType, useSaveServicesSetup, useServicesSetup, type ServicesSetup } from '@/lib/services-setup';
@@ -22,8 +22,11 @@ export default function ServicesSetupScreen() {
   const [name, setName] = useState<string>('');
   const [fields, setFields] = useState<string>('');
   const [problem, setProblem] = useState<string>('');
+  const [saved, setSaved] = useState<boolean>(false);
 
   useEffect(() => { if (isReady && !draft) setDraft(setup); }, [isReady, setup, draft]);
+  // Any change after a save turns the button back into Save.
+  useEffect(() => { setSaved(false); }, [draft]);
   const current = draft ?? setup;
   const done = () => (first === '1' || !router.canGoBack() ? router.replace('/(tabs)' as never) : router.back());
 
@@ -40,7 +43,7 @@ export default function ServicesSetupScreen() {
   const submit = () => {
     if (!current.type) { setProblem('Pick what kind of business this is.'); return; }
     setProblem('');
-    save.mutate(() => current, { onSuccess: done, onError: (error) => setProblem(error instanceof Error && error.message ? error.message : 'That did not save. Try again.') });
+    save.mutate(() => current, { onSuccess: () => { if (first === '1') done(); else setSaved(true); }, onError: (error) => setProblem(error instanceof Error && error.message ? error.message : 'That did not save. Try again.') });
   };
 
   return (
@@ -49,7 +52,8 @@ export default function ServicesSetupScreen() {
       footer={(
         <>
           <ErrorLine text={problem} />
-          <ServicesButton label={first === '1' ? 'Start' : 'Save'} onPress={submit} busy={save.isPending} disabled={!isReady} />
+          {saved ? <SavedLine text="Saved. Your changes are in." /> : null}
+          <ServicesButton label={first === '1' ? 'Start' : saved ? 'Saved' : 'Save'} Icon={saved ? Check : undefined} onPress={submit} busy={save.isPending} disabled={!isReady || saved} />
         </>
       )}
     >

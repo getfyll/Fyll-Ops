@@ -19,8 +19,34 @@ const THEMES: { mode: ThemeMode; label: string }[] = [
   { mode: 'dark', label: 'Dark' },
 ];
 
+type MoreRow = { key: string; title: string; detail: string; Icon: LucideIcon; onPress: () => void };
+
+// Which heading each row sits under on More. A row not listed goes under Business.
+const ROW_GROUP: Record<string, string> = {
+  customers: 'Customers and services',
+  services: 'Customers and services',
+  setup: 'Business',
+  business: 'Business',
+  bank: 'Business',
+  team: 'Business',
+  'business-console': 'Business',
+  account: 'Account',
+  switch: 'Account',
+  'log-out': 'Account',
+};
+const GROUP_ORDER = ['Customers and services', 'Business', 'Account'];
+
+const groupRows = (rows: MoreRow[]) => GROUP_ORDER
+  .map((title) => ({ title, rows: rows.filter((row) => (ROW_GROUP[row.key] ?? 'Business') === title) }))
+  .filter((group) => group.rows.length > 0);
+
+function GroupTitle({ text }: { text: string }) {
+  const palette = usePaymentsPalette();
+  return <Text style={{ color: palette.faint, fontSize: 12, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase', paddingHorizontal: 4 }}>{text}</Text>;
+}
+
 // Fyll Services' More tab: only the settings a service business needs, the theme, and the legal footer.
-export function ServicesMore({ rows }: { rows: { key: string; title: string; detail: string; Icon: LucideIcon; onPress: () => void }[] }) {
+export function ServicesMore({ rows }: { rows: MoreRow[] }) {
   const palette = usePaymentsPalette();
   const { isMobile } = useBreakpoint();
   const tabBarHeight = useTabBarHeight();
@@ -55,19 +81,27 @@ export function ServicesMore({ rows }: { rows: { key: string; title: string; det
               <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>{refreshing ? 'Refreshing…' : 'Refresh'}</Text>
             </Pressable>
           </View>
-          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, overflow: 'hidden' }}>
-            {rows.map((row, index) => (
-              <Pressable key={row.key} accessibilityRole="button" onPress={row.onPress} style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingHorizontal: 18, paddingVertical: 12, borderTopWidth: index ? 1 : 0, borderTopColor: palette.hairline, backgroundColor: isHovered(state) || state.pressed ? palette.cardHover : 'transparent' })}>
-                <row.Icon size={19} color={palette.muted} strokeWidth={2} />
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }}>{row.title}</Text>
-                  <Text style={{ color: palette.muted, fontSize: 13 }} numberOfLines={1}>{row.detail}</Text>
-                </View>
-                <ChevronRight size={18} color={palette.faint} strokeWidth={2.2} />
-              </Pressable>
-            ))}
-          </View>
+          {groupRows(rows).map((group) => (
+            <View key={group.title} style={{ gap: 8 }}>
+              <GroupTitle text={group.title} />
+              <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, overflow: 'hidden' }}>
+                {group.rows.map((row, index) => (
+                  <Pressable key={row.key} accessibilityRole="button" onPress={row.onPress} style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingHorizontal: 18, paddingVertical: 12, borderTopWidth: index ? 1 : 0, borderTopColor: palette.hairline, backgroundColor: isHovered(state) || state.pressed ? palette.cardHover : 'transparent' })}>
+                    <row.Icon size={19} color={palette.muted} strokeWidth={2} />
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }}>{row.title}</Text>
+                      <Text style={{ color: palette.muted, fontSize: 13 }} numberOfLines={1}>{row.detail}</Text>
+                    </View>
+                    <ChevronRight size={18} color={palette.faint} strokeWidth={2.2} />
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ))}
 
+          <View style={{ gap: 8 }}>
+            <GroupTitle text="App" />
+            <View style={{ gap: 12 }}>
           <NotificationsCard />
 
           <View style={{ borderRadius: 20, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.card, padding: 16, gap: 14 }}>
@@ -90,6 +124,9 @@ export function ServicesMore({ rows }: { rows: { key: string; title: string; det
                   </Pressable>
                 );
               })}
+            </View>
+          </View>
+
             </View>
           </View>
 

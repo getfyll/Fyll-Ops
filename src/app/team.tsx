@@ -17,6 +17,8 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchBusinessPrimaryLink } from '@/lib/primary-account';
 import { PasswordEyeToggle } from '@/components/PasswordEyeToggle';
 import { InternalSettingsHeader } from '@/components/settings/InternalSettingsHeader';
+import { SimpleTeam } from '@/components/services/SimpleTeam';
+import { useIsServices } from '@/lib/services-api';
 
 const roleLabels: Record<TeamRole, string> = {
   admin: 'Admin',
@@ -44,7 +46,13 @@ const roleIcons: Record<TeamRole, React.ReactNode> = {
 
 type TeamManagementScreenProps = { embeddedInSettings?: boolean };
 
-export default function TeamManagementScreen({ embeddedInSettings = false }: TeamManagementScreenProps) {
+// Fyll Services gets its own plain page (like Bank accounts); Fyll Ops keeps the full one.
+export default function TeamManagementScreen(props: TeamManagementScreenProps) {
+  const isServices = useIsServices();
+  return isServices ? <SimpleTeam /> : <OpsTeamManagementScreen {...props} />;
+}
+
+function OpsTeamManagementScreen({ embeddedInSettings = false }: TeamManagementScreenProps) {
   const { from } = useLocalSearchParams<{ from?: string | string[] }>();
   const goBack = useSettingsBack();
   const colors = useThemeColors();

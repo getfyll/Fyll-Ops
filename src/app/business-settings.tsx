@@ -31,6 +31,8 @@ import { uploadBusinessPublicAsset } from '@/lib/storage-attachments';
 import { COUNTRIES, CURRENCIES, CURRENCY_CODES, getCountry, type CurrencyCode } from '@/lib/locale';
 import { EditFieldModal } from '@/components/settings/EditFieldModal';
 import { InternalSettingsHeader } from '@/components/settings/InternalSettingsHeader';
+import { SimpleBusinessDetails } from '@/components/services/SimpleBusinessDetails';
+import { useIsServices } from '@/lib/services-api';
 
 const MAX_LOGO_PICK_SIZE_BYTES = 400 * 1024;
 const MAX_LOGO_DATA_URL_BYTES = 400 * 1024;
@@ -289,7 +291,13 @@ function BusinessField({
   );
 }
 
-export default function BusinessSettingsScreen({ embeddedInSettings = false }: BusinessSettingsScreenProps) {
+// Fyll Services gets its own plain page (like Bank accounts); Fyll Ops keeps the full one.
+export default function BusinessSettingsScreen(props: BusinessSettingsScreenProps) {
+  const isServices = useIsServices();
+  return isServices ? <SimpleBusinessDetails /> : <OpsBusinessSettings {...props} />;
+}
+
+function OpsBusinessSettings({ embeddedInSettings = false }: BusinessSettingsScreenProps) {
   const { from } = useLocalSearchParams<{ from?: string | string[] }>();
   const goBack = useSettingsBack();
   const resolvedThemeMode = useResolvedThemeMode();

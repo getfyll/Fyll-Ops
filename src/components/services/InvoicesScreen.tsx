@@ -8,7 +8,7 @@ import { InitialsAvatar, MoneyText, isHovered, usePaymentsPalette } from '@/comp
 import { SearchClearButton } from '@/components/SearchClearButton';
 import { FilterPill, MenuPill } from '@/components/inventory/inventory-ui';
 import { ServicesButton, ServicesSheet, SheetBody } from '@/components/services/services-ui';
-import { DocRow, ListPanel, Muted, PageTitle, SIDE, SimpleScreen, StatStrip, StatusChip, invoiceChip } from '@/components/services/simple-ui';
+import { DocRow, ListPanel, Muted, PageTitle, SIDE, SimpleScreen, StatStrip, StatusChip, BookingTag, invoiceChip } from '@/components/services/simple-ui';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { invoiceCollected, invoiceStage, type InvoiceStage } from '@/lib/invoices';
 import { useInvoices } from '@/lib/invoices-api';
@@ -196,7 +196,10 @@ export function InvoiceTable({ invoices }: { invoices: Quote[] }) {
             <View style={{ flex: COL.customer, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <InitialsAvatar name={invoice.customerName} palette={palette} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text style={{ color: palette.text, fontSize: 12, fontWeight: '500' }} numberOfLines={1}>{invoice.customerName}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  <Text style={{ color: palette.text, fontSize: 12, fontWeight: '500', flexShrink: 1 }} numberOfLines={1}>{invoice.customerName}</Text>
+                  {invoice.bookingId ? <BookingTag /> : null}
+                </View>
                 <Text style={{ color: palette.faint, fontSize: 12 }} numberOfLines={1}>{timeLabel(invoice.createdAt)}</Text>
               </View>
             </View>

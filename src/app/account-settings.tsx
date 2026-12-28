@@ -28,6 +28,8 @@ import { PrimaryEmailCard } from '@/components/PrimaryEmailCard';
 import { PasswordEyeToggle } from '@/components/PasswordEyeToggle';
 import { useResolvedThemeMode } from '@/lib/theme';
 import { useBreakpoint } from '@/lib/useBreakpoint';
+import { SimpleAccount } from '@/components/services/SimpleAccount';
+import { useIsServices } from '@/lib/services-api';
 import { EditFieldModal } from '@/components/settings/EditFieldModal';
 import { InternalSettingsHeader } from '@/components/settings/InternalSettingsHeader';
 
@@ -171,7 +173,13 @@ function AccountField({ label, value, onChangeText, placeholder, icon: Icon, sec
   );
 }
 
-export default function AccountSettingsScreen({ embeddedInSettings = false }: AccountSettingsScreenProps) {
+// Fyll Services gets its own plain page (like Bank accounts); Fyll Ops keeps the full one.
+export default function AccountSettingsScreen(props: AccountSettingsScreenProps) {
+  const isServices = useIsServices();
+  return isServices ? <SimpleAccount /> : <OpsAccountSettingsScreen {...props} />;
+}
+
+function OpsAccountSettingsScreen({ embeddedInSettings = false }: AccountSettingsScreenProps) {
   const { from } = useLocalSearchParams<{ from?: string | string[] }>();
   const router = useRouter();
   const goBack = useSettingsBack();

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react-native';
 import { FluidSheet } from '@/components/FluidSheet';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { addDays, fromDateKey, toDateKey } from '@/lib/bookings';
@@ -31,6 +31,20 @@ export function ServicesButton({ label, onPress, kind = 'primary', Icon, busy = 
       {busy ? <ActivityIndicator size="small" color={ink} /> : Icon ? <Icon size={17} color={ink} strokeWidth={2.3} /> : null}
       <Text style={[{ color: ink, fontSize: 15 }, buttonLabel]}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** A short green "saved" note, so people can see a setting went through. */
+export function SavedLine({ text }: { text: string }) {
+  const palette = usePaymentsPalette();
+  if (!text) return null;
+  return (
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: FYLL_LIME }}>
+        <Check size={12} color={FYLL_LIME_INK} strokeWidth={3} />
+      </View>
+      <Text style={{ color: palette.limeOnSurface, fontSize: 14, fontWeight: '600' }}>{text}</Text>
+    </View>
   );
 }
 

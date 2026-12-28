@@ -6,6 +6,8 @@ import * as Haptics from 'expo-haptics';
 import { useThemeColors } from '@/lib/theme';
 import { PasswordEyeToggle } from '@/components/PasswordEyeToggle';
 import useAuthStore from '@/lib/state/auth-store';
+import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
+import { useBreakpoint } from '@/lib/useBreakpoint';
 import {
   fetchBusinessPrimaryLink,
   fetchIsPrimaryAccount,
@@ -18,7 +20,10 @@ import {
 // Account settings: the founder's primary email. Work logins (like admin@mint.co) keep
 // working; the primary email is one sign-in for every Fyll product and can own several
 // businesses.
-export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default' }: { fieldBorderColor: string; appearance?: 'default' | 'account-dark' | 'account-light' }) {
+export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default', servicesButtons = false }: { fieldBorderColor: string; appearance?: 'default' | 'account-dark' | 'account-light'; servicesButtons?: boolean }) {
+  const { isMobile } = useBreakpoint();
+  // Fyll Services: buttons sized like its Save button (50 high; full width on phones, from 220 wide on computers).
+  const servicesButtonSize = { ...(isMobile ? { width: '100%' as const } : { alignSelf: 'flex-start' as const, minWidth: 220 }) };
   const themeColors = useThemeColors();
   const colors = appearance === 'account-dark'
     ? {
@@ -41,9 +46,8 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default' }: {
   const usesAccountAppearance = appearance === 'account-dark' || appearance === 'account-light';
   const actionBackgroundColor = usesAccountAppearance ? '#D5E057' : colors.text.primary;
   const actionTextColor = usesAccountAppearance ? '#202117' : colors.bg.primary;
-  const actionFontStyle = usesAccountAppearance
-    ? { fontFamily: 'PublicSans_700Bold', fontWeight: '400' as const }
-    : { fontWeight: '600' as const };
+  // Button labels are Bricolage 600, like every other Fyll button.
+  const actionFontStyle = useBricolageButtonLabel();
   const accountAccent = appearance === 'account-dark' ? '#D5E057' : '#667000';
   const accountAccentWash = appearance === 'account-dark' ? 'rgba(213,224,87,0.14)' : 'rgba(135,148,0,0.13)';
   const queryClient = useQueryClient();
@@ -155,7 +159,7 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default' }: {
       <View style={{ marginBottom: usesAccountAppearance ? 26 : 32 }}>
         <Text
           style={usesAccountAppearance
-            ? { color: colors.text.tertiary, fontWeight: '700', fontSize: 12, lineHeight: 16, letterSpacing: 0.75, textTransform: 'uppercase', marginLeft: 2, marginBottom: 10 }
+            ? { color: colors.text.tertiary, fontWeight: servicesButtons ? '600' : '700', fontSize: 12, lineHeight: 16, letterSpacing: servicesButtons ? 0.8 : 0.75, textTransform: 'uppercase', marginLeft: 2, marginBottom: 10 }
             : { color: colors.text.tertiary }}
           className={usesAccountAppearance ? undefined : 'text-xs font-semibold uppercase mb-3 tracking-wider'}
         >
@@ -214,7 +218,7 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default' }: {
     <View style={{ marginBottom: usesAccountAppearance ? 26 : 32 }}>
       <Text
           style={usesAccountAppearance
-            ? { color: colors.text.tertiary, fontWeight: '700', fontSize: 12, lineHeight: 16, letterSpacing: 0.75, textTransform: 'uppercase', marginLeft: 2, marginBottom: 10 }
+            ? { color: colors.text.tertiary, fontWeight: servicesButtons ? '600' : '700', fontSize: 12, lineHeight: 16, letterSpacing: servicesButtons ? 0.8 : 0.75, textTransform: 'uppercase', marginLeft: 2, marginBottom: 10 }
             : { color: colors.text.tertiary }}
           className={usesAccountAppearance ? undefined : 'text-xs font-semibold uppercase mb-3 tracking-wider'}
         >
@@ -279,11 +283,11 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default' }: {
                   }}
                   disabled={code.length !== 6 || verify.isPending}
                   className="active:opacity-80"
-                  style={{ height: 44, paddingHorizontal: 20, borderRadius: 999, backgroundColor: actionBackgroundColor, alignItems: 'center', justifyContent: 'center', opacity: code.length !== 6 || verify.isPending ? 0.5 : 1, ...(usesAccountAppearance ? { width: '100%' as const } : {}) }}
+                  style={{ height: servicesButtons ? 50 : 44, paddingHorizontal: 20, borderRadius: 999, backgroundColor: actionBackgroundColor, alignItems: 'center', justifyContent: 'center', opacity: code.length !== 6 || verify.isPending ? 0.5 : 1, ...(usesAccountAppearance ? { width: '100%' as const } : {}), ...(servicesButtons ? servicesButtonSize : {}) }}
                 >
                   {verify.isPending
                     ? <ActivityIndicator color={actionTextColor} />
-                    : <Text style={{ color: actionTextColor, fontSize: 14, ...actionFontStyle }}>Confirm email</Text>}
+                    : <Text style={{ color: actionTextColor, fontSize: 15, ...actionFontStyle }}>Confirm email</Text>}
                 </Pressable>
                 <Pressable
                   onPress={() => {
@@ -292,9 +296,9 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default' }: {
                   }}
                   disabled={resend.isPending}
                   className="active:opacity-80"
-                  style={{ height: 44, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: colors.border.medium, alignItems: 'center', justifyContent: 'center', opacity: resend.isPending ? 0.6 : 1 }}
+                  style={{ height: servicesButtons ? 50 : 44, paddingHorizontal: servicesButtons ? 20 : 16, borderRadius: 999, borderWidth: 1, borderColor: colors.border.medium, alignItems: 'center', justifyContent: 'center', opacity: resend.isPending ? 0.6 : 1, ...(servicesButtons ? servicesButtonSize : {}) }}
                 >
-                  <Text style={{ color: colors.text.primary, fontSize: 14, ...actionFontStyle }}>{resend.isPending ? 'Sending…' : 'Resend code'}</Text>
+                  <Text style={{ color: colors.text.primary, fontSize: 15, ...actionFontStyle }}>{resend.isPending ? 'Sending…' : 'Resend code'}</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => {
@@ -304,7 +308,7 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default' }: {
                   className="active:opacity-70"
                   style={{ height: 44, justifyContent: 'center' }}
                 >
-                  <Text style={{ color: colors.text.tertiary, fontSize: 13, textDecorationLine: 'underline' }}>Wrong email?</Text>
+                  <Text style={{ color: colors.text.tertiary, fontSize: 14, ...actionFontStyle }}>Wrong email?</Text>
                 </Pressable>
               </View>
             </>
@@ -379,17 +383,19 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default' }: {
             className="rounded-full items-center justify-center active:opacity-80 flex-row"
             style={{
               backgroundColor: actionBackgroundColor,
-              height: 56,
+              height: servicesButtons ? 50 : 56,
+              paddingHorizontal: servicesButtons ? 20 : undefined,
               opacity: link.isPending || isOffline ? 0.6 : 1,
               ...(usesAccountAppearance
                 ? { width: '100%' as const }
                 : Platform.OS === 'web'
                   ? { width: '20%' as const, minWidth: 220, alignSelf: 'flex-start' as const }
                   : {}),
+              ...(servicesButtons ? { ...servicesButtonSize, width: isMobile ? ('100%' as const) : undefined } : {}),
             }}
           >
             {link.isPending ? <ActivityIndicator color={actionTextColor} /> : (
-              <Text style={{ color: actionTextColor, fontSize: 16, ...actionFontStyle }}>Add primary email</Text>
+              <Text style={{ color: actionTextColor, fontSize: 15, ...actionFontStyle }}>Add primary email</Text>
             )}
           </Pressable>
           <Text style={{ color: colors.text.muted, fontSize: 12, lineHeight: 18, marginTop: 10 }}>
@@ -397,7 +403,7 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default' }: {
           </Text>
           {changing ? (
             <Pressable onPress={() => setChanging(false)} className="active:opacity-70" style={{ marginTop: 10, alignSelf: 'flex-start', height: 36, justifyContent: 'center' }}>
-              <Text style={{ color: colors.text.tertiary, fontSize: 13, textDecorationLine: 'underline' }}>Keep the current email</Text>
+              <Text style={{ color: colors.text.tertiary, fontSize: 14, ...actionFontStyle }}>Keep the current email</Text>
             </Pressable>
           ) : null}
 
@@ -416,11 +422,11 @@ export function PrimaryEmailCard({ fieldBorderColor, appearance = 'default' }: {
                 }}
                 disabled={promote.isPending || isOffline}
                 className="active:opacity-80"
-                style={{ alignSelf: 'flex-start', height: 44, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: colors.border.medium, alignItems: 'center', justifyContent: 'center', opacity: promote.isPending || isOffline ? 0.6 : 1 }}
+                style={{ alignSelf: 'flex-start', height: servicesButtons ? 50 : 44, paddingHorizontal: servicesButtons ? 20 : 18, borderRadius: 999, borderWidth: 1, borderColor: colors.border.medium, alignItems: 'center', justifyContent: 'center', opacity: promote.isPending || isOffline ? 0.6 : 1, ...(servicesButtons ? servicesButtonSize : {}) }}
               >
                 {promote.isPending
                   ? <ActivityIndicator color={colors.text.primary} />
-                  : <Text style={{ color: colors.text.primary, fontSize: 14, ...actionFontStyle }}>Use my login email</Text>}
+                  : <Text style={{ color: colors.text.primary, fontSize: 15, ...actionFontStyle }}>Use my login email</Text>}
               </Pressable>
             </View>
           ) : null}

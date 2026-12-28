@@ -7,7 +7,7 @@ import { BackButton, FYLL_LIME, FYLL_LIME_INK, StatusDot, isHovered, usePayments
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { INVOICE_STAGE_LABEL, INVOICE_STAGE_TONE, invoiceStage } from '@/lib/invoices';
 import { formatQuoteDate, type Quote } from '@/lib/quotes';
-import { usePageHeadingStyle } from '@/lib/page-heading';
+import { useSettingsHeadingStyle } from '@/lib/page-heading';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 
 /** A page opened from Fyll Services (an invoice, a new invoice, the setup): back button, title, content and a pinned footer. */
@@ -15,7 +15,9 @@ export function ServicesPage({ title, onBack, footer, children }: { title: strin
   const palette = usePaymentsPalette();
   const router = useRouter();
   const { isDesktop, isMobile } = useBreakpoint();
-  const heading = usePageHeadingStyle(false);
+  // ServicesPage is a settings page (Your business type), so its title uses the lighter settings weight.
+  const heading = useSettingsHeadingStyle(false);
+  const phoneHeading = useSettingsHeadingStyle(isMobile);
   const back = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as never)));
   // On a computer it sits like the More page: left-aligned, 760 wide, the big page heading. Phones keep the top bar.
   if (isDesktop) {
@@ -35,20 +37,19 @@ export function ServicesPage({ title, onBack, footer, children }: { title: strin
       </View>
     );
   }
+  // Phones: laid out like Bank accounts, with the back button and big heading at the top of the page, 24 at the sides, Save at the end.
   return (
-    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: palette.page }}>
-      {isDesktop ? <DesktopSidebar /> : null}
+    <View style={{ flex: 1, backgroundColor: palette.page }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: isMobile ? 16 : 28, paddingTop: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: palette.hairline }}>
-          <BackButton onPress={back} palette={palette} />
-          <Text style={{ flex: 1, color: palette.text, fontSize: 18, fontWeight: '600' }} numberOfLines={1}>{title}</Text>
-        </View>
-        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: isMobile ? 16 : 28, gap: 22, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: isMobile ? 24 : 28, paddingTop: 14, paddingBottom: 24, gap: 18, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
+          <View style={{ gap: 14 }}>
+            <BackButton onPress={back} palette={palette} />
+            <Text accessibilityRole="header" style={{ color: palette.text, ...phoneHeading }}>{title}</Text>
+          </View>
           {children}
+          {/* Save sits at the end of the page, like Bank accounts and Your business, not pinned to the screen. */}
+          {footer ? <View style={{ gap: 10, paddingTop: 4 }}>{footer}</View> : null}
         </ScrollView>
-        {footer ? (
-          <View style={{ paddingHorizontal: isMobile ? 16 : 28, paddingTop: 12, paddingBottom: 12, gap: 10, borderTopWidth: 1, borderTopColor: palette.hairline, width: '100%', maxWidth: 640, alignSelf: 'center' }}>{footer}</View>
-        ) : null}
       </SafeAreaView>
     </View>
   );

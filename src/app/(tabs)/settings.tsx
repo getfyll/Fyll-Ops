@@ -5831,7 +5831,7 @@ export default function SettingsScreen() {
           { key: 'setup', title: 'Your business type', detail: `${SERVICES_BUSINESS_TYPES.find((item) => item.type === servicesSetup.type)?.title ?? 'Not chosen yet'}, and what you save about customers`, Icon: Sparkles, onPress: () => router.push('/services-setup' as never) },
           { key: 'bank', title: 'Bank accounts', detail: 'Where customers pay you', Icon: Landmark, onPress: () => openSettingsPanel('payment-accounts', { pathname: '/payment-accounts', params: { from: 'settings' } }) },
           { key: 'business', title: 'Your business', detail: 'Name, logo and WhatsApp number', Icon: Building2, onPress: () => openSettingsPanel('business-settings', '/business-settings?from=settings') },
-          { key: 'team', title: 'Team', detail: servicesSetup.bookings ? 'People who take bookings' : 'People who help you', Icon: Users, onPress: () => router.push('/team') },
+          { key: 'team', title: 'Team', detail: servicesSetup.bookings ? 'People who take bookings' : 'People who help you', Icon: Users, onPress: () => openSettingsPanel('team', '/team?from=settings') },
           ...(userRole === 'admin' ? [{ key: 'business-console', title: 'Fyll Business console', detail: 'Manage all your businesses at business.fyll.app', Icon: ExternalLink, onPress: openBusinessConsole }] : []),
           { key: 'account', title: 'My account', detail: 'Profile and password', Icon: UserCircle, onPress: () => openSettingsPanel('account-settings', '/account-settings?from=settings') },
           { key: 'switch', title: 'Switch business', detail: 'Open or add another business', Icon: Building2, onPress: () => openSwitchBusiness() },
@@ -5859,8 +5859,8 @@ export default function SettingsScreen() {
     );
   }
 
-  // Fyll Services bank accounts on a computer: its own clean page (like More and Your business type), not boxed in a card.
-  if (isServices && isWebDesktop && activeWebInlinePanel === 'payment-accounts') {
+  // Fyll Services settings pages on a computer (bank accounts, business, team, account): their own clean page (like More and Your business type), not boxed in a card.
+  if (isServices && isWebDesktop && (activeWebInlinePanel === 'payment-accounts' || activeWebInlinePanel === 'business-settings' || activeWebInlinePanel === 'team' || activeWebInlinePanel === 'account-settings')) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg.primary }}>
         <SettingsBackOverrideProvider onBack={closeWebInlinePanel}>{renderWebInlinePanelComponent()}</SettingsBackOverrideProvider>

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { DesktopSidebar } from '@/components/DesktopSidebar';
 import { useLiteTableText } from '@/components/lite/LiteRowList';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, InitialsAvatar, MoneyText, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
@@ -190,6 +190,17 @@ export function StatusChip({ label, tone, big = false }: { label: string; tone: 
   );
 }
 
+/** Marks an invoice that belongs to a booking, beside the customer's name in the invoice lists. */
+export function BookingTag() {
+  const c = useSimpleColors();
+  return (
+    <View accessibilityLabel="From a booking" style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 99, borderWidth: 1, borderColor: c.palette.border }}>
+      <CalendarDays size={11} color={c.muted} strokeWidth={2.2} />
+      <Text style={{ color: c.muted, fontSize: 11, fontWeight: '600' }}>Booking</Text>
+    </View>
+  );
+}
+
 /** Whether a send is noted on the invoice: WhatsApp, email or a reminder. */
 export const wasSent = (invoice: Pick<Quote, 'activity'>) => (invoice.activity ?? []).some((entry) => /^(Sent |Invoice emailed|Reminder sent|Balance reminder|Balance request)/.test(entry.text));
 
@@ -217,7 +228,10 @@ export function DocRow({ invoice, formatMoney, onPress }: { invoice: Quote; form
     >
       <InitialsAvatar name={invoice.customerName} palette={c.palette} />
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <Text style={[strong, { color: c.text }]} numberOfLines={1}>{invoice.customerName}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <Text style={[strong, { color: c.text, flexShrink: 1 }]} numberOfLines={1}>{invoice.customerName}</Text>
+          {invoice.bookingId ? <BookingTag /> : null}
+        </View>
         <Text style={{ color: c.muted, fontSize: strong.fontSize }} numberOfLines={1}>{invoice.items.map((item) => item.name).join(', ')}</Text>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 4 }}>
