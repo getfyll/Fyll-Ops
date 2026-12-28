@@ -22,8 +22,8 @@ const SUPPORT_EMAIL = 'support@fyll.app';
 const REQUEST_INVITE_URL = 'https://dashboard.fyll.app/request-invite';
 const FOUNDER_JOIN_URL = 'https://dashboard.fyll.app/login?access=';
 const INVITE_EXPIRY_DAYS = 14;
-const LITE_SIGNUP_URL = 'https://dashboard.fyll.app/get-started'; // switch to https://lite.fyll.app once the Lite address ships
-const LITE_SIGNIN_URL = 'https://dashboard.fyll.app/login'; // switch to https://lite.fyll.app/login once the Lite address ships
+const LITE_SIGNUP_URL = 'https://lite.fyll.app';
+const LITE_SIGNIN_URL = 'https://lite.fyll.app/login';
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
 const FREE_TOOLS = [
