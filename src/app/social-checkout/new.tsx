@@ -3,7 +3,7 @@ import { View, Text, Pressable, TextInput, Alert, ActivityIndicator, Platform, S
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, Check, ChevronDown, ChevronRight, Clock, Plus, Sparkles, User, X } from 'lucide-react-native';
+import { ArrowUpRight, Check, ChevronDown, ChevronRight, ChevronUp, Clock, Plus, Sparkles, User, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
 import useAuthStore from '@/lib/state/auth-store';
@@ -529,12 +529,12 @@ export default function NewSocialCheckoutScreen() {
                   {accounts.length > 1 ? (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Change bank account"
+                      accessibilityLabel={`Choose which of your ${accounts.length} bank accounts the customer pays into`}
                       onPress={() => setShowAccountPicker((value) => !value)}
                       style={(state) => ({ height: 34, paddingHorizontal: 14, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: isHovered(state) || state.pressed ? FYLL_LIME : '#FFFFFF' })}
                     >
-                      <Text style={{ color: '#141414', fontSize: 13, ...buttonLabelStyle }}>{showAccountPicker ? 'Done' : 'Change'}</Text>
-                      {showAccountPicker ? <ChevronDown size={14} color="#141414" strokeWidth={2.4} /> : <ChevronRight size={14} color="#141414" strokeWidth={2.4} />}
+                      <Text style={{ color: '#141414', fontSize: 13, ...buttonLabelStyle }}>{showAccountPicker ? 'Done' : `Choose account · ${accounts.length}`}</Text>
+                      {showAccountPicker ? <ChevronUp size={14} color="#141414" strokeWidth={2.4} /> : <ChevronDown size={14} color="#141414" strokeWidth={2.4} />}
                     </Pressable>
                   ) : null}
                 </View>
