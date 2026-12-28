@@ -5846,6 +5846,8 @@ export default function SettingsScreen() {
     return (
       <LiteMore
         rows={[
+          // On phones Credit has Customers' place in the bar, so Customers is here.
+          ...(isMobile ? [{ key: 'customers', title: 'Customers', detail: 'Everyone you sell to', Icon: Users, onPress: () => router.push('/(tabs)/customers' as never) }] : []),
           { key: 'business', title: 'Your business', detail: 'Name, logo and WhatsApp number', Icon: Building2, onPress: () => openSettingsPanel('business-settings', '/business-settings?from=settings') },
           { key: 'bank', title: 'Bank accounts', detail: 'Where customers pay you', Icon: Landmark, onPress: () => openSettingsPanel('payment-accounts', { pathname: '/payment-accounts', params: { from: 'settings' } }) },
           { key: 'products', title: 'Products', detail: 'What you sell, saved from your bills', Icon: Package, onPress: () => router.push('/lite-products' as never) },

@@ -803,7 +803,8 @@ export default function SocialCheckoutDetailScreen() {
     </View>
   ) : null;
 
-  const canMakeOrder = !draft.convertedOrderId && draft.status !== 'rejected' && draft.status !== 'cancelled';
+  // A credit statement is paid into the customer's credit book, never made into an order.
+  const canMakeOrder = !draft.convertedOrderId && !draft.creditCustomerId && draft.status !== 'rejected' && draft.status !== 'cancelled';
   // Creating straight from the bill is a Fyll Lite step (see liteSection); Fyll Ops uses the full form.
   const orderChoices = [
     { title: 'Fill in order form', hint: 'Customer details are filled in for you.', Icon: FileText, primary: true, onPress: handleCreateOrderFromPayment },
@@ -974,14 +975,58 @@ export default function SocialCheckoutDetailScreen() {
     />
   ) : null;
 
-  const nextStepSection = isLite ? liteSection : (
+  // Fyll Lite credit statement: confirm the money, and it's a payment in their credit book (no order to make).
+  const creditOpen = draft.status === 'awaiting_payment' || draft.status === 'payment_submitted';
+  const creditSection = draft.creditCustomerId ? (
+    <View style={{ ...cardStyle, padding: 16, gap: 12 }}>
+      <View style={{ gap: 4 }}>
+        <Text style={{ color: palette.text, fontSize: fs(16), fontWeight: '600' }}>
+          {draft.status === 'verified' ? `Recorded in ${customerFirstName ? `${customerFirstName}'s` : 'their'} credit` : 'Credit statement'}
+        </Text>
+        <Text style={{ color: palette.muted, fontSize: fs(13.5), lineHeight: fs(19) }}>
+          {draft.status === 'verified'
+            ? `${formatCurrency(draft.amount)} is a payment in their credit book now.`
+            : draft.status === 'payment_submitted'
+              ? `${customerFirstName || 'Your customer'} says they paid ${formatCurrency(draft.amount)}. Check it landed in your bank, then confirm.`
+              : draft.status === 'awaiting_payment'
+                ? `${customerFirstName || 'Your customer'} can pay ${formatCurrency(draft.amount)} on this link. When the money lands, confirm it here.`
+                : 'This statement is closed. Send a new one from their credit page.'}
+        </Text>
+      </View>
+      {receiptRow}
+      {creditOpen ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => { if (draft.status === 'payment_submitted') void handleApprovePayment(); else handleMarkReceived(); }}
+          disabled={isApproving}
+          style={(state) => ({ height: 50, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: isHovered(state) ? FYLL_LIME_HOVER : FYLL_LIME, opacity: isApproving ? 0.6 : state.pressed ? 0.85 : 1 })}
+        >
+          {isApproving ? <ActivityIndicator color={FYLL_LIME_INK} /> : <Text style={[{ color: FYLL_LIME_INK, fontSize: fs(15) }, choiceLabelFont]}>Payment received</Text>}
+        </Pressable>
+      ) : null}
+      {draft.status === 'payment_submitted' ? (
+        <Pressable accessibilityRole="button" onPress={handleRejectPayment} disabled={isRejecting} style={{ alignSelf: 'center', paddingVertical: 4 }}>
+          <Text style={{ color: palette.muted, fontSize: fs(13.5) }}>Not received yet</Text>
+        </Pressable>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push(`/credit/${encodeURIComponent(draft.creditCustomerId ?? '')}` as never)}
+        style={(state) => ({ height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, backgroundColor: isHovered(state) || state.pressed ? palette.softFill : 'transparent' })}
+      >
+        <Text style={[{ color: palette.text, fontSize: fs(14.5) }, choiceLabelFont]}>Open their credit</Text>
+      </Pressable>
+    </View>
+  ) : null;
+
+  const nextStepSection = creditSection ?? (isLite ? liteSection : (
     <>
       {reviewSection}
       {markReceivedSection}
       {orderSection}
       {madeFromBill ? trackingCard : null}
     </>
-  );
+  ));
 
   const customerSection = (
     <View style={{ ...cardStyle, paddingHorizontal: 16, paddingVertical: 4 }}>

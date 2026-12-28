@@ -4,7 +4,7 @@ import { POLL_MS } from '@/lib/polling';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, Platform } from 'react-native';
 import { useGlobalSearchParams, usePathname, useRouter, useSegments } from 'expo-router';
-import { CalendarDays, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, Users, LogOut, FileText, Briefcase, MessageSquare, ChevronsLeft, ChevronsRight, TrendingUp, TrendingDown, ChevronDown, ChevronUp, Receipt, Truck, Calculator, Settings, ListTodo, User, Banknote, Boxes, Megaphone, Printer, RotateCcw, Wallet, Link2, ClipboardCheck, ClipboardList, Building2, AlertTriangle, Repeat, QrCode } from 'lucide-react-native';
+import { CalendarDays, NotebookPen, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, Users, LogOut, FileText, Briefcase, MessageSquare, ChevronsLeft, ChevronsRight, TrendingUp, TrendingDown, ChevronDown, ChevronUp, Receipt, Truck, Calculator, Settings, ListTodo, User, Banknote, Boxes, Megaphone, Printer, RotateCcw, Wallet, Link2, ClipboardCheck, ClipboardList, Building2, AlertTriangle, Repeat, QrCode } from 'lucide-react-native';
 import { useThemeColors } from '@/lib/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import useAuthStore, { ROLE_PERMISSIONS } from '@/lib/state/auth-store';
@@ -83,6 +83,7 @@ const NAV_FEATURES: Partial<Record<string, BusinessFeatureKey>> = {
 const liteNavItems: NavItem[] = [
   { name: 'Bills', href: '/', icon: Receipt },
   { name: 'Orders', href: '/orders', icon: ShoppingCart },
+  { name: 'Credit', href: '/credit', icon: NotebookPen },
   { name: 'Customers', href: '/customers', icon: Users },
   { name: 'More', href: '/settings', icon: MoreHorizontal },
 ];

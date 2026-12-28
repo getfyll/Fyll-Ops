@@ -23,7 +23,7 @@ import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { getNavGlass } from '@/lib/nav-glass';
-import { Bell, CalendarDays, FileText, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, Receipt, Users, X } from 'lucide-react-native';
+import { Bell, CalendarDays, FileText, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, MessageSquare, NotebookPen, Receipt, Users, X } from 'lucide-react-native';
 import { useWebPushNotifications } from '@/hooks/useWebPushNotifications';
 import { useExpoPushRegistration } from '@/hooks/useExpoPushNotifications';
 import { AppIconBadge } from '@/components/AppIconBadge';
@@ -203,7 +203,7 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
       active: pathname.startsWith('/settings') || pathname.startsWith('/partners') || pathname.startsWith('/partner-bills') || pathname.startsWith('/finance') || pathname.startsWith('/case') || pathname.startsWith('/return') || pathname.startsWith('/team') || pathname.startsWith('/task'),
     },
   ];
-  // Fyll Lite: Bills, Orders, Customers and More, the same as its tab bar.
+  // Fyll Lite: Bills, Orders, Credit and More, the same as its tab bar (Customers is in More on phones).
   // Fyll Services, the same as its tab bar: Home, Invoices, Customers and More; bookings add Bookings and move Customers into More.
   const items = isServices ? [
     fullItems[0],
@@ -214,8 +214,8 @@ function RootMobileBottomNav({ visible, variant = 'full' }: { visible: boolean; 
   ] : isLite ? [
     { ...fullItems[0], label: 'Bills', Icon: Receipt },
     fullItems[1],
-    { key: 'customers', label: 'Customers', route: '/(tabs)/customers' as const, Icon: Users, active: pathname.startsWith('/customer') },
-    { ...fullItems[4], active: !pathname.startsWith('/customer') && !fullItems[0].active && !fullItems[1].active },
+    { key: 'credit', label: 'Credit', route: '/(tabs)/credit' as const, Icon: NotebookPen, active: pathname.startsWith('/credit') },
+    { ...fullItems[4], active: !pathname.startsWith('/credit') && !fullItems[0].active && !fullItems[1].active },
   ] : fullItems;
 
   const glassStyle = {
@@ -424,6 +424,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
     && !pathname.startsWith('/(tabs)/finance');
   const whatsNew = useWhatsNew(isAuthenticated && !inPublicRoute && isNavigationReady && !isFyllConsole);
   const isBottomActionRoute = firstSegment === 'new-order'
+    || firstSegment === 'credit' // the credit sale form and a customer's credit page: their own back button and actions
     || firstSegment === 'scan'
     || firstSegment === 'fulfillment-pipeline'
     || firstSegment === 'label-print'
@@ -871,6 +872,8 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
           <Stack.Screen name="insights/partner-services" options={{ headerShown: false }} />
           <Stack.Screen name="insights/partner-bills" options={{ headerShown: false }} />
           <Stack.Screen name="switch-business" options={{ headerShown: false }} />
+          <Stack.Screen name="credit/new" options={Platform.OS === 'web' ? { headerShown: false, presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } : { headerShown: false }} />
+          <Stack.Screen name="credit/[customerId]" options={{ headerShown: false }} />
           <Stack.Screen name="business-settings" options={{ headerShown: false }} />
           <Stack.Screen name="pickup-settings" options={{ headerShown: false }} />
           <Stack.Screen name="storefront-settings" options={{ headerShown: false }} />
