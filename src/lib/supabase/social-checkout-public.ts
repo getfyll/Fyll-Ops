@@ -24,6 +24,7 @@ export interface PublicSocialCheckoutDraft {
   deliveryAddress?: string;
   deliveryState?: string;
   deliveryPostcode?: string;
+  askEmail: boolean; // false = the business switched the email box off (Settings → Bank Accounts)
 }
 
 const normalizeDraftPayload = (value: unknown): PublicSocialCheckoutDraft | null => {
@@ -52,6 +53,7 @@ const normalizeDraftPayload = (value: unknown): PublicSocialCheckoutDraft | null
     deliveryAddress: typeof next.deliveryAddress === 'string' ? next.deliveryAddress : '',
     deliveryState: typeof next.deliveryState === 'string' ? next.deliveryState : '',
     deliveryPostcode: typeof next.deliveryPostcode === 'string' ? next.deliveryPostcode : '',
+    askEmail: next.askEmail !== false,
   };
 };
 

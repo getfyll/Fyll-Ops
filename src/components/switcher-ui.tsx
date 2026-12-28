@@ -18,13 +18,14 @@ export function SwitcherDivider() {
   return <View style={{ height: 1, backgroundColor: palette.hairline, marginVertical: 6, marginHorizontal: 4 }} />;
 }
 
-export function SwitcherBusinessRow({ name, detail, active, pending, disabled, onPress, onRemove }: {
+export function SwitcherBusinessRow({ name, detail, active, pending, disabled, onPress, onPressActive, onRemove }: {
   name: string;
   detail: string;
   active: boolean;
   pending: boolean;
   disabled: boolean;
   onPress: () => void;
+  onPressActive?: () => void; // the business already open: in the modal this just closes it
   onRemove?: () => void;
 }) {
   const palette = usePaymentsPalette();
@@ -33,8 +34,8 @@ export function SwitcherBusinessRow({ name, detail, active, pending, disabled, o
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={active ? `${name}, current business` : `Switch to ${name}`}
-        disabled={active || disabled}
-        onPress={onPress}
+        disabled={(active && !onPressActive) || disabled}
+        onPress={active ? onPressActive : onPress}
         style={(state) => ({ flex: 1, minWidth: 0, minHeight: 64, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: !active && (isHovered(state) || state.pressed) ? palette.softFill : 'transparent' })}
       >
         <View style={{ width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? FYLL_LIME : palette.softFill }}>

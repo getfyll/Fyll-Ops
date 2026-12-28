@@ -13,6 +13,7 @@ export interface FyllPayPublicInfo {
   currency: CurrencyCode;
   enabled: boolean;
   bankAccount: BankAccountSnapshot | null;
+  askEmail: boolean; // false = the business switched the email box off (Settings → Bank Accounts)
 }
 
 export const getFyllPayPublic = async (businessSlug: string): Promise<FyllPayPublicInfo | null> => {
@@ -28,6 +29,7 @@ export const getFyllPayPublic = async (businessSlug: string): Promise<FyllPayPub
     currency: normalizeCurrency(next.currency),
     enabled: next.enabled === true && !!bank,
     bankAccount: bank,
+    askEmail: next.askEmail !== false,
   };
 };
 
