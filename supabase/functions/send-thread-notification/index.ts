@@ -492,6 +492,10 @@ const sendOneSignalNotificationForApp = async ({
     headings: { en: heading },
     data,
   }
+  // Fyll Services alerts show the white fyll wordmark in the phone's status bar (Android, Chrome).
+  if (SERVICES_ONESIGNAL_APP_ID && appId === SERVICES_ONESIGNAL_APP_ID) {
+    sharedPayload.chrome_web_badge = 'https://services.fyll.app/icons/badge-services-96.png'
+  }
   const validIdempotencyKey = idempotencyKey && UUID_REGEX.test(idempotencyKey)
     ? idempotencyKey
     : undefined
