@@ -15,7 +15,7 @@ const SUPABASE_URL = sanitizeEnvValue(Deno.env.get('SUPABASE_URL'))
 const SUPABASE_SERVICE_ROLE_KEY = sanitizeEnvValue(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))
 const RESEND_API_KEY = sanitizeEnvValue(Deno.env.get('RESEND_API_KEY'))
 const RESEND_FROM_EMAIL = sanitizeEnvValue(Deno.env.get('RESEND_FROM_EMAIL'))
-const SUPPORT_EMAIL = sanitizeEnvValue(Deno.env.get('FYLL_SUPPORT_EMAIL')) || 'getfyll@gmail.com'
+const SUPPORT_EMAIL = sanitizeEnvValue(Deno.env.get('FYLL_SUPPORT_EMAIL')) || 'support@fyll.app'
 const ALLOWED_ORIGIN = sanitizeEnvValue(Deno.env.get('ALLOWED_ORIGIN')) || '*'
 
 const corsHeaders = {

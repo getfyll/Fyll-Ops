@@ -4,12 +4,11 @@ import { FyllProductLockup } from '@/components/FyllLogo';
 import { isHovered } from '@/components/payments/payments-ui';
 
 // The small sign-off every Fyll product ends with (FYLL_FOOTER_GUIDE.md).
-// Support uses getfyll@gmail.com until the fyll.app mailbox (Zoho) is ready.
 // a tiny product logo, Privacy · Terms · Support, and the copyright.
 const LINKS = [
   { label: 'Privacy', url: 'https://fyll.app/privacy', newTab: true },
   { label: 'Terms', url: 'https://fyll.app/terms', newTab: true },
-  { label: 'Support', url: 'mailto:getfyll@gmail.com', newTab: false },
+  { label: 'Support', url: 'mailto:support@fyll.app', newTab: false },
 ];
 
 const open = (url: string, newTab: boolean) => {

@@ -11,7 +11,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const NOTIFY_TO_EMAIL = 'getfyll@gmail.com';
+const NOTIFY_TO_EMAIL = 'support@fyll.app';
 const CONSOLE_URL = 'https://console.fyll.app';
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 

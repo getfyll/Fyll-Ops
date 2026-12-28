@@ -8,7 +8,7 @@ import useAuthStore from '@/lib/state/auth-store';
 import { useBusinessDisabled } from '@/hooks/useBusinessDisabled';
 import { FYLL_LIME, FYLL_LIME_INK } from '@/components/payments/payments-ui';
 
-const SUPPORT_EMAIL = 'getfyll@gmail.com';
+const SUPPORT_EMAIL = 'support@fyll.app';
 const CONSOLE_URL = 'https://business.fyll.app/businesses';
 
 // Shown to everyone in a business that is switched off, either by Fyll or by its owner from

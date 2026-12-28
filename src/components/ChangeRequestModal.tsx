@@ -66,7 +66,7 @@ export function ChangeRequestModal({
       if (invokeError) throw invokeError;
       setSent(true);
     } catch {
-      setError('Could not send your request. Check your connection and try again, or email getfyll@gmail.com.');
+      setError('Could not send your request. Check your connection and try again, or email support@fyll.app.');
     } finally {
       setIsSending(false);
     }
