@@ -34,6 +34,10 @@ import { isStorefrontHostname } from '@/lib/storefront-url';
 import { isPlatformAdminHostname } from '@/lib/platform-admin-url';
 import { isPartnerPortalHostname } from '@/lib/partner-host';
 import { FYLL_DASHBOARD_APP_ORIGIN } from '@/lib/fyll-app-url';
+import { captureFirstVisit } from '@/lib/signup-attribution';
+
+// Remember where this visitor first came from, before any redirect changes the URL.
+captureFirstVisit();
 import {
   isCustomerPortalHostname,
   isCustomerPortalRoute,
@@ -61,6 +65,7 @@ import { useIsServices } from '@/lib/services-api';
 import { NotificationAsk } from '@/components/services/NotificationAsk';
 import { useServicesSetup } from '@/lib/services-setup';
 import { isOnServicesHost } from '@/lib/services-host';
+import { isOnLiteHost } from '@/lib/lite-host';
 import { ServicesHostNotice } from '@/components/services/ServicesHostNotice';
 import { isBusinessFeatureEnabled, type BusinessFeatureKey } from '@/lib/feature-access';
 import { useBusinessDisabled } from '@/hooks/useBusinessDisabled';
@@ -683,8 +688,8 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
       if (segments[0] === 'platform-admin') {
         router.replace('/platform-admin-login');
       } else if (firstSegment === '') {
-        // Fyll Services goes straight to its login; the start page is about Fyll Ops.
-        router.replace(isOnServicesHost() ? '/login' : '/start');
+        // Fyll Services goes straight to its login; lite.fyll.app to the free sign-up; the start page is about Fyll Ops.
+        router.replace(isOnServicesHost() ? '/login' : isOnLiteHost() ? '/get-started' : '/start');
       } else {
         const isWooCommerceConnectRoute = firstSegment === 'woocommerce' && secondSegment === 'connect';
         // Pages that WhatsApp, push and email alerts link to: after signing in, open them instead of Home.

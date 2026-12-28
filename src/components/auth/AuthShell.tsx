@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts, BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque';
 import { isOnServicesHost } from '@/lib/services-host';
+import { isOnLiteHost } from '@/lib/lite-host';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, usePaymentsPalette } from '@/components/payments/payments-ui';
 
 const fieldPhone = require('../../../assets/fyll-field-phone.jpg');
@@ -31,7 +32,7 @@ export const useAuthButtonFont = () => {
 // The Fyll product logo, like "fyll | Ops".
 function Brand({ onField = false }: { onField?: boolean }) {
   const palette = usePaymentsPalette();
-  return <FyllProductLockup label={isOnServicesHost() ? 'Services' : 'Ops'} dark={onField || palette.isDark} size={20} />;
+  return <FyllProductLockup label={isOnServicesHost() ? 'Services' : isOnLiteHost() ? 'Lite' : 'Ops'} dark={onField || palette.isDark} size={20} />;
 }
 
 // Shared layout for sign in, invite code and founder sign-up. Wide screens: a flat form panel on

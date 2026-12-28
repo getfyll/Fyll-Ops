@@ -41,3 +41,8 @@ declare module 'https://esm.sh/standardwebhooks@1.0.0' {
     verify(payload: string, headers: Record<string, string>): unknown;
   }
 }
+
+declare module 'npm:@anthropic-ai/sdk' {
+  const Anthropic: any;
+  export default Anthropic;
+}

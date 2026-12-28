@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "2.17.15",
+      "date": "2026-12-28T23:00:00Z",
+      "features": [
+        "Fyll console: businesses that ask to join Fyll now show in Requests. Create invite lets you read the invite email first, then Fyll sends it with their link and access code.",
+        "Fyll console: an AI check on each invite request, and a decline email you can edit that points businesses to the free policy tools and Fyll Lite.",
+        "Fyll console: Onboarding shows how each business joined (an invite from Fyll, an invite from a business, or a free sign-up) and where new ones came from.",
+        "Fyll console: a new Website section with visits to fyll.app and fyll.store, where visitors came from, and how often the free tools are used.",
+        "Fyll console: the menu is now down the left side, with room for more sections.",
+        "Fyll Lite has its own address: lite.fyll.app opens the free sign-up, and lite.fyll.app/login signs you in.",
+        "The Fyll Ops Home Screen icon is now the fyll wordmark on lime."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.17.14",
       "date": "2026-12-28T22:00:00Z",
       "features": [],

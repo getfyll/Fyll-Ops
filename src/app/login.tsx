@@ -11,6 +11,7 @@ import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, usePaymentsPalette } from '@
 import { supabase } from '@/lib/supabase';
 import { getFyllDashboardAppOrigin } from '@/lib/fyll-app-url';
 import { isOnServicesHost } from '@/lib/services-host';
+import { isOnLiteHost } from '@/lib/lite-host';
 import { isPartnerPortalHostname } from '@/lib/partner-host';
 import PartnerLoginScreen from './partner-login';
 
@@ -45,6 +46,7 @@ export default function LoginScreen() {
 
   // services.fyll.app: same accounts, its own words. Sign-up creates a Fyll Ops business, so it is not offered there yet.
   const onServices = isOnServicesHost();
+  const onLite = isOnLiteHost();
   const [mode, setMode] = useState<AuthMode>('login');
   const [authHeroUri, setAuthHeroUri] = useState<string>(AUTH_HERO_LOCAL_URI);
   const [teamHeroUri, setTeamHeroUri] = useState<string>(AUTH_TEAM_HERO_LOCAL_URI);
@@ -91,9 +93,14 @@ export default function LoginScreen() {
     if (signupParam === '1' || signupParam === 'true') {
       // services.fyll.app/login?signup=1 opens the free Fyll Services sign-up, with no founder code step.
       if (onServices) setSignupAccessCodeVerified(true);
+      // lite.fyll.app has no founder-code sign-up: new people use the free Get started flow.
+      if (onLite) {
+        router.replace('/get-started' as never);
+        return;
+      }
       setMode('signup');
     }
-  }, [onServices, signupParam]);
+  }, [onLite, onServices, router, signupParam]);
 
   useEffect(() => {
     if (onServices || !accessParam || typeof accessParam !== 'string') return;
@@ -774,7 +781,7 @@ export default function LoginScreen() {
         chips: onServices ? ['Bookings', 'Deposits', 'Customer details'] : ['Realtime insights', 'Track services', 'Case management'],
       }}
     >
-      <AuthHeader title="Log in to your business" subtitle={onServices ? 'Your bookings, services and customers, in one place.' : 'Orders, stock, payments and your team, in one place.'} />
+      <AuthHeader title="Log in to your business" subtitle={onServices ? 'Your bookings, services and customers, in one place.' : onLite ? 'Your bills, payment links and receipts, in one place.' : 'Orders, stock, payments and your team, in one place.'} />
 
       {/* Email Input */}
       <View className="mb-5">
@@ -852,7 +859,7 @@ export default function LoginScreen() {
           { label: 'Joining a team?', action: 'Use your invite code', onPress: () => { setMode('invite'); resetInviteForm(); } },
           ...(onServices
             ? [{ label: 'New to Fyll Services?', action: 'Create your account', onPress: () => { resetSignupForm(); setSignupAccessCodeVerified(true); setMode('signup'); } }]
-            : [{ label: 'New to Fyll?', action: 'Get started free', onPress: () => router.push('/get-started' as never) }]),
+            : [{ label: onLite ? 'New to Fyll Lite?' : 'New to Fyll?', action: 'Get started free', onPress: () => router.push('/get-started' as never) }]),
         ]}
       />
     </AuthShell>

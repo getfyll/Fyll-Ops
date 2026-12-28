@@ -9,6 +9,8 @@ import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { slugifyBusinessName } from '@/lib/tracking-url';
+import { mergeBusinessData } from '@/lib/business-data';
+import { buildSignupAttribution } from '@/lib/signup-attribution';
 import {
   areBusinessIdsEquivalent,
   getCanonicalBusinessId,
@@ -719,6 +721,11 @@ const useAuthStore = create<AuthStore>()(
               error: 'Account created, but profile is not ready yet. Please try logging in.',
             };
           }
+
+          // How and where they joined, for the console (src/lib/signup-attribution.ts). Never blocks signup.
+          await mergeBusinessData(businessId, {
+            signupAttribution: buildSignupAttribution(normalizedAccessCode ? 'invite' : product === 'services' ? 'services_signup' : Platform.OS === 'web' ? 'free_signup' : 'app'),
+          }).catch((attributionError) => console.warn('Signup attribution not saved (non-fatal):', attributionError));
 
           if (normalizedAccessCode) try {
             const { error: redeemAccessCodeError } = await supabase.rpc('redeem_access_code', {

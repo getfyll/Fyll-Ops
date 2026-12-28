@@ -1,4 +1,7 @@
 const CACHE_NAME = 'fyll-pwa-v7';
+// On a developer's computer the app's files keep the same names after every change, so serving them
+// from the cache shows old code. There the worker caches nothing and clears what it had.
+const IS_LOCAL_DEV = /^(localhost|127\.0\.0\.1)$|\.localhost$/.test(self.location.hostname);
 const APP_SHELL = [
   '/',
   '/manifest.json',
@@ -27,7 +30,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => IS_LOCAL_DEV || key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       )
     )
@@ -36,6 +39,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (IS_LOCAL_DEV) return;
   const request = event.request;
   if (request.method !== 'GET') return;
 

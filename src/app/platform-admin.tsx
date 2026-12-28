@@ -17,6 +17,7 @@ import {
   Crown,
   ExternalLink,
   LayoutGrid,
+  Globe,
   Link2,
   LogOut,
   Mail,
@@ -26,6 +27,7 @@ import {
   RefreshCcw,
   Search,
   Send,
+  Sparkles,
   Shield,
   Slash,
   Ticket,
@@ -36,6 +38,7 @@ import {
 } from 'lucide-react-native';
 import { ShoppersPanel } from '@/components/platform-admin/ShoppersPanel';
 import { OnboardingPanel } from '@/components/platform-admin/OnboardingPanel';
+import { WebsitePanel } from '@/components/platform-admin/WebsitePanel';
 import { CommercePanel } from '@/components/platform-admin/CommercePanel';
 import type { ConsoleTheme } from '@/components/platform-admin/console-kit';
 
@@ -101,7 +104,7 @@ type PlatformInvite = {
   email_sent_at: string | null;
 };
 
-type AdminTab = 'overview' | 'commerce' | 'shoppers' | 'businesses' | 'onboarding' | 'invites' | 'requests';
+type AdminTab = 'overview' | 'commerce' | 'shoppers' | 'website' | 'businesses' | 'onboarding' | 'invites' | 'requests';
 
 type ChangeRequest = {
   id: string;
@@ -119,6 +122,39 @@ type ChangeRequest = {
   resolution_note: string | null;
   created_at: string;
 };
+// A submission from the public "Request an invitation" form.
+type InvitationRequest = {
+  id: string;
+  full_name: string;
+  email: string;
+  business_name: string;
+  message: string;
+  refund_policy: boolean;
+  return_policy: boolean;
+  delivery_policy: boolean;
+  instagram_handle: string | null;
+  tiktok_handle: string | null;
+  status: 'pending' | 'invited' | 'declined';
+  resolved_at: string | null;
+  resolved_by: string | null;
+  ai_assessment: InvitationAssessment | null;
+  decline_subject: string | null;
+  decline_message: string | null;
+  has_account: boolean;
+  invite_email_sent_at: string | null;
+  created_at: string;
+};
+// What the AI said about a request (saved on the request by invitation-request-review).
+type InvitationAssessment = {
+  verdict: 'invite' | 'decline' | 'needs_review';
+  reasons: string[];
+  missing: string[];
+  email_subject: string;
+  email_body: string;
+  assessed_at: string;
+};
+// The email being written on a request card: a decline, or an invite (kind 'invite').
+type DeclineDraft = { requestId: string; subject: string; body: string; kind?: 'invite' };
 type BusinessFilter = 'all' | 'active' | 'inactive' | 'disabled';
 type BusinessState = 'active' | 'inactive' | 'disabled';
 
@@ -177,6 +213,7 @@ const getJoinLink = (inviteCode: string) => {
 };
 
 const DEFAULT_INVITE_EXPIRY_DAYS = '14';
+const SUPPORT_REPLY_EMAIL = 'support@fyll.app';
 
 const normalizeStatusLabel = (status: string) => {
   const normalized = status.trim().toLowerCase();
@@ -261,14 +298,20 @@ export default function PlatformAdminScreen() {
   const wordmarkTint = isDark ? '#FAFAFA' : '#111111';
   const shellMaxWidth = 1440;
   const { width: screenWidth } = useWindowDimensions();
-  // Six tabs plus the account controls don't fit one row below this; the tabs get their own scrolling row.
-  const compactHeader = screenWidth < 1180;
+  // Wide screens get a left-hand menu with room for more sections; phones and narrow windows keep the
+  // top bar with a scrolling row of tabs.
+  const sidebarNav = screenWidth >= 900;
+  const compactHeader = true;
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [changeRequests, setChangeRequests] = useState<ChangeRequest[]>([]);
   const [isLoadingRequests, setIsLoadingRequests] = useState(false);
   const [requestsError, setRequestsError] = useState('');
   const [resolvingRequestId, setResolvingRequestId] = useState<string | null>(null);
+  const [invitationRequests, setInvitationRequests] = useState<InvitationRequest[]>([]);
+  const [handlingInvitationId, setHandlingInvitationId] = useState<string | null>(null);
+  const [assessingInvitationId, setAssessingInvitationId] = useState<string | null>(null);
+  const [declineDraft, setDeclineDraft] = useState<DeclineDraft | null>(null);
   const [platformAdmin, setPlatformAdmin] = useState<PlatformAdminStatus | null>(null);
   const [businesses, setBusinesses] = useState<PlatformBusiness[]>([]);
   const [invites, setInvites] = useState<PlatformInvite[]>([]);
@@ -534,9 +577,14 @@ export default function PlatformAdminScreen() {
     setIsLoadingRequests(true);
     setRequestsError('');
     try {
-      const { data, error } = await supabase.rpc('platform_admin_list_change_requests', { status_input: 'all' });
-      if (error) throw error;
-      setChangeRequests((Array.isArray(data) ? data : []) as ChangeRequest[]);
+      const [changes, joins] = await Promise.all([
+        supabase.rpc('platform_admin_list_change_requests', { status_input: 'all' }),
+        supabase.rpc('platform_admin_list_invitation_requests'),
+      ]);
+      if (changes.error) throw changes.error;
+      if (joins.error) throw joins.error;
+      setChangeRequests((Array.isArray(changes.data) ? changes.data : []) as ChangeRequest[]);
+      setInvitationRequests((Array.isArray(joins.data) ? joins.data : []) as InvitationRequest[]);
     } catch (error) {
       setRequestsError(error instanceof Error ? error.message : 'Could not load requests.');
     } finally {
@@ -570,6 +618,150 @@ export default function PlatformAdminScreen() {
       setActionError(error instanceof Error ? error.message : 'Could not update that request.');
     } finally {
       setResolvingRequestId(null);
+    }
+  };
+
+  // Create invite: makes a founder code for the person's email, copies the join link, opens an email
+  // to them with the link in it, and marks the request invited. Decline just marks it declined.
+  const setInvitationStatus = async (request: InvitationRequest, status: InvitationRequest['status']) => {
+    const { error } = await supabase.rpc('platform_admin_set_invitation_request_status', {
+      request_id_input: request.id,
+      status_input: status,
+    });
+    if (error) throw error;
+  };
+
+  // Create invite opens the invite email to read and edit. Send invite (handleSendInvite) makes or reuses
+  // their founder code, fills in [invite link] and [access code], sends it from Fyll, and marks them invited.
+  const handleOpenInvite = (request: InvitationRequest) => {
+    const firstName = request.full_name.trim().split(/\s+/)[0] || 'there';
+    setActionError('');
+    setDeclineDraft({
+      requestId: request.id,
+      kind: 'invite',
+      subject: `Your Fyll invite for ${request.business_name}`,
+      body: [
+        `Hi ${firstName},`,
+        `Thank you for asking to join Fyll. We had a look at ${request.business_name}, and we'd love to have you on Fyll Ops.`,
+        'Here is your invite. Open this link to create your account:\n[invite link]',
+        'Your access code is [access code]. It works until [expiry date].',
+        'Setting up takes about 15 minutes: add your products, take your first order, and invite your team. If you get stuck or have a question, just reply to this email.',
+        'Welcome to Fyll,\nThe Fyll team',
+      ].join('\n\n'),
+    });
+  };
+
+  const handleSendInvite = async (request: InvitationRequest) => {
+    if (!declineDraft || handlingInvitationId) return;
+    setHandlingInvitationId(request.id);
+    setActionError('');
+    setSuccessMessage('');
+    try {
+      const result = await callInvitationReview({ action: 'invite', requestId: request.id, subject: declineDraft.subject, emailBody: declineDraft.body }) as { accessCode?: string };
+      setDeclineDraft(null);
+      setSuccessMessage(`Invite sent to ${request.email}${result.accessCode ? ` with code ${result.accessCode}` : ''}.`);
+      await Promise.all([loadChangeRequests(), loadInvites(), loadBusinesses('refresh')]);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not send that invite.');
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setHandlingInvitationId(null);
+    }
+  };
+
+  const callInvitationReview = async (payload: Record<string, unknown>) => {
+    const { data, error } = await supabase.functions.invoke('invitation-request-review', { body: payload });
+    if (error) {
+      // The function answers errors as JSON; show its message instead of the generic one.
+      const context = (error as { context?: Response }).context;
+      const detail = context ? await context.json().catch(() => null) : null;
+      throw new Error((detail as { error?: string } | null)?.error ?? error.message);
+    }
+    if (!(data as { success?: boolean } | null)?.success) throw new Error((data as { error?: string } | null)?.error ?? 'Something went wrong.');
+    return data as { success: true; assessment?: InvitationAssessment };
+  };
+
+  const handleAssessInvitationRequest = async (request: InvitationRequest) => {
+    if (assessingInvitationId) return;
+    setAssessingInvitationId(request.id);
+    setActionError('');
+    setSuccessMessage('');
+    try {
+      const result = await callInvitationReview({ action: 'assess', requestId: request.id });
+      const assessment = result.assessment ?? null;
+      setInvitationRequests((current) => current.map((item) => (item.id === request.id ? { ...item, ai_assessment: assessment } : item)));
+      if (assessment?.verdict === 'decline' && assessment.email_body) {
+        setDeclineDraft({ requestId: request.id, subject: assessment.email_subject, body: assessment.email_body });
+      }
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not check that request.');
+    } finally {
+      setAssessingInvitationId(null);
+    }
+  };
+
+  // Without an AI draft, start from a plain template built from their answers.
+  const buildDeclineTemplate = (request: InvitationRequest): DeclineDraft => {
+    const firstName = request.full_name.trim().split(/\s+/)[0] || 'there';
+    const missing: string[] = [];
+    if (!request.refund_policy || !request.return_policy) missing.push('- A refund and returns policy. You can make one for free here: https://fyll.app/tools/refund-policy-generator');
+    if (!request.delivery_policy) missing.push('- A delivery policy. You can make one for free here: https://fyll.app/tools/delivery-policy-generator');
+    if (!request.instagram_handle && !request.tiktok_handle) missing.push('- An Instagram or TikTok page where you show your products.');
+    const body = [
+      `Hi ${firstName},`,
+      `Thank you for asking to join Fyll. We can't invite ${request.business_name} to the full Fyll Ops just yet, because Fyll is for businesses that already have these in place:`,
+      missing.length ? missing.join('\n') : '- (say what is missing)',
+      request.has_account
+        ? 'In the meantime, you can keep using the free Fyll Lite account you already have with this email. Fyll Lite lets you send your customers bills, payment links and receipts, collect payments by bank transfer, and give your business a more professional look. Sign in here: https://lite.fyll.app/login'
+        : 'In the meantime, you can start with Fyll Lite today. It is free. Fyll Lite lets you send your customers bills, payment links and receipts, collect payments by bank transfer, and give your business a more professional look. Sign up here in about two minutes: https://lite.fyll.app',
+      'Once you have them in place, you are welcome to apply again for the full Fyll Ops at https://dashboard.fyll.app/request-invite. If you have any questions, just reply to this email.',
+      'The Fyll team',
+    ].join('\n\n');
+    return { requestId: request.id, subject: `Your Fyll request for ${request.business_name}`, body };
+  };
+
+  const handleOpenDecline = (request: InvitationRequest) => {
+    const ai = request.ai_assessment;
+    setActionError('');
+    setDeclineDraft(ai?.email_body
+      ? { requestId: request.id, subject: ai.email_subject, body: ai.email_body }
+      : buildDeclineTemplate(request));
+  };
+
+  const handleSendDecline = async (request: InvitationRequest) => {
+    if (!declineDraft || handlingInvitationId) return;
+    setHandlingInvitationId(request.id);
+    setActionError('');
+    setSuccessMessage('');
+    try {
+      await callInvitationReview({ action: 'decline', requestId: request.id, subject: declineDraft.subject, emailBody: declineDraft.body });
+      setDeclineDraft(null);
+      setSuccessMessage(`Declined ${request.business_name}. The email went to ${request.email}.`);
+      await loadChangeRequests();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not send that email.');
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setHandlingInvitationId(null);
+    }
+  };
+
+  const handleDeclineWithoutEmail = async (request: InvitationRequest) => {
+    if (handlingInvitationId) return;
+    setHandlingInvitationId(request.id);
+    setActionError('');
+    setSuccessMessage('');
+    try {
+      await setInvitationStatus(request, 'declined');
+      setDeclineDraft(null);
+      setSuccessMessage(`Declined the request from ${request.business_name}. No email was sent.`);
+      await loadChangeRequests();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not update that request.');
+    } finally {
+      setHandlingInvitationId(null);
     }
   };
 
@@ -842,11 +1034,13 @@ export default function PlatformAdminScreen() {
     ]);
   };
 
-  const pendingRequestCount = changeRequests.filter((request) => request.status === 'pending').length;
+  const pendingRequestCount = changeRequests.filter((request) => request.status === 'pending').length
+    + invitationRequests.filter((request) => request.status === 'pending').length;
 
   const tabs: Array<{ key: AdminTab; label: string; icon: React.ReactNode }> = [
     { key: 'overview', label: 'Overview', icon: <LayoutGrid size={16} color={tab === 'overview' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
     { key: 'commerce', label: 'Commerce', icon: <BarChart3 size={16} color={tab === 'commerce' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
+    { key: 'website', label: 'Website', icon: <Globe size={16} color={tab === 'website' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
     { key: 'shoppers', label: 'Shoppers', icon: <Users size={16} color={tab === 'shoppers' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
     { key: 'businesses', label: 'Businesses', icon: <Building2 size={16} color={tab === 'businesses' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
     { key: 'onboarding', label: 'Onboarding', icon: <Flag size={16} color={tab === 'onboarding' ? activeTabFg : inactiveTabFg} strokeWidth={2} /> },
@@ -1756,12 +1950,191 @@ export default function PlatformAdminScreen() {
       );
     };
 
+    const joinPending = invitationRequests.filter((request) => request.status === 'pending');
+    const joinDone = invitationRequests.filter((request) => request.status !== 'pending');
+    const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
+
+    const verdictStyle: Record<InvitationAssessment['verdict'], { label: string; fg: string; bg: string }> = {
+      invite: { label: 'AI says: invite', fg: '#22C55E', bg: 'rgba(34,197,94,0.14)' },
+      decline: { label: 'AI says: not yet', fg: '#F87171', bg: 'rgba(239,68,68,0.12)' },
+      needs_review: { label: 'AI says: have a look', fg: '#F5B041', bg: 'rgba(245,176,65,0.16)' },
+    };
+
+    const renderAssessment = (request: InvitationRequest) => {
+      const ai = request.ai_assessment;
+      if (!ai) return null;
+      const style = verdictStyle[ai.verdict] ?? verdictStyle.needs_review;
+      return (
+        <View style={{ borderRadius: 16, borderWidth: 1, borderColor, backgroundColor: controlBg, padding: 14, gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ paddingHorizontal: 10, height: 24, borderRadius: 999, justifyContent: 'center', backgroundColor: style.bg }}>
+              <Text style={{ color: style.fg, fontSize: 12, fontWeight: '700' }}>{style.label}</Text>
+            </View>
+            <Text style={{ color: textFaint, fontSize: 12 }}>{when(ai.assessed_at)}</Text>
+          </View>
+          {ai.reasons.map((reason, index) => (
+            <Text key={index} style={{ color: textSecondary, fontSize: 13.5, lineHeight: 19 }}>• {reason}</Text>
+          ))}
+        </View>
+      );
+    };
+
+    const renderDeclineEditor = (request: InvitationRequest) => {
+      if (!declineDraft) return null;
+      const isInvite = declineDraft.kind === 'invite';
+      const sending = handlingInvitationId === request.id;
+      const inputStyle = { borderRadius: 14, borderWidth: 1, borderColor, backgroundColor: controlBg, paddingHorizontal: 14, paddingVertical: 12, color: textPrimary, fontSize: 14 } as const;
+      return (
+        <View style={{ gap: 10 }}>
+          <Text style={{ color: textFaint, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1 }}>{isInvite ? 'Invite email' : 'Decline email'} to {request.email}</Text>
+          <TextInput
+            value={declineDraft.subject}
+            onChangeText={(subject) => setDeclineDraft((draft) => (draft ? { ...draft, subject } : draft))}
+            placeholder="Subject"
+            placeholderTextColor={textMuted}
+            selectionColor={textPrimary}
+            style={inputStyle}
+          />
+          <TextInput
+            value={declineDraft.body}
+            onChangeText={(body) => setDeclineDraft((draft) => (draft ? { ...draft, body } : draft))}
+            placeholder="Your message"
+            placeholderTextColor={textMuted}
+            selectionColor={textPrimary}
+            multiline
+            textAlignVertical="top"
+            style={[inputStyle, { minHeight: 260, lineHeight: 21 }]}
+          />
+          <Text style={{ color: textMuted, fontSize: 12.5, lineHeight: 18 }}>
+            {isInvite
+              ? `Change anything you like, but keep [invite link]: when you press Send invite, Fyll makes their code (or uses the one they already have) and puts the real link, code and expiry date where it says [invite link], [access code] and [expiry date]. It sends from Fyll, and replies come to ${SUPPORT_REPLY_EMAIL}.`
+              : `Read it and change anything you like. It sends from Fyll, and replies come to ${SUPPORT_REPLY_EMAIL}.`}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+            <Pressable
+              onPress={() => { void (isInvite ? handleSendInvite(request) : handleSendDecline(request)); }}
+              disabled={Boolean(handlingInvitationId) || !declineDraft.subject.trim() || !declineDraft.body.trim()}
+              style={{ height: 42, paddingHorizontal: 22, borderRadius: 999, backgroundColor: primaryButtonBg, alignItems: 'center', justifyContent: 'center', opacity: handlingInvitationId ? 0.6 : 1, flexDirection: 'row', gap: 8 }}
+            >
+              {sending ? <ActivityIndicator size="small" color={primaryButtonText} /> : <Send size={15} color={primaryButtonText} strokeWidth={2} />}
+              <Text style={{ color: primaryButtonText, fontSize: 14, fontWeight: '700' }}>{isInvite ? 'Send invite' : 'Send and decline'}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setDeclineDraft(null)}
+              disabled={Boolean(handlingInvitationId)}
+              style={{ height: 42, paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Text style={{ color: textSecondary, fontSize: 14, fontWeight: '600' }}>Cancel</Text>
+            </Pressable>
+            {isInvite ? null : (
+            <Pressable onPress={() => { void handleDeclineWithoutEmail(request); }} disabled={Boolean(handlingInvitationId)} style={{ paddingHorizontal: 6, height: 42, justifyContent: 'center' }}>
+              <Text style={{ color: textMuted, fontSize: 13, fontWeight: '500', textDecorationLine: 'underline' }}>Decline without emailing</Text>
+            </Pressable>
+            )}
+          </View>
+        </View>
+      );
+    };
+
+    const renderJoinCard = (request: InvitationRequest) => {
+      const isPending = request.status === 'pending';
+      const busy = handlingInvitationId === request.id;
+      const assessing = assessingInvitationId === request.id;
+      const socials = [
+        request.instagram_handle ? { label: `Instagram @${request.instagram_handle}`, url: `https://instagram.com/${request.instagram_handle}` } : null,
+        request.tiktok_handle ? { label: `TikTok @${request.tiktok_handle}`, url: `https://www.tiktok.com/@${request.tiktok_handle}` } : null,
+      ].filter((item): item is { label: string; url: string } => Boolean(item));
+      return (
+        <View key={request.id} style={{ borderRadius: 24, borderWidth: 1, borderColor, backgroundColor: cardBg, padding: 22, gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: textPrimary, fontSize: 17, fontWeight: '600' }} numberOfLines={1}>{request.business_name}</Text>
+              <Text selectable style={{ color: textMuted, fontSize: 13, marginTop: 3 }}>
+                {request.full_name} · {request.email} · {when(request.created_at)}
+              </Text>
+            </View>
+            <View style={{ paddingHorizontal: 12, height: 26, borderRadius: 999, justifyContent: 'center', backgroundColor: isPending ? 'rgba(245,176,65,0.16)' : request.status === 'invited' ? 'rgba(34,197,94,0.14)' : 'rgba(161,161,170,0.16)' }}>
+              <Text style={{ color: isPending ? '#F5B041' : request.status === 'invited' ? '#22C55E' : textMuted, fontSize: 12, fontWeight: '600', textTransform: 'capitalize' }}>{request.status}</Text>
+            </View>
+          </View>
+
+          {isPending ? (
+            <>
+              <Text selectable style={{ color: textSecondary, fontSize: 14, lineHeight: 20 }}>“{request.message}”</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {[
+                  `Refund policy: ${yesNo(request.refund_policy)}`,
+                  `Return policy: ${yesNo(request.return_policy)}`,
+                  `Delivery policy: ${yesNo(request.delivery_policy)}`,
+                ].map((label) => (
+                  <View key={label} style={{ paddingHorizontal: 12, height: 28, borderRadius: 999, borderWidth: 1, borderColor, backgroundColor: controlBg, justifyContent: 'center' }}>
+                    <Text style={{ color: textSecondary, fontSize: 12.5, fontWeight: '500' }}>{label}</Text>
+                  </View>
+                ))}
+                {socials.map((social) => (
+                  <Pressable key={social.url} onPress={() => { void Linking.openURL(social.url); }} style={{ paddingHorizontal: 12, height: 28, borderRadius: 999, borderWidth: 1, borderColor, backgroundColor: controlBg, justifyContent: 'center' }}>
+                    <Text style={{ color: textPrimary, fontSize: 12.5, fontWeight: '600' }}>{social.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {renderAssessment(request)}
+              {declineDraft?.requestId === request.id ? renderDeclineEditor(request) : (
+              <>
+              <Text style={{ color: textMuted, fontSize: 12.5, lineHeight: 18 }}>
+                Create invite opens an invite email to {request.email} for you to read first. Nothing is sent until you press Send invite.
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                <Pressable
+                  onPress={() => { void handleAssessInvitationRequest(request); }}
+                  disabled={Boolean(assessingInvitationId)}
+                  style={{ height: 42, paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor, alignItems: 'center', justifyContent: 'center', opacity: assessingInvitationId && !assessing ? 0.6 : 1, flexDirection: 'row', gap: 8 }}
+                >
+                  {assessing ? <ActivityIndicator size="small" color={iconMuted} /> : <Sparkles size={15} color={textSecondary} strokeWidth={2} />}
+                  <Text style={{ color: textSecondary, fontSize: 14, fontWeight: '600' }}>{assessing ? 'Checking…' : request.ai_assessment ? 'Check again' : 'Check with AI'}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => handleOpenInvite(request)}
+                  disabled={Boolean(handlingInvitationId)}
+                  style={{ height: 42, paddingHorizontal: 22, borderRadius: 999, backgroundColor: '#D5E057', alignItems: 'center', justifyContent: 'center', opacity: handlingInvitationId ? 0.6 : 1, flexDirection: 'row', gap: 8 }}
+                >
+                  {busy ? <ActivityIndicator size="small" color="#1E1E1E" /> : null}
+                  <Text style={{ color: '#1E1E1E', fontSize: 14, fontWeight: '700' }}>Create invite</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => handleOpenDecline(request)}
+                  disabled={Boolean(handlingInvitationId)}
+                  style={{ height: 42, paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor, alignItems: 'center', justifyContent: 'center', opacity: handlingInvitationId ? 0.6 : 1 }}
+                >
+                  <Text style={{ color: textSecondary, fontSize: 14, fontWeight: '600' }}>Decline</Text>
+                </Pressable>
+              </View>
+              </>
+              )}
+            </>
+          ) : (
+            <View style={{ gap: 10 }}>
+              <Text style={{ color: textFaint, fontSize: 12.5 }}>
+                {request.status === 'invited' ? (request.invite_email_sent_at ? 'Invited, email sent' : 'Invited, but the email was never sent') : request.decline_message ? 'Declined, email sent' : 'Declined'}{request.resolved_by ? ` by ${request.resolved_by}` : ''}{request.resolved_at ? ` · ${when(request.resolved_at)}` : ''}
+              </Text>
+              {request.status === 'invited' && !request.invite_email_sent_at ? (
+                declineDraft?.requestId === request.id ? renderDeclineEditor(request) : (
+                  <Pressable onPress={() => handleOpenInvite(request)} style={{ alignSelf: 'flex-start', height: 40, paddingHorizontal: 18, borderRadius: 999, backgroundColor: '#D5E057', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: '#1E1E1E', fontSize: 14, fontWeight: '700' }}>Send invite email</Text>
+                  </Pressable>
+                )
+              ) : null}
+            </View>
+          )}
+        </View>
+      );
+    };
+
     return (
       <View style={{ gap: 22 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: textPrimary, fontSize: 28, fontWeight: '600' }}>Requests</Text>
-            <Text style={{ color: textMuted, fontSize: 15, marginTop: 8 }}>Name and storefront handle changes that businesses have asked for.</Text>
+            <Text style={{ color: textMuted, fontSize: 15, marginTop: 8 }}>Businesses asking to join Fyll, and name and storefront handle changes that businesses have asked for.</Text>
           </View>
           <Pressable onPress={() => { void loadChangeRequests(); }} accessibilityLabel="Refresh requests" style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor, alignItems: 'center', justifyContent: 'center' }}>
             {isLoadingRequests ? <ActivityIndicator size="small" color={iconMuted} /> : <RefreshCcw size={16} color={iconMuted} strokeWidth={2} />}
@@ -1775,7 +2148,17 @@ export default function PlatformAdminScreen() {
         ) : null}
 
         <View style={{ gap: 14 }}>
-          <Text style={{ color: textFaint, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1 }}>Pending · {pending.length}</Text>
+          <Text style={{ color: textFaint, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1 }}>Invite requests · {joinPending.length}</Text>
+          {joinPending.length === 0 ? (
+            <View style={{ borderRadius: 24, borderWidth: 1, borderStyle: 'dashed', borderColor, padding: 28, alignItems: 'center' }}>
+              <Text style={{ color: textSecondary, fontSize: 15, fontWeight: '600' }}>No one waiting for an invite</Text>
+              <Text style={{ color: textMuted, fontSize: 13, marginTop: 6, textAlign: 'center' }}>When a business fills in the Request an invitation form, it shows up here.</Text>
+            </View>
+          ) : joinPending.map(renderJoinCard)}
+        </View>
+
+        <View style={{ gap: 14 }}>
+          <Text style={{ color: textFaint, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1 }}>Name and handle changes · {pending.length}</Text>
           {pending.length === 0 ? (
             <View style={{ borderRadius: 24, borderWidth: 1, borderStyle: 'dashed', borderColor, padding: 28, alignItems: 'center' }}>
               <Text style={{ color: textSecondary, fontSize: 15, fontWeight: '600' }}>No pending requests</Text>
@@ -1784,9 +2167,10 @@ export default function PlatformAdminScreen() {
           ) : pending.map(renderCard)}
         </View>
 
-        {history.length > 0 ? (
+        {history.length > 0 || joinDone.length > 0 ? (
           <View style={{ gap: 14 }}>
             <Text style={{ color: textFaint, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1 }}>History</Text>
+            {joinDone.map(renderJoinCard)}
             {history.map(renderCard)}
           </View>
         ) : null}
@@ -2089,10 +2473,78 @@ export default function PlatformAdminScreen() {
     );
   }
 
+  const NAV_GROUPS: Array<{ title: string; keys: AdminTab[] }> = [
+    { title: 'Insights', keys: ['overview', 'commerce', 'shoppers', 'website'] },
+    { title: 'Businesses', keys: ['businesses', 'onboarding'] },
+    { title: 'Access', keys: ['invites', 'requests'] },
+  ];
+
+  const renderSidebar = () => (
+    <View style={{ width: 236, borderRightWidth: 1, borderRightColor: borderColor, backgroundColor: headerBg, paddingTop: 22, paddingBottom: 18 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20 }}>
+        {isEmbeddedInSettings ? (
+          <Pressable onPress={goBack} style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: controlBg, alignItems: 'center', justifyContent: 'center' }}>
+            <ChevronLeft size={16} color={textSecondary} strokeWidth={2} />
+          </Pressable>
+        ) : null}
+        <Image source={require('../../assets/fyllfyll wordmark.png')} style={{ width: 60, height: 25, tintColor: wordmarkTint }} resizeMode="contain" />
+        <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor }}>
+          <Text style={{ color: textMuted, fontSize: 10, letterSpacing: 1 }}>ADMIN</Text>
+        </View>
+      </View>
+
+      <ScrollView style={{ flex: 1, marginTop: 22 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 18, paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
+        {NAV_GROUPS.map((group) => (
+          <View key={group.title} style={{ gap: 2 }}>
+            <Text style={{ color: textFaint, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 10, paddingBottom: 6 }}>{group.title}</Text>
+            {group.keys.map((key) => {
+              const item = tabs.find((x) => x.key === key);
+              if (!item) return null;
+              const selected = tab === key;
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => setTab(key)}
+                  style={(state) => ({
+                    height: 40,
+                    paddingHorizontal: 10,
+                    borderRadius: 12,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: selected ? activeTabBg : (state as { hovered?: boolean }).hovered ? controlBg : 'transparent',
+                  })}
+                >
+                  {item.icon}
+                  <Text style={{ color: selected ? activeTabFg : textSecondary, fontSize: 14, fontWeight: selected ? '600' : '500', marginLeft: 10 }} numberOfLines={1}>{item.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </ScrollView>
+
+      <View style={{ borderTopWidth: 1, borderTopColor: borderColor, paddingTop: 14, paddingHorizontal: 20, gap: 12 }}>
+        <Text style={{ color: textMuted, fontSize: 12.5 }} numberOfLines={1}>{platformAdmin?.email || ''}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+          <Pressable onPress={() => { void handleRefresh(); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }} accessibilityLabel="Refresh">
+            <RefreshCcw size={15} color={iconMuted} strokeWidth={2} />
+            <Text style={{ color: textSecondary, fontSize: 13 }}>Refresh</Text>
+          </Pressable>
+          <Pressable onPress={() => { void logout(); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <LogOut size={15} color={textSecondary} strokeWidth={2} />
+            <Text style={{ color: textSecondary, fontSize: 13 }}>Sign out</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: screenBg }}>
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView className="flex-1" edges={['top']}>
+        <View style={{ flex: 1, flexDirection: sidebarNav ? 'row' : 'column' }}>
+        {sidebarNav ? renderSidebar() : (
         <View style={{ borderBottomWidth: 1, borderBottomColor: borderColor, backgroundColor: headerBg }}>
           <View
             style={{
@@ -2199,7 +2651,9 @@ export default function PlatformAdminScreen() {
             </ScrollView>
           ) : null}
         </View>
+        )}
 
+        <View style={{ flex: 1 }}>
         {!platformAdmin?.is_admin ? (
           <View className="flex-1 items-center justify-center px-6">
             <View style={{ width: 72, height: 72, borderRadius: 22, backgroundColor: cardBg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor }}>
@@ -2240,6 +2694,7 @@ export default function PlatformAdminScreen() {
                 {tab === 'overview' ? renderOverview() : null}
                 {tab === 'commerce' ? <CommercePanel t={consoleTheme} /> : null}
                 {tab === 'shoppers' ? <ShoppersPanel t={consoleTheme} /> : null}
+                {tab === 'website' ? <WebsitePanel t={consoleTheme} /> : null}
                 {tab === 'onboarding' ? <OnboardingPanel t={consoleTheme} /> : null}
                 {tab === 'businesses' ? renderBusinesses() : null}
                 {tab === 'invites' ? renderInvites() : null}
@@ -2300,6 +2755,8 @@ export default function PlatformAdminScreen() {
             ) : null}
           </View>
         )}
+        </View>
+        </View>
       </SafeAreaView>
     </View>
   );
