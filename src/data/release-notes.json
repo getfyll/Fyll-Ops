@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.17.14",
+      "date": "2026-12-28T22:00:00Z",
+      "features": [],
+      "fixes": [
+        "In My account, the primary email buttons now use the same lettering as the rest of Fyll's buttons."
+      ]
+    },
+    {
       "version": "2.17.13",
       "date": "2026-12-28T20:30:00Z",
       "features": [],
