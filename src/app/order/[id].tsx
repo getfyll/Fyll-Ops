@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { QuickShippingLabelSheet } from '@/components/labels/QuickShippingLabelSheet';
 import { View, Text, ScrollView, Pressable, Linking, Alert, Modal, TextInput, KeyboardAvoidingView, Platform, Image, Switch, ActivityIndicator } from 'react-native';
 import { ReplacementBanner, CaseReplacementRows } from '@/components/ReplacementLinks';
+import { ShopperShareStatus } from '@/components/ShopperShareStatus';
 import { OrderCaseChip, isCaseOpen, type OrderCaseState } from '@/components/OrderCaseChip';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -1832,6 +1833,7 @@ function OrderDetailScreen() {
           <Text style={customerRowTextStyle}>{order.customerPhone}</Text>
         </View>
       ) : null}
+      <ShopperShareStatus order={order} />
 
       {order.customerEmail ? (
         <View style={customerRowStyle}>

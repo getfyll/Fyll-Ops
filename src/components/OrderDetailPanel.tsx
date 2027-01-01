@@ -42,6 +42,7 @@ import { getOrderQcChecklist, isOrderQcChecklistComplete, sanitizeOrderQcRequire
 import { sortOrderStatusesForFulfillment } from '@/lib/order-status';
 import { OrderFulfillmentSection } from '@/components/OrderFulfillmentSection';
 import { OrderReviewSection } from '@/components/OrderReviewSection';
+import { ShopperShareStatus } from '@/components/ShopperShareStatus';
 import { showsReviewSection } from '@/lib/review-links';
 import { FulfillmentEditModal } from '@/components/FulfillmentEditModal';
 import { formatAddressValue, normalizeDeliveryStateValue } from '@/lib/format-address';
@@ -1445,6 +1446,7 @@ export function OrderDetailPanel({ orderId, onClose, disableRootFlex = false }: 
             <Text style={{ color: colors.text.secondary, fontSize: 14, marginLeft: 8 }}>{order.customerPhone}</Text>
           </Pressable>
         )}
+        <ShopperShareStatus order={order} />
 
         {order.customerEmail && (
           <Pressable

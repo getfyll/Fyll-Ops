@@ -13,6 +13,7 @@ import { findOrderTrackingStageByName, sanitizeOrderStatus, sanitizeOrderStatuse
 import { buildCancelledOrderInventoryUpdate } from '@/lib/order-cancellation';
 import { syncFyllOrderStatusToWooCommerce } from "@/lib/woocommerce";
 import { normalizeOrderAddressFields } from "@/lib/format-address";
+import { normalizeShopperPhone, type ShopperShare } from "@/lib/shopper-share";
 import type { DashboardSnapshot } from '@/lib/dashboard-snapshot';
 import {
   buildOrderQcRequirement,
@@ -437,7 +438,11 @@ export interface Order {
   customerNote?: string;
   flagNote?: string; // Internal staff reminder note (not customer-facing); presence means the order is flagged to revisit
   customerEmail: string;
-  customerPhone: string;
+  customerPhone: string; // exactly as the seller typed it
+  // customerPhone as +234…, worked out on every save; Fyll Shopper finds orders by it. Missing if it isn't a valid number.
+  customerPhoneE164?: string;
+  // "Send to Fyll Shopper": the shopper gets the order on WhatsApp and in their Shopper account (src/lib/shopper-share.ts).
+  shopperShare?: ShopperShare;
   deliveryState: string;
   deliveryAddress: string;
   deliveryPostcode?: string;
@@ -3157,6 +3162,7 @@ const useFyllStore = create<FyllStore>()(
         );
         const normalizedOrder = normalizeOrderAddressFields({
           ...order,
+          customerPhoneE164: normalizeShopperPhone(order.customerPhone) ?? undefined,
           ...buildSharedOrderTrackingFields(order.status, statusConfig),
         });
         const previousOrders = get().orders;
@@ -3173,7 +3179,11 @@ const useFyllStore = create<FyllStore>()(
         }
 
       },
-      updateOrder: async (id, updates, businessId) => {
+      updateOrder: async (id, rawUpdates, businessId) => {
+        // A changed phone number gets its +234… form again, so Fyll Shopper keeps finding the order by it.
+        const updates: Partial<Order> = 'customerPhone' in rawUpdates
+          ? { ...rawUpdates, customerPhoneE164: normalizeShopperPhone(rawUpdates.customerPhone) ?? undefined }
+          : rawUpdates;
         const previousOrder = get().orders.find((o) => o.id === id);
         const nextStatus = typeof updates.status === 'string' ? updates.status.trim() : '';
         const matchedStatusConfig = nextStatus
