@@ -163,7 +163,7 @@ export async function drawReceiptImage(spec: ReceiptSpec, formatMoney: (value: n
   y += 48 + 12;
 
   // "✓ Paid · confirmed by {business}"
-  const pillText = `Paid · confirmed by ${spec.businessName}`;
+  const pillText = spec.pill ?? `Paid · confirmed by ${spec.businessName}`;
   ctx.font = `600 12.5px ${sans(600)}`;
   const pillTextWidth = Math.min(ctx.measureText(pillText).width, inner - 12 * 2 - 13 - 6);
   const pillWidth = 12 + 13 + 6 + pillTextWidth + 12;
@@ -190,7 +190,7 @@ export async function drawReceiptImage(spec: ReceiptSpec, formatMoney: (value: n
 
   // Paid by / Date / Method / Order / Receipt no.
   const rows: [string, string][] = [
-    ['Paid by', spec.paidBy],
+    [spec.paidByLabel ?? 'Paid by', spec.paidBy],
     ['Date', spec.date],
     ['Method', spec.method],
     ...(spec.orderNumber ? [['Order', spec.orderNumber] as [string, string]] : []),
@@ -236,12 +236,33 @@ export async function drawReceiptImage(spec: ReceiptSpec, formatMoney: (value: n
   ctx.fillStyle = INK;
   ctx.font = `600 15.5px ${sans(600)}`;
   ctx.textAlign = 'left';
-  ctx.fillText('Total paid', PAD, y + 16);
+  ctx.fillText(spec.totalLabel ?? 'Total paid', PAD, y + 16);
   ctx.textAlign = 'right';
   ctx.fillText(formatMoney(spec.amount), WIDTH - PAD, y + 16);
-  y += 22 + 26;
+  y += 22;
+  // Credit receipts: what they owe after this, and by when.
+  if (spec.afterTotal?.length) {
+    y += 10;
+    dashed(ctx, y);
+    y += 6;
+    spec.afterTotal.forEach(([label, value], index) => {
+      y += 7;
+      const strong = index === 0;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = strong ? INK : LABEL;
+      ctx.font = strong ? `600 15px ${sans(600)}` : `400 13.5px ${sans(400)}`;
+      ctx.fillText(label, PAD, y + 15);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = INK;
+      ctx.font = strong ? `600 15px ${sans(600)}` : `600 13.5px ${sans(600)}`;
+      ctx.fillText(value, WIDTH - PAD, y + 15);
+      y += 20 + 7;
+    });
+  }
+  y += 26;
 
-  // QR to the live receipt, so anyone can check it's real.
+  // QR to the live receipt, so anyone can check it's real. Credit receipts have no live page to check.
+  if (spec.verifyUrl) {
   const qr = 92;
   drawQr(ctx, spec.verifyUrl, PAD - 6, y, qr);
   const textX = PAD + qr + 10;
@@ -254,13 +275,15 @@ export async function drawReceiptImage(spec: ReceiptSpec, formatMoney: (value: n
   ctx.fillText('Or open', textX, y + qr / 2 + 13);
   ctx.fillText(spec.verifyUrl.replace(/^https?:\/\//, ''), textX, y + qr / 2 + 31, WIDTH - PAD - textX);
   y += qr + 30;
+  }
 
   // fyll | Pay, ink, centred. Proportions from Fyll Pay's Logo for height h.
   const h = 18;
   const markW = 1.765 * h;
   const gap = 0.42 * h;
   ctx.font = `500 ${1.12 * h}px ${sans(500)}`;
-  const payW = ctx.measureText('Pay').width;
+  const brand = spec.brand ?? 'Pay';
+  const payW = ctx.measureText(brand).width;
   const lockupW = markW + gap + 1 + gap + payW;
   let x = center - lockupW / 2;
   if (wordmark) ctx.drawImage(wordmark, x, y, markW, h);
@@ -270,7 +293,7 @@ export async function drawReceiptImage(spec: ReceiptSpec, formatMoney: (value: n
   x += 1 + gap;
   ctx.fillStyle = LABEL;
   ctx.textAlign = 'left';
-  ctx.fillText('Pay', x, y + h * 0.82);
+  ctx.fillText(brand, x, y + h * 0.82);
   y += h + 34;
 
   const out = document.createElement('canvas');

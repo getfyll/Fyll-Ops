@@ -386,6 +386,9 @@ export interface SocialCheckoutDraft {
   // Set when someone voids a verified payment (a test, or a mistake): it stays on record but is left out of every total.
   voidedAt?: string;
   voidedBy?: string;
+  // Fyll Lite credit: a statement sent to a credit customer (what they still owe, with this link to pay it).
+  // Paying it records a payment in their credit book instead of making an order.
+  creditCustomerId?: string;
   paymentSubmittedEmailSentAt?: string;
   paymentConfirmedEmailSentAt?: string;
   paymentRejectedEmailSentAt?: string;
