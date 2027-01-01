@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "version": "2.19.1",
+      "date": "2027-01-01T21:00:00Z",
+      "features": [
+        "Cancel payment: an unpaid payment link now has a Cancel payment button. The link stops working, so the customer can't pay it, and it stays in Payments as Cancelled.",
+        "The nav bar on phones shows each tab's name under its icon again."
+      ],
+      "fixes": [
+        "Fyll Ops now opens straight into its launch animation, without the fyll logo flashing up first.",
+        "Payment QR has moved to Fyll Pay. Log in at pay.fyll.app to manage your QR. Printed QR cards keep working, and their payments still show in Payments."
+      ]
+    },
+    {
       "version": "2.19.0",
       "date": "2027-01-01T18:00:00Z",
       "features": [

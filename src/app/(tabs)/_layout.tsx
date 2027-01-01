@@ -53,11 +53,13 @@ function TabBarIcon({
 }) {
   const nav = useMobileNavMetrics();
   if (isMobile) {
-    // Active tab: Fyll lime pill with a dark icon. Icons only on phones: labels were cut off ("Custo…"). The
-    // tab's name is still read out by screen readers.
+    // Active tab: Fyll lime pill with a dark icon and name. The name sits under the icon and may run a little
+    // wider than the icon's box (and shrinks to fit on phones), so long names like "Customers" aren't cut off.
     const tint = focused ? FYLL_LIME_INK : color;
+    const boxWidth = nav.isLarge ? 66 : 50;
+    const labelWidth = boxWidth + 14;
     return (
-      <View style={{ width: nav.isLarge ? 66 : 50, height: nav.isLarge ? 64 : 50, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: boxWidth, height: nav.isLarge ? 64 : 50, alignItems: 'center', justifyContent: 'center' }}>
         {focused ? (
           <View
             pointerEvents="none"
@@ -72,8 +74,26 @@ function TabBarIcon({
             }}
           />
         ) : null}
-        <View style={{ transform: [{ translateY: offsetY }] }}>
-          <Icon size={nav.iconSize} color={tint} strokeWidth={focused ? 2.5 : 2} />
+        <View style={{ alignItems: 'center', gap: 3, transform: [{ translateY: offsetY }] }}>
+          <Icon size={nav.iconSize - 1} color={tint} strokeWidth={focused ? 2.5 : 2} />
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            allowFontScaling={false}
+            style={{
+              width: labelWidth,
+              marginHorizontal: -(labelWidth - boxWidth) / 2,
+              textAlign: 'center',
+              color: tint,
+              fontSize: nav.labelSize,
+              lineHeight: nav.labelLineHeight,
+              fontWeight: focused ? '600' : '500',
+              letterSpacing: -0.1,
+            }}
+          >
+            {label}
+          </Text>
         </View>
       </View>
     );

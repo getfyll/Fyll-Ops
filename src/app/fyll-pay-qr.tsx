@@ -2,7 +2,7 @@ import { FyllMark } from '@/components/FyllLogo';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Platform, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -47,7 +47,14 @@ const isToday = (iso?: string) => {
 };
 const timeOf = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 
-export default function FyllPayQrScreen() {
+// Payment QR is no longer offered in Fyll Ops (1 Jan 2027): it lives in Fyll Pay (pay.fyll.app) now. Old links
+// and bookmarks to this page land on Payments. The screen is kept below, unused, in case it comes back.
+// Printed QR cards keep working: they open the public page at payment.fyll.app/<business>, not this one.
+export default function FyllPayQrRedirect() {
+  return <Redirect href={'/payments' as never} />;
+}
+
+export function FyllPayQrScreen() {
   const palette = usePaymentsPalette();
   const { isDesktop, isMobile } = useBreakpoint();
   const pageHeadingStyle = usePageHeadingStyle(isMobile);

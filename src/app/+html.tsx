@@ -111,8 +111,7 @@ div[dir="auto"], input, textarea { font-family: "Public Sans", -apple-system, Bl
 `;
 
 const fyllSplashStyles = `
-#fyll-splash{position:fixed;inset:0;z-index:2147483646;background:#141414;display:flex;align-items:center;justify-content:center}
-#fyll-splash img{width:96px;height:auto;display:block}
+#fyll-splash{position:fixed;inset:0;z-index:2147483646;background:#141414}
 `;
 
 // Ops app only: never on payment, tracking, returns, partner, storefront or other customer pages.
@@ -133,7 +132,7 @@ const fyllSplashScript = `
     var el = document.createElement('div');
     el.id = 'fyll-splash';
     el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = '<img src="/splash-wordmark.png" alt="">';
+    // Plain charcoal while the app downloads, with no logo: the fyll wordmark only appears in <LaunchSplash />'s animation.
     document.body.insertBefore(el, document.body.firstChild);
     // Safety net: never leave it up if the app fails to start.
     setTimeout(function () { var s = document.getElementById('fyll-splash'); if (s) s.remove(); }, 20000);
