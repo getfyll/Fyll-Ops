@@ -8,7 +8,7 @@ import { View, Text, ScrollView, FlatList, Pressable, TextInput, Modal, Platform
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Search, ShoppingCart, ChevronRight, Filter, Check, X, ArrowDownAZ, ArrowUpAZ, DollarSign, Clock, AlertCircle, Flag, Sparkles, ArrowRight } from 'lucide-react-native';
+import { Plus, Search, ShoppingCart, ChevronRight, Filter, Check, X, ArrowDownAZ, ArrowUpAZ, DollarSign, Clock, AlertCircle, Flag, Sparkles, ArrowRight, CalendarClock } from 'lucide-react-native';
 import useFyllStore, { Order, Product, formatCurrency } from '@/lib/state/fyll-store';
 import useAuthStore from '@/lib/state/auth-store';
 import { collaborationData } from '@/lib/supabase/collaboration';
@@ -32,6 +32,7 @@ import { useFonts, BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold } 
 import { SearchClearButton } from '@/components/SearchClearButton';
 import { EmptyState } from '@/components/EmptyState';
 import { supabaseData } from '@/lib/supabase/data';
+import { buildPaymentLookup, buildPreorderGroups, pickDefaultGroup, usePreorderSettings, type PreorderPaymentRecord } from '@/lib/preorders';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, usePaymentsPalette } from '@/components/payments/payments-ui';
 
 // Hairline separator colors
@@ -752,6 +753,16 @@ function OrdersScreen() {
     ));
   }), [orders, paymentsQuery.data]);
   const firstUnlinkedPayment = unlinkedVerifiedPayments[0];
+  const preorderSettingsQuery = usePreorderSettings(businessId);
+  // Pre-orders by delivery day: the banner opens the Pre-orders screen on the next day.
+  const preorderGroups = useMemo(() => buildPreorderGroups(
+    orders,
+    buildPaymentLookup((paymentsQuery.data ?? []) as unknown as PreorderPaymentRecord[]),
+    { store: preorderSettingsQuery.data?.store ?? null },
+    orderStatuses,
+  ), [orderStatuses, orders, paymentsQuery.data, preorderSettingsQuery.data?.store]);
+  const nextPreorderGroup = pickDefaultGroup(preorderGroups);
+  const preorderOrderCount = preorderGroups.reduce((sum, group) => sum + group.entries.length, 0);
   const hasOrderFilters = Boolean(searchQuery.trim() || selectedStatus || selectedSource || onlyOpenCases);
 
   const handleEmptyStateAction = () => {
@@ -828,6 +839,14 @@ function OrdersScreen() {
             <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: FYLL_LIME }}><Check size={15} color={FYLL_LIME_INK} strokeWidth={2.6} /></View>
             <Text style={{ color: isDark ? '#F4F4EF' : '#293000', flex: 1, fontSize: 14, fontWeight: '600' }}>{unlinkedVerifiedPayments.length} verified payment{unlinkedVerifiedPayments.length === 1 ? '' : 's'} {unlinkedVerifiedPayments.length === 1 ? 'has' : 'have'} no order yet <Text style={{ color: isDark ? '#D5D6CC' : '#4E551E', fontWeight: '400' }}>· {firstUnlinkedPayment.customerName || 'Customer'} · {formatCurrency(firstUnlinkedPayment.amount ?? 0)} · create it from the payment</Text></Text>
             <ChevronRight size={16} color={colors.accent.primary} strokeWidth={2.2} />
+          </Pressable>
+        ) : null}
+
+        {nextPreorderGroup ? (
+          <Pressable onPress={() => router.push('/preorders' as never)} accessibilityRole="button" accessibilityLabel="Open pre-orders" style={({ pressed }) => ({ minHeight: 54, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.bg.card, borderWidth: 1, borderColor: separatorColor, opacity: pressed ? 0.75 : 1 })}>
+            <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: FYLL_LIME }}><CalendarClock size={15} color={FYLL_LIME_INK} strokeWidth={2.4} /></View>
+            <Text style={{ color: colors.text.primary, flex: 1, fontSize: 14, fontWeight: '600' }} numberOfLines={2}>Pre-orders <Text style={{ color: colors.text.muted, fontWeight: '400' }}>· {nextPreorderGroup.title} · {nextPreorderGroup.entries.length} order{nextPreorderGroup.entries.length === 1 ? '' : 's'}{nextPreorderGroup.kind === 'day' ? (nextPreorderGroup.open ? ' · Open' : ' · Closed') : ''}{preorderOrderCount > nextPreorderGroup.entries.length ? ` · ${preorderOrderCount} in all` : ''}</Text></Text>
+            <ChevronRight size={16} color={colors.text.muted} strokeWidth={2.2} />
           </Pressable>
         ) : null}
 

@@ -141,6 +141,7 @@ const GLOBAL_SIDEBAR_ROUTES = new Set([
   'team',
   'restock',
   'fulfillment-pipeline',
+  'preorders',
   'fyll-pay-qr',
 ]);
 
@@ -846,6 +847,7 @@ function RootLayoutNav({ colorScheme }: { colorScheme: 'light' | 'dark' | null |
           <Stack.Screen name="case-refunds" options={{ headerShown: false }} />
           <Stack.Screen name="return/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="fulfillment-pipeline" options={{ headerShown: false }} />
+          <Stack.Screen name="preorders" options={{ headerShown: false }} />
           <Stack.Screen name="order-label-preview" options={{ headerShown: false }} />
           <Stack.Screen name="ai-order" options={{ headerShown: false }} />
           <Stack.Screen name="ai-case" options={{ headerShown: false }} />

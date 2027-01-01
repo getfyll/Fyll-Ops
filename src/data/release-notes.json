@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "2.19.0",
+      "date": "2027-01-01T18:00:00Z",
+      "features": [
+        "See your pre-orders by delivery day, with a prep list of what to make. Find it under Orders in the menu on the web, or tap the Pre-orders banner at the top of Orders.",
+        "The prep list adds up every paid order for the day, product by product, and Print list gives you a copy for the kitchen or workshop.",
+        "Each pre-order shows Paid, or Check receipt while its payment proof still needs checking. Tap an order to open it as usual.",
+        "New order has a Delivery day choice, so pre-orders from Instagram and WhatsApp go on the same prep list as the ones from your shop."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.17.15",
       "date": "2026-12-28T23:00:00Z",
       "features": [

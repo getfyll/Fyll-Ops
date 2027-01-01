@@ -4,7 +4,7 @@ import { POLL_MS } from '@/lib/polling';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, Platform } from 'react-native';
 import { useGlobalSearchParams, usePathname, useRouter, useSegments } from 'expo-router';
-import { CalendarDays, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, Users, LogOut, FileText, Briefcase, MessageSquare, ChevronsLeft, ChevronsRight, TrendingUp, TrendingDown, ChevronDown, ChevronUp, Receipt, Truck, Calculator, Settings, ListTodo, User, Banknote, Boxes, Megaphone, Printer, RotateCcw, Wallet, Link2, ClipboardCheck, ClipboardList, Building2, AlertTriangle, Repeat, QrCode } from 'lucide-react-native';
+import { CalendarDays, LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, Users, LogOut, FileText, Briefcase, MessageSquare, ChevronsLeft, ChevronsRight, TrendingUp, TrendingDown, ChevronDown, ChevronUp, Receipt, Truck, Calculator, Settings, ListTodo, User, Banknote, Boxes, Megaphone, Printer, RotateCcw, Wallet, Link2, ClipboardCheck, ClipboardList, Building2, AlertTriangle, Repeat, QrCode, CalendarClock } from 'lucide-react-native';
 import { useThemeColors } from '@/lib/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import useAuthStore, { ROLE_PERMISSIONS } from '@/lib/state/auth-store';
@@ -156,6 +156,11 @@ const caseSubItems: { key: 'cases' | 'returns' | 'replacements' | 'refunds'; lab
   { key: 'refunds', label: 'Refunds', href: '/case-refunds', icon: Banknote },
 ];
 
+const orderSubItems: { key: 'all' | 'preorders'; label: string; href: '/orders' | '/preorders'; icon: typeof LayoutDashboard }[] = [
+  { key: 'all', label: 'All orders', href: '/orders', icon: ShoppingCart },
+  { key: 'preorders', label: 'Pre-orders', href: '/preorders', icon: CalendarClock },
+];
+
 const paymentSubItems: { key: 'all' | 'qr'; label: string; href: '/payments' | '/fyll-pay-qr'; icon: typeof LayoutDashboard }[] = [
   { key: 'all', label: 'All payments', href: '/payments', icon: Wallet },
   { key: 'qr', label: 'Payment QR', href: '/fyll-pay-qr', icon: QrCode },
@@ -209,6 +214,7 @@ export function DesktopSidebar() {
   const [isPartnerMenuOpen, setIsPartnerMenuOpen] = useState(false);
   const [isCaseMenuOpen, setIsCaseMenuOpen] = useState(false);
   const [isPaymentsMenuOpen, setIsPaymentsMenuOpen] = useState(false);
+  const [isOrdersMenuOpen, setIsOrdersMenuOpen] = useState(false);
   const businessId = useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
   const fyllPrintQueueCount = useFyllPrintQueueCount();
   const isOfflineMode = useAuthStore((s) => s.isOfflineMode);
@@ -279,6 +285,9 @@ export function DesktopSidebar() {
     }
     if (/\/(cases?|returns?|replacements|case-refunds)(\/|$)/.test(pathname.replace('/(tabs)', ''))) {
       setIsCaseMenuOpen(true);
+    }
+    if (/\/(orders|preorders)(\/|$)/.test(pathname.replace('/(tabs)', ''))) {
+      setIsOrdersMenuOpen(true);
     }
     if (/\/(payments|fyll-pay-qr)(\/|$)/.test(pathname.replace('/(tabs)', ''))) {
       setIsPaymentsMenuOpen(true);
@@ -550,7 +559,8 @@ export function DesktopSidebar() {
           if (item.href === '/returns' && casesOn && !isCollapsed) return null;
           const active = isActive(item.href)
             || (item.href === '/finance' && pathname.includes('calculator'))
-            || (item.href === '/payments' && pathname.startsWith('/fyll-pay-qr'));
+            || (item.href === '/payments' && pathname.startsWith('/fyll-pay-qr'))
+            || (item.href === '/orders' && pathname.startsWith('/preorders'));
           const Icon = item.icon;
           const activeBg = navPalette.nudgeBg;
           const activeFg = navPalette.limeOnSurface;
@@ -769,6 +779,86 @@ export function DesktopSidebar() {
                               marginLeft: 10,
                             }}
                           >
+                            {subItem.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </View>
+            );
+          }
+
+          if (item.href === '/orders' && !isCollapsed) {
+            const onPreorders = pathname.replace('/(tabs)', '').startsWith('/preorders');
+            const ordersActive = active || onPreorders;
+            const activeOrderSubKey = onPreorders ? 'preorders' : 'all';
+            return (
+              <View key={item.href} style={{ marginHorizontal: 12, marginVertical: 2 }}>
+                <Pressable
+                  onPress={() => {
+                    if (ordersActive) {
+                      if (activeOrderSubKey !== 'all') {
+                        setIsOrdersMenuOpen(true);
+                        handleNavigation('/orders');
+                        return;
+                      }
+                      setIsOrdersMenuOpen((previous) => !previous);
+                      return;
+                    }
+                    setIsOrdersMenuOpen(true);
+                    handleNavigation('/orders');
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    backgroundColor: ordersActive ? navPalette.nudgeBg : 'transparent',
+                  }}
+                >
+                  <View style={{ width: 22, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                    <Icon size={17} color={ordersActive ? navPalette.limeOnSurface : colors.text.tertiary} strokeWidth={ordersActive ? 2.2 : 1.9} />
+                  </View>
+                  <Text style={{ fontSize: 14, fontWeight: ordersActive ? '600' : '500', color: ordersActive ? navPalette.limeOnSurface : colors.text.secondary }}>
+                    {item.name}
+                  </Text>
+                  {navBadgeCount > 0 ? (
+                    <View style={{ minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, marginLeft: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DC2626' }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '700' }}>{navBadgeCount > 99 ? '99+' : navBadgeCount}</Text>
+                    </View>
+                  ) : null}
+                  {isOrdersMenuOpen ? (
+                    <ChevronUp size={18} color={colors.text.tertiary} strokeWidth={2.4} style={{ marginLeft: 'auto' }} />
+                  ) : (
+                    <ChevronDown size={18} color={colors.text.tertiary} strokeWidth={2.4} style={{ marginLeft: 'auto' }} />
+                  )}
+                </Pressable>
+
+                {isOrdersMenuOpen ? (
+                  <View style={{ marginTop: 8, marginLeft: 18, paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: colors.border.light }}>
+                    {orderSubItems.map((subItem) => {
+                      const SubIcon = subItem.icon;
+                      const isSubActive = ordersActive && subItem.key === activeOrderSubKey;
+                      return (
+                        <Pressable
+                          key={subItem.key}
+                          onPress={() => handleNavigation(subItem.href)}
+                          style={{
+                            position: 'relative',
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            marginBottom: 2,
+                            borderRadius: 10,
+                            backgroundColor: isSubActive ? colors.bg.secondary : 'transparent',
+                          }}
+                        >
+                          <SubIcon size={16} color={isSubActive ? navPalette.limeOnSurface : colors.text.tertiary} strokeWidth={isSubActive ? 2.4 : 2} />
+                          <Text style={{ fontSize: 13, fontWeight: isSubActive ? '700' : '500', color: isSubActive ? navPalette.limeOnSurface : colors.text.secondary, marginLeft: 10 }}>
                             {subItem.label}
                           </Text>
                         </Pressable>

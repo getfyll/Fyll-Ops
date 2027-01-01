@@ -324,6 +324,11 @@ function OrderDetailScreen() {
       router.replace('/finance?section=revenue' as any);
       return;
     }
+    // Opened from Pre-orders: on the web the order opens inside the Orders tab, where back would go to Home.
+    if (returnTarget === 'preorders') {
+      router.replace('/preorders' as any);
+      return;
+    }
     router.back();
   };
 

@@ -47,6 +47,7 @@ import { SearchClearButton } from '@/components/SearchClearButton';
 import { useBusinessCurrency } from '@/hooks/useBusinessCurrency';
 import { getCountry } from '@/lib/locale';
 import { getPickupStatesForCountry } from '@/lib/pickup-locations';
+import { dateChoice, formatDayRange, formatDeliveryDay, getLinkedProductPreorder, getPreorderChoices, readPreorderFields, stripPreorderFields, usePreorderSettings, type PreorderChoice, type PreorderItemFields, type PreorderSchedule } from '@/lib/preorders';
 
 interface SearchResult {
   productId: string;
@@ -92,6 +93,7 @@ type SelectedWooOrderPreview = {
 
 type DatePickerTarget =
   | { type: 'order' }
+  | { type: 'preorder' }
   | { type: 'serviceField'; itemIndex: number; fieldId: string };
 
 type TimePickerTarget = { itemIndex: number; fieldId: string };
@@ -108,6 +110,16 @@ const normalizeOption = (option: string | { value: string; amount?: number }) =>
 const createOrderLineId = () => `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 const getOrderItemLineId = (item: OrderItem, index: number) => item.id ?? `${item.productId}:${item.variantId}:${index}`;
+
+// A saved pre-order date read back as a Delivery day choice (editing an order).
+const choiceFromFields = (fields: PreorderItemFields): PreorderChoice => {
+  const earliest = fields.expectedDeliveryDate ?? fields.expectedDeliveryLatestDate ?? '';
+  const latest = fields.expectedDeliveryLatestDate ?? earliest;
+  const short = !latest ? fields.preorderLabel : earliest && earliest !== latest ? `Made to order · ${formatDayRange(earliest, latest)}` : formatDeliveryDay(latest);
+  return { ...fields, key: earliest && earliest !== latest ? `mto:${earliest}:${latest}` : latest || fields.preorderLabel, short };
+};
+
+const localDateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 const toIsoDateString = (date: Date): string => {
   const year = date.getFullYear();
@@ -563,6 +575,34 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
 
   // Order Date state
   const [orderDateType, setOrderDateType] = useState<'today' | 'another'>('today');
+  // Pre-order delivery day: saved on the items the same way the shop saves it, so DM orders land on the
+  // same Pre-orders prep list. Only rewritten on save once the seller changes it.
+  const [preorderChoice, setPreorderChoice] = useState<PreorderChoice | null>(null);
+  const [preorderTouched, setPreorderTouched] = useState<boolean>(false);
+  const preorderSettingsQuery = usePreorderSettings(businessId);
+  const storePreorderSchedule = preorderSettingsQuery.data?.store ?? null;
+  const itemsSoldAsPreorder = useMemo(
+    () => items.filter((item) => !item.serviceId).map((item) => getLinkedProductPreorder(item.productId, products)).filter((preorder) => preorder.enabled),
+    [items, products]
+  );
+  // The days on offer: from the products' own timing first, then the store's.
+  const preorderChoices = useMemo(() => {
+    const schedules: PreorderSchedule[] = [];
+    itemsSoldAsPreorder.forEach((preorder) => {
+      const schedule = preorder.schedule ?? storePreorderSchedule;
+      if (schedule) schedules.push(schedule);
+    });
+    if (storePreorderSchedule) schedules.push(storePreorderSchedule);
+    const choices = getPreorderChoices(schedules);
+    if (preorderChoice && !choices.some((choice) => choice.key === preorderChoice.key)) choices.push(preorderChoice);
+    return choices;
+  }, [itemsSoldAsPreorder, preorderChoice, storePreorderSchedule]);
+  const showDeliveryDay = !isServiceOrder && (Boolean(storePreorderSchedule) || itemsSoldAsPreorder.length > 0 || Boolean(preorderChoice));
+  const choosePreorder = (choice: PreorderChoice | null) => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    setPreorderChoice(choice);
+    setPreorderTouched(true);
+  };
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [calendarViewDate, setCalendarViewDate] = useState(new Date()); // For calendar navigation
@@ -599,6 +639,8 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
     setPaymentMethod(editingOrder.paymentMethod || paymentMethods[0]?.name || '');
     setOrderClassification(editingOrder.orderClassification ?? 'Sale');
     setItems(savedItems);
+    const savedPreorder = savedItems.map(readPreorderFields).find((fields): fields is PreorderItemFields => Boolean(fields));
+    setPreorderChoice(savedPreorder ? choiceFromFields(savedPreorder) : null);
     setServices(editingOrder.services ?? []);
     setDeliveryFee(String(editingOrder.deliveryFee ?? 0));
     setAdditionalCharges(String(editingOrder.additionalCharges ?? 0));
@@ -1395,6 +1437,18 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
     }
   };
 
+  // Pre-order items get the delivery day. When the shop sells some of the order's products as pre-orders,
+  // only those are marked (the rest are ready and wait for them, as in the shop); otherwise every product is.
+  const applyPreorderToItems = (list: OrderItem[]): OrderItem[] => {
+    if (!preorderTouched) return list;
+    if (!preorderChoice) return list.map(stripPreorderFields);
+    const { key: _key, short: _short, ...fields } = preorderChoice;
+    const productLines = list.filter((item) => !item.serviceId);
+    const shopPreorders = productLines.filter((item) => getLinkedProductPreorder(item.productId, products).enabled);
+    const targets = new Set(shopPreorders.length > 0 ? shopPreorders : productLines);
+    return list.map((item) => (targets.has(item) ? { ...stripPreorderFields(item), ...fields } : stripPreorderFields(item)));
+  };
+
   const handleSubmit = async () => {
     if (!customerName.trim() || items.length === 0 || isSubmitting || submitGuard.current) return;
     const missingRequiredService = items.some((item) =>
@@ -1490,7 +1544,7 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
           ...pickupOrderFields,
           orderTypeId: editTimeline.orderType.id,
           orderTypeName: editTimeline.orderType.name,
-          items,
+          items: applyPreorderToItems(items),
           services,
           additionalCharges: additionalChargesNum,
           additionalChargesNote: additionalChargesNote.trim(),
@@ -1544,7 +1598,7 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
         ...pickupOrderFields,
         orderTypeId: resolvedTimeline.orderType.id,
         orderTypeName: resolvedTimeline.orderType.name,
-        items,
+        items: applyPreorderToItems(items),
         services,
         additionalCharges: additionalChargesNum,
         additionalChargesNote: additionalChargesNote.trim(),
@@ -1797,6 +1851,14 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
     setShowDatePicker(true);
   };
 
+  const openPreorderDatePicker = () => {
+    const initial = preorderChoice?.expectedDeliveryLatestDate ? new Date(`${preorderChoice.expectedDeliveryLatestDate}T12:00:00`) : new Date();
+    setDatePickerTarget({ type: 'preorder' });
+    setPickerDate(initial);
+    setCalendarViewDate(initial);
+    setShowDatePicker(true);
+  };
+
   const openServiceFieldDatePicker = (itemIndex: number, fieldId: string, currentValue: string) => {
     const parsedDate = parseIsoDateString(currentValue) ?? new Date();
     setDatePickerTarget({ type: 'serviceField', itemIndex, fieldId });
@@ -1823,6 +1885,9 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
     if (datePickerTarget.type === 'order') {
       setSelectedDate(pickerDate);
       setOrderDateType('another');
+    } else if (datePickerTarget.type === 'preorder') {
+      setPreorderChoice(dateChoice(localDateKey(pickerDate)));
+      setPreorderTouched(true);
     } else {
       handleServiceFieldUpdate(datePickerTarget.itemIndex, datePickerTarget.fieldId, toIsoDateString(pickerDate));
     }
@@ -2267,6 +2332,43 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
                 </Pressable>
               )}
             </View>
+
+            {showDeliveryDay ? (
+              <View className="mb-4">
+                <Text className={cn(fieldLabelClass, 'mb-1.5')} style={{ color: palette.textSoft, fontSize: fieldLabelFontSize }}>Delivery day</Text>
+                <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+                  {[{ key: 'none', label: 'Not a pre-order', choice: null as PreorderChoice | null }, ...preorderChoices.map((choice) => ({ key: choice.key, label: choice.short, choice }))].map((option) => {
+                    const active = option.choice ? preorderChoice?.key === option.choice.key : !preorderChoice;
+                    return (
+                      <Pressable
+                        key={option.key}
+                        onPress={() => choosePreorder(option.choice)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        className={cn('rounded-full px-4 border', active ? '' : softCardClass)}
+                        style={{ height: 40, justifyContent: 'center', backgroundColor: active ? FYLL_LIME : undefined, borderColor: active ? FYLL_LIME : undefined }}
+                      >
+                        <Text className={cn('font-semibold text-sm', active ? 'text-[#1E1E1E]' : textSecondaryClass)}>{option.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                  <Pressable
+                    onPress={openPreorderDatePicker}
+                    accessibilityRole="button"
+                    className={cn('rounded-full px-4 border flex-row items-center', softCardClass)}
+                    style={{ height: 40, gap: 6 }}
+                  >
+                    <Calendar size={15} color={colors.text.muted} strokeWidth={2} />
+                    <Text className={cn('font-semibold text-sm', textSecondaryClass)}>Other date</Text>
+                  </Pressable>
+                </View>
+                <Text className={cn('text-xs mt-2', textMutedClass)}>
+                  {preorderChoice
+                    ? `${preorderChoice.preorderLabel}. It goes on that day's prep list in Pre-orders.`
+                    : 'Pick a day to put this order on a pre-order prep list.'}
+                </Text>
+              </View>
+            ) : null}
 
             <View>
               <Text className={cn(fieldLabelClass, 'mb-1.5')} style={{ color: palette.textSoft, fontSize: fieldLabelFontSize }}>Order Category</Text>
@@ -3598,7 +3700,7 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
                   onPress={() => {
                     const newDate = new Date(calendarViewDate);
                     newDate.setMonth(newDate.getMonth() + 1);
-                    const shouldRestrictFutureDates = datePickerTarget?.type !== 'serviceField';
+                    const shouldRestrictFutureDates = datePickerTarget?.type === 'order';
                     if (!shouldRestrictFutureDates || newDate <= new Date()) {
                       setCalendarViewDate(newDate);
                     }
@@ -3663,7 +3765,7 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
                       const isSelected = pickerDate.getDate() === day &&
                         pickerDate.getMonth() === month &&
                         pickerDate.getFullYear() === year;
-                      const shouldRestrictFutureDates = datePickerTarget?.type !== 'serviceField';
+                      const shouldRestrictFutureDates = datePickerTarget?.type === 'order';
                       const isFuture = shouldRestrictFutureDates && dateObj > today;
                       const isToday = today.getDate() === day &&
                         today.getMonth() === month &&
