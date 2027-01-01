@@ -1,6 +1,7 @@
 // The app's launch moment (iPhone, iPad, Android). It starts as an exact copy of the native launch
 // screen (charcoal, small fyll wordmark), then a lime "live" dot pops in after the "ll" with one ping,
-// and the whole screen fades into the app. Under a second, cold starts only.
+// and the whole screen fades into the app. Under a second, cold starts only. On the web the page's splash
+// has no logo, so the wordmark fades in first.
 import React, { useEffect, useState } from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
@@ -24,6 +25,11 @@ export function LaunchSplash({ ready }: { ready: boolean }) {
   useEffect(() => {
     if (Platform.OS === 'web' && !hasPlayed && webSplashElement()) setDone(false);
   }, []);
+  // Native picks up from the launch screen, where the wordmark is already showing. On the web the page's
+  // splash is plain charcoal, so the wordmark fades in as the first beat of the animation.
+  const wordmarkFadesIn = Platform.OS === 'web';
+  const lead = wordmarkFadesIn ? 320 : 0;
+  const mark = useSharedValue(wordmarkFadesIn ? 0 : 1);
   const dot = useSharedValue(0);
   const ring = useSharedValue(0);
   const screen = useSharedValue(1);
@@ -32,17 +38,19 @@ export function LaunchSplash({ ready }: { ready: boolean }) {
     if (!ready || done) return;
     hasPlayed = true;
     if (Platform.OS === 'web') {
-      // This overlay now draws the same frame, so the page's static splash can go.
+      // This overlay now draws the same charcoal ground, so the page's splash can go.
       webSplashElement()?.remove();
       try { window.sessionStorage?.setItem('fyll-splash-played', '1'); } catch { /* private mode */ }
     }
-    dot.value = withDelay(120, withSpring(1, { damping: 11, stiffness: 260, mass: 0.6 }));
-    ring.value = withDelay(160, withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) }));
-    screen.value = withDelay(620, withTiming(0, { duration: 260, easing: Easing.out(Easing.quad) }, (finished) => {
+    if (wordmarkFadesIn) mark.value = withTiming(1, { duration: 300, easing: Easing.out(Easing.cubic) });
+    dot.value = withDelay(lead + 120, withSpring(1, { damping: 11, stiffness: 260, mass: 0.6 }));
+    ring.value = withDelay(lead + 160, withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) }));
+    screen.value = withDelay(lead + 620, withTiming(0, { duration: 260, easing: Easing.out(Easing.quad) }, (finished) => {
       if (finished) runOnJS(setDone)(true);
     }));
-  }, [ready, done, dot, ring, screen]);
+  }, [ready, done, wordmarkFadesIn, lead, mark, dot, ring, screen]);
 
+  const markStyle = useAnimatedStyle(() => ({ opacity: mark.value, transform: [{ scale: 0.94 + mark.value * 0.06 }] }));
   const screenStyle = useAnimatedStyle(() => ({ opacity: screen.value }));
   const dotStyle = useAnimatedStyle(() => ({ transform: [{ scale: dot.value }] }));
   const ringStyle = useAnimatedStyle(() => ({
@@ -54,13 +62,13 @@ export function LaunchSplash({ ready }: { ready: boolean }) {
 
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, Platform.OS === 'web' ? WEB_FIXED : null, styles.screen, screenStyle]}>
-      <View style={styles.mark}>
+      <Animated.View style={[styles.mark, markStyle]}>
         <Image source={require('../../assets/splash-wordmark.png')} style={styles.wordmark} resizeMode="contain" accessibilityLabel="fyll" />
         <View style={styles.dotSpot}>
           <Animated.View style={[styles.ring, ringStyle]} />
           <Animated.View style={[styles.dot, dotStyle]} />
         </View>
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }

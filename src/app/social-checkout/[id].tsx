@@ -495,6 +495,10 @@ export default function SocialCheckoutDetailScreen() {
       status: 'cancelled',
       reviewedBy: currentUser?.name,
       reviewedAt: draft.reviewedAt ?? now,
+      activityLog: [
+        ...(draft.activityLog ?? []),
+        { id: `social-checkout-cancelled-${now}`, action: 'Payment cancelled, link turned off', actor: currentUser?.name ?? 'Team', createdAt: now },
+      ],
       updatedAt: now,
     };
 
@@ -504,7 +508,7 @@ export default function SocialCheckoutDetailScreen() {
       setDraft(updatedDraft);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
-      Alert.alert('Could not deactivate link', 'Please check your connection and try again.');
+      Alert.alert('Could not cancel payment', 'Please check your connection and try again.');
     } finally {
       setIsDeactivating(false);
     }
@@ -513,9 +517,9 @@ export default function SocialCheckoutDetailScreen() {
   const handleDeactivateLink = () => {
     if (!draft) return;
     confirmDestructiveAction(
-      'Deactivate payment link?',
-      'The customer will no longer be able to submit payment with this link.',
-      'Deactivate',
+      'Cancel this payment?',
+      'The payment link stops working, so the customer can no longer pay with it. It stays in your list as Cancelled.',
+      'Cancel payment',
       () => { void performDeactivateLink(); }
     );
   };
@@ -799,6 +803,16 @@ export default function SocialCheckoutDetailScreen() {
       >
         {isApproving ? <ActivityIndicator color={FYLL_LIME_INK} size="small" /> : <Check size={15} color={FYLL_LIME_INK} strokeWidth={2.6} />}
         <Text style={{ color: FYLL_LIME_INK, fontSize: fs(14.5), fontWeight: '600' }}>Mark as received</Text>
+      </Pressable>
+      {/* Not paid and no longer needed: turns the link off so the customer can't pay it. */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={handleDeactivateLink}
+        disabled={isDeactivating || isApproving}
+        style={(state) => ({ ...outlineButton(state, 46), borderColor: palette.dangerBorder })}
+      >
+        {isDeactivating ? <ActivityIndicator color={palette.danger} size="small" /> : <Ban size={15} color={palette.danger} strokeWidth={2.4} />}
+        <Text style={{ color: palette.danger, fontSize: fs(14.5), fontWeight: '600' }}>Cancel payment</Text>
       </Pressable>
     </View>
   ) : null;
@@ -1297,7 +1311,7 @@ export default function SocialCheckoutDetailScreen() {
     draft.convertedOrderId ? { key: 'open-order', label: 'Open linked order', icon: ExternalLink, onPress: openLinkedOrder } : null,
     draft.status === 'awaiting_payment' && !isLite ? { key: 'mark-received', label: 'Mark as received', icon: Check, onPress: handleMarkReceived } : null,
     isAdmin && effectiveStatus === 'verified' ? { key: 'void', label: draft.voidedAt ? 'Undo void' : 'Void payment', icon: Ban, onPress: handleToggleVoid, tone: draft.voidedAt ? undefined : 'warn' as const } : null,
-    canDeactivateLink ? { key: 'deactivate', label: 'Deactivate link', icon: Power, onPress: handleDeactivateLink, tone: 'warn' as const } : null,
+    canDeactivateLink ? { key: 'deactivate', label: 'Cancel payment', icon: Ban, onPress: handleDeactivateLink, tone: 'warn' as const } : null,
     isAdmin ? { key: 'delete', label: 'Delete link', icon: Trash2, onPress: handleDeleteLink, tone: 'danger' as const } : null,
   ].filter((action): action is { key: string; label: string; icon: typeof Copy; onPress: () => void; tone?: 'warn' | 'danger' } => Boolean(action));
 

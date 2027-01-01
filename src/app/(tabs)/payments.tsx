@@ -651,7 +651,7 @@ function PaymentActionSheet({ record, anchor, palette, onClose }: { record: Paym
           {record.deactivateAction ? (
             <Pressable onPress={() => run(record.deactivateAction?.onDeactivate)} style={optionStyle}>
               <Link2Off size={12} color={palette.warn} strokeWidth={2.2} style={{ marginHorizontal: 4 }} />
-              <PaymentButtonText style={{ color: palette.warn, fontSize: 12 }}>Deactivate link</PaymentButtonText>
+              <PaymentButtonText style={{ color: palette.warn, fontSize: 12 }}>Cancel payment</PaymentButtonText>
             </Pressable>
           ) : null}
           {record.voidAction ? (
@@ -1079,6 +1079,10 @@ export default function PaymentsScreen() {
         status: 'cancelled',
         reviewedBy: currentUserName,
         reviewedAt: draft.reviewedAt ?? now,
+        activityLog: [
+          ...(draft.activityLog ?? []),
+          { id: `social-checkout-cancelled-${now}`, action: 'Payment cancelled, link turned off', actor: currentUserName, createdAt: now },
+        ],
         updatedAt: now,
       }]);
     },
@@ -1086,7 +1090,7 @@ export default function PaymentsScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       queryClient.invalidateQueries({ queryKey: ['social-checkouts', businessId] });
     },
-    onError: () => Alert.alert('Could not deactivate link', 'Please check your connection and try again.'),
+    onError: () => Alert.alert('Could not cancel payment', 'Please check your connection and try again.'),
   });
 
   const markReceivedMutation = useMutation({
@@ -1132,12 +1136,12 @@ export default function PaymentsScreen() {
     if (deactivateLinkMutation.isPending) return;
     const run = () => deactivateLinkMutation.mutate(draftId);
     if (Platform.OS === 'web') {
-      if (window.confirm(`Deactivate ${reference}? The customer will no longer be able to pay with this link.`)) run();
+      if (window.confirm(`Cancel payment ${reference}? The payment link stops working, so the customer can no longer pay with it. It stays in your list as Cancelled.`)) run();
       return;
     }
-    Alert.alert('Deactivate payment link?', `${reference} will stop accepting payments. The record stays in your list as Cancelled.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Deactivate', style: 'destructive', onPress: run },
+    Alert.alert('Cancel this payment?', `The payment link for ${reference} stops working, so the customer can no longer pay with it. It stays in your list as Cancelled.`, [
+      { text: 'Keep it', style: 'cancel' },
+      { text: 'Cancel payment', style: 'destructive', onPress: run },
     ]);
   };
 
@@ -1828,7 +1832,6 @@ export default function PaymentsScreen() {
           onClose={() => setCreateMenuOpen(false)}
           onNewQuote={() => router.push('/quote/new' as never)}
           onNewBill={handleNewLink}
-          onPaymentQr={() => router.push('/fyll-pay-qr' as never)}
           placement={isMobile
             ? { right: 20, bottom: Math.max(96, tabBarHeight - 48) + 68 }
             : { right: horizontalPadding, top: isWebDesktop ? 76 : 64 }}
