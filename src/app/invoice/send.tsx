@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Copy, Link2, Mail, MessageCircle } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { BigButton, Muted, Panel, SimpleInput, SimpleScreen, TopBar, firstNameOf, useSimpleColors } from '@/components/services/simple-ui';
@@ -12,7 +12,7 @@ import { balanceAsked, invoiceStage } from '@/lib/invoices';
 import { useInvoiceActions } from '@/lib/invoice-actions';
 import { useEmailInvoice, useInvoices } from '@/lib/invoices-api';
 import { buildQuoteUrl, buildWhatsAppUrl, quoteLinkLabel, type Quote } from '@/lib/quotes';
-import { generateQrMatrix } from '@/lib/qrcode';
+import { FYLL_QR_BADGE, fyllQrShape } from '@/lib/qr/fyll-shape';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 
 /** The message she sends, written the way she would say it. She can change it before sending. */
@@ -29,16 +29,22 @@ const startingMessage = (invoice: Quote, formatMoney: (value: number) => string,
 };
 
 /** The pay link as a QR code: the customer points their phone camera at it and the Fyll Pay page opens. */
+// Same look as the QR codes in Fyll Pay (lib/qr/fyll-shape.ts).
 function PayQr({ link, size }: { link: string; size: number }) {
-  const matrix = useMemo(() => generateQrMatrix(link, 'M'), [link]);
-  // One path for every dark square, so even a big code draws fast.
-  const d = useMemo(() => matrix.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ''))).join(''), [matrix]);
+  const { d, n } = useMemo(() => fyllQrShape(link), [link]);
   const quiet = 2;
+  const badge = (size * n * FYLL_QR_BADGE) / (n + quiet * 2);
   return (
     <View style={{ padding: 14, borderRadius: 20, backgroundColor: '#FFFFFF', alignSelf: 'center' }}>
-      <Svg width={size} height={size} viewBox={`${-quiet} ${-quiet} ${matrix.length + quiet * 2} ${matrix.length + quiet * 2}`}>
-        <Path d={d} fill="#111111" />
-      </Svg>
+      <View style={{ width: size, height: size }}>
+        <Svg width={size} height={size} viewBox={`${-quiet} ${-quiet} ${n + quiet * 2} ${n + quiet * 2}`}>
+          <Path d={d} fill="#1E1E1E" fillRule="evenodd" />
+          <Circle cx={n / 2} cy={n / 2} r={(n * FYLL_QR_BADGE) / 2} fill="#1E1E1E" />
+        </Svg>
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+          <Image source={require('../../../assets/fyll-light.png')} style={{ width: badge * 0.62, height: badge * 0.62 * (240 / 424) }} resizeMode="contain" />
+        </View>
+      </View>
     </View>
   );
 }
