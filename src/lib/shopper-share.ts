@@ -4,6 +4,10 @@ import { supabase } from './supabase';
 // WhatsApp from Fyll, and shows up in their Fyll Shopper account (account.fyll.store). Fyll Store owns the message:
 // Ops asks its send-order-email function to send one stage of the order, and keeps the result on the order.
 
+// Off until Fyll Store sends shopper_order_whatsapp and Meta has approved the templates: while it's off the switch is
+// hidden on the order form and nothing is sent. Orders still save customerPhoneE164. Set to true to launch.
+export const SHOPPER_SHARE_LIVE = false;
+
 export type ShopperShareStage = 'confirmed' | 'out_for_delivery' | 'delivered';
 export type ShopperShareStatus = 'pending' | 'sent' | 'failed' | 'off';
 

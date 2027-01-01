@@ -30,7 +30,7 @@ import { buildCustomerTrackingUrl } from '@/lib/tracking-url';
 import { useWooCommerceAvailable } from '@/hooks/useWooCommerceAvailable';
 import { buildWhatsAppUrl } from '@/lib/quotes';
 import { BrandSwitch } from '@/components/BrandSwitch';
-import { isStorefrontCheckoutOrder, normalizeShopperPhone, nextEditShopperShare, sendShopperStage, describeShopperShareReason, type ShopperShare } from '@/lib/shopper-share';
+import { SHOPPER_SHARE_LIVE, isStorefrontCheckoutOrder, normalizeShopperPhone, nextEditShopperShare, sendShopperStage, describeShopperShareReason, type ShopperShare } from '@/lib/shopper-share';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { sendOrderNotification } from '@/hooks/useWebPushNotifications';
 import { addBusinessDays, getCustomerTrackingCode, isPickupTimeline, resolveOrderTimeline } from '@/lib/fulfillment';
@@ -1443,7 +1443,8 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
   };
 
   // Storefront checkout orders already email the shopper, so the switch is only for orders logged by hand.
-  const showShopperOption = !params.linkPaymentId
+  const showShopperOption = SHOPPER_SHARE_LIVE
+    && !params.linkPaymentId
     && !socialCheckoutReference.trim()
     && !(editingOrder && isStorefrontCheckoutOrder(editingOrder));
   const shopperPhoneTyped = Boolean(customerPhone.trim());
