@@ -16,7 +16,13 @@ export type ReceiptSpec = {
   orderNumber: string | null;
   receiptNo: string;
   lines: ReceiptLine[];
-  verifyUrl: string;
+  verifyUrl: string; // '' = no live receipt to check (credit receipts): no QR
+  // Fyll Lite credit receipts use the same picture with their own words. Left out, a paid receipt reads as always.
+  pill?: string; // default "Paid · confirmed by {business}"
+  paidByLabel?: string; // default "Paid by"
+  totalLabel?: string; // default "Total paid"
+  afterTotal?: [string, string][]; // rows under the total, e.g. Now owes / Due
+  brand?: string; // the word beside the fyll mark, default "Pay"
 };
 
 export type ReceiptInput = {

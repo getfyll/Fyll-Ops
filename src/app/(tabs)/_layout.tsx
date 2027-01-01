@@ -9,7 +9,7 @@ import { BlurView } from 'expo-blur';
 import { FocusBottomNav } from '@/components/FocusBottomNav';
 import { useBusinessNavItems } from '@/lib/useBusinessNavItems';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, CalendarDays, FileText, Plus, Receipt, Users, Briefcase, MessageSquare, TrendingUp, ListTodo, Wallet } from 'lucide-react-native';
+import { LayoutDashboard, Package, ShoppingCart, MoreHorizontal, BarChart3, CalendarDays, FileText, Plus, Receipt, Users, Briefcase, NotebookPen, MessageSquare, TrendingUp, ListTodo, Wallet } from 'lucide-react-native';
 import { useThemeColors } from '@/lib/theme';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { DesktopSidebar } from '@/components/DesktopSidebar';
@@ -428,6 +428,16 @@ export default function TabLayout() {
           href: isLite && !isDesktop ? undefined : null,
         }}
       />
+      {/* Fyll Lite: the credit book (people who take now and pay later). On phones it takes Customers' place in the bar. */}
+      <Tabs.Screen
+        name="credit"
+        options={{
+          title: 'Credit',
+          tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={NotebookPen} color={color} focused={focused} label="Credit" isMobile={isMobile} />,
+          headerShown: false,
+          href: isLite ? undefined : null,
+        }}
+      />
       <Tabs.Screen
         name="inventory"
         options={{
@@ -495,7 +505,8 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => <TabBarIcon Icon={Users} color={color} focused={focused} label={isSimple ? 'Customers' : 'Partners'} isMobile={isMobile} />,
           headerShown: false,
           // Services with bookings on a phone: Customers lives in More, so More keeps its place in the bar.
-          href: (isMobile && !isSimple) || (servicesBookings && isMobile) ? null : undefined,
+          // Fyll Lite on a phone: Credit takes this place in the bar and Customers moves into More.
+          href: (isMobile && !isSimple) || (servicesBookings && isMobile) || (isLite && isMobile) ? null : undefined,
         }}
       />
       <Tabs.Screen
