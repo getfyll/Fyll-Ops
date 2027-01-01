@@ -22,6 +22,7 @@ import { BackButton, FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, MoneyText, isHov
 import { FilterPill, MenuPill } from '@/components/inventory/inventory-ui';
 import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 import { useIsServices } from '@/lib/services-api';
+import { InvitePastCustomersCard } from '@/components/customers/InvitePastCustomersCard';
 
 type CustomerFilterTab = 'all' | 'new' | 'repeat';
 const CUSTOMERS_PAGE_SIZE = 24;
@@ -43,7 +44,7 @@ export default function CustomersScreen() {
   const openedFromSettings = Array.isArray(fromParam) ? fromParam[0] === 'settings' : fromParam === 'settings';
   const panelStyles = getSettingsWebPanelStyles(openedFromSettings, colors.bg.primary, colors.border.light);
 
-  const { isLite: isLiteMode, featureAccess } = useBusinessSettings();
+  const { isLite: isLiteMode, featureAccess, businessName, businessLogo } = useBusinessSettings();
   const isLite = isLiteMode && !featureAccess.bookings;
   const customers = useFyllStore((s) => s.customers);
   const orders = useFyllStore((s) => s.orders);
@@ -52,6 +53,9 @@ export default function CustomersScreen() {
   const updateCustomer = useFyllStore((s) => s.updateCustomer);
   const deleteCustomer = useFyllStore((s) => s.deleteCustomer);
   const businessId = useAuthStore((s) => s.businessId ?? s.currentUser?.businessId ?? null);
+  const currentRole = useAuthStore((s) => s.currentUser?.role);
+  // Invites email buyers in the store's name, so only owners and managers get the card. Not in Lite or Services.
+  const showInviteCard = !isLite && !isServices && (currentRole === 'admin' || currentRole === 'manager');
   const isOfflineMode = useAuthStore((s) => s.isOfflineMode);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -561,6 +565,7 @@ export default function CustomersScreen() {
               </View>
             </View>
           )}
+          {showInviteCard ? <InvitePastCustomersCard businessId={businessId} storeName={businessName} storeLogo={businessLogo} /> : null}
       </View>
 
       <View
