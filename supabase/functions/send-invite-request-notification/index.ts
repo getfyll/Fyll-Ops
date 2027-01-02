@@ -188,7 +188,7 @@ const buildApplicantEmail = (request: {
   const bodyHtml = `
 ${sectionTitle('What happens next')}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-    ${renderStep(1, 'We look at your business', 'We read what you sent and have a look at your page.', false)}
+    ${renderStep(1, 'We look at your business', 'We read your policies and have a look at your page.', false)}
     ${renderStep(2, 'You hear from us by email', 'If it’s a good fit, we send you an invite code.', false)}
     ${renderStep(3, 'Set up in about 15 minutes', 'Add your products, take your first order, invite your team.', true)}
   </table>
@@ -292,7 +292,7 @@ const buildTeamEmail = (request: {
   ${spacer(10)}
   ${renderQuote('Their message', request.message)}
   ${spacer(16)}
-  ${renderCallout('To approve', `Create an invite code in the console, then reply with their link. Reply goes straight to ${first}.`)}
+  ${renderCallout('To approve', `Read the policies they shared in the console (Requests), then press Create invite and Fyll sends their invite email. A reply here goes straight to ${first}.`)}
   ${spacer(18)}
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
     <td bgcolor="#d5e057" style="border-radius:999px;"><a href="${replyHref}" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:500;color:#141414;text-decoration:none;border-radius:999px;">Reply to ${escapeHtml(first)}</a></td>

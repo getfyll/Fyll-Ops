@@ -134,6 +134,8 @@ type InvitationRequest = {
   delivery_policy: boolean;
   instagram_handle: string | null;
   tiktok_handle: string | null;
+  already_selling: boolean | null;
+  policy_evidence: Partial<Record<'refund' | 'return' | 'delivery', PolicyEvidence>> | null;
   status: 'pending' | 'invited' | 'declined';
   resolved_at: string | null;
   resolved_by: string | null;
@@ -144,6 +146,11 @@ type InvitationRequest = {
   invite_email_sent_at: string | null;
   created_at: string;
 };
+// A policy shared on the form: a link, pasted text, a file in the private invitation-request-files
+// bucket, or (for returns) "it's in my refund policy".
+type PolicyEvidence = { kind: 'link' | 'text' | 'file' | 'same_as_refund'; value: string; name?: string };
+// Handles were saved with a leading @; links and labels add their own, so strip it first.
+const bareHandle = (handle: string) => handle.trim().replace(/^@+/, '');
 // What the AI said about a request (saved on the request by invitation-request-review).
 type InvitationAssessment = {
   verdict: 'invite' | 'decline' | 'needs_review';
@@ -312,6 +319,7 @@ export default function PlatformAdminScreen() {
   const [handlingInvitationId, setHandlingInvitationId] = useState<string | null>(null);
   const [assessingInvitationId, setAssessingInvitationId] = useState<string | null>(null);
   const [declineDraft, setDeclineDraft] = useState<DeclineDraft | null>(null);
+  const [expandedPolicyIds, setExpandedPolicyIds] = useState<string[]>([]);
   const [platformAdmin, setPlatformAdmin] = useState<PlatformAdminStatus | null>(null);
   const [businesses, setBusinesses] = useState<PlatformBusiness[]>([]);
   const [invites, setInvites] = useState<PlatformInvite[]>([]);
@@ -2036,13 +2044,57 @@ export default function PlatformAdminScreen() {
       );
     };
 
+    const openPolicyFile = async (path: string) => {
+      const { data, error } = await supabase.storage.from('invitation-request-files').createSignedUrl(path, 60 * 10);
+      if (error || !data?.signedUrl) {
+        setActionError('Could not open that file.');
+        return;
+      }
+      void Linking.openURL(data.signedUrl);
+    };
+
+    // The policies they shared on the form, so you can read them before inviting.
+    const renderPolicyEvidence = (request: InvitationRequest) => {
+      const evidence = request.policy_evidence;
+      if (!evidence) return null;
+      const rows = ([['refund', 'Refund policy'], ['return', 'Return policy'], ['delivery', 'Delivery policy']] as const)
+        .map(([key, name]) => ({ key, name, item: evidence[key] }))
+        .filter((row): row is { key: 'refund' | 'return' | 'delivery'; name: 'Refund policy' | 'Return policy' | 'Delivery policy'; item: PolicyEvidence } => Boolean(row.item));
+      if (rows.length === 0) return null;
+      return (
+        <View style={{ borderRadius: 16, borderWidth: 1, borderColor, backgroundColor: controlBg, padding: 14, gap: 12 }}>
+          <Text style={{ color: textFaint, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1 }}>Policies they shared</Text>
+          {rows.map(({ key, name, item }) => (
+            <View key={key} style={{ gap: 4 }}>
+              <Text style={{ color: textPrimary, fontSize: 13.5, fontWeight: '600' }}>{name}</Text>
+              {item.kind === 'same_as_refund' ? (
+                <Text style={{ color: textMuted, fontSize: 13 }}>In their refund policy</Text>
+              ) : item.kind === 'link' ? (
+                <Pressable onPress={() => { void Linking.openURL(item.value); }}>
+                  <Text style={{ color: textSecondary, fontSize: 13, textDecorationLine: 'underline' }} numberOfLines={1}>{item.value}</Text>
+                </Pressable>
+              ) : item.kind === 'file' ? (
+                <Pressable onPress={() => { void openPolicyFile(item.value); }}>
+                  <Text style={{ color: textSecondary, fontSize: 13, textDecorationLine: 'underline' }} numberOfLines={1}>Open file{item.name ? `: ${item.name}` : ''}</Text>
+                </Pressable>
+              ) : (
+                <Text selectable style={{ color: textSecondary, fontSize: 13, lineHeight: 19 }} numberOfLines={expandedPolicyIds.includes(`${request.id}:${key}`) ? undefined : 4}
+                  onPress={() => setExpandedPolicyIds((current) => current.includes(`${request.id}:${key}`) ? current.filter((id) => id !== `${request.id}:${key}`) : [...current, `${request.id}:${key}`])}
+                >{item.value}</Text>
+              )}
+            </View>
+          ))}
+        </View>
+      );
+    };
+
     const renderJoinCard = (request: InvitationRequest) => {
       const isPending = request.status === 'pending';
       const busy = handlingInvitationId === request.id;
       const assessing = assessingInvitationId === request.id;
       const socials = [
-        request.instagram_handle ? { label: `Instagram @${request.instagram_handle}`, url: `https://instagram.com/${request.instagram_handle}` } : null,
-        request.tiktok_handle ? { label: `TikTok @${request.tiktok_handle}`, url: `https://www.tiktok.com/@${request.tiktok_handle}` } : null,
+        request.instagram_handle ? { label: `Instagram @${bareHandle(request.instagram_handle)}`, url: `https://instagram.com/${bareHandle(request.instagram_handle)}` } : null,
+        request.tiktok_handle ? { label: `TikTok @${bareHandle(request.tiktok_handle)}`, url: `https://www.tiktok.com/@${bareHandle(request.tiktok_handle)}` } : null,
       ].filter((item): item is { label: string; url: string } => Boolean(item));
       return (
         <View key={request.id} style={{ borderRadius: 24, borderWidth: 1, borderColor, backgroundColor: cardBg, padding: 22, gap: 14 }}>
@@ -2077,6 +2129,7 @@ export default function PlatformAdminScreen() {
                   </Pressable>
                 ))}
               </View>
+              {renderPolicyEvidence(request)}
               {renderAssessment(request)}
               {declineDraft?.requestId === request.id ? renderDeclineEditor(request) : (
               <>

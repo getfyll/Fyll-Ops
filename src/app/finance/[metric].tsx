@@ -19,7 +19,7 @@ import { getRefundDate, getRefundedAmount } from '@/lib/analytics-utils';
 import { PeriodTabs } from '@/components/finance/PeriodTabs';
 
 type FinanceMetricKey = 'revenue' | 'expenses' | 'procurement' | 'net-profit';
-type TimeRange = '7d' | 'month' | '30d' | 'year';
+type TimeRange = '7d' | 'month' | '30d' | 'year' | 'lastYear';
 type ThirtyDayGranularity = 'daily' | 'weekly';
 
 type Bucket = {
@@ -57,6 +57,7 @@ const RANGE_OPTIONS: { key: TimeRange; label: string }[] = [
   { key: 'month', label: 'This Month' },
   { key: '30d', label: 'Last 30 days' },
   { key: 'year', label: 'This Year' },
+  { key: 'lastYear', label: 'Last Year' },
 ];
 
 const METRIC_CONFIG: Record<FinanceMetricKey, { title: string; subtitle: string; inverse?: boolean; chartTitle: string }> = {
@@ -246,8 +247,8 @@ const toWeeklyLabel = (startLabel: string, endLabel: string) => {
 
 const buildBuckets = (range: TimeRange, nowMs: number): Bucket[] => {
   const now = new Date(nowMs);
-  if (range === 'year') {
-    const year = now.getFullYear();
+  if (range === 'year' || range === 'lastYear') {
+    const year = range === 'lastYear' ? now.getFullYear() - 1 : now.getFullYear();
     return Array.from({ length: 12 }).map((_, monthIndex) => {
       const start = new Date(year, monthIndex, 1, 0, 0, 0, 0).getTime();
       const end = monthIndex === 11
@@ -667,7 +668,7 @@ export default function FinanceMetricDetailScreen() {
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
         >
           <View style={{ marginTop: 16 }}>
-            <PeriodTabs value={timeRange} onChange={setTimeRange} />
+            <PeriodTabs value={timeRange} onChange={(key) => { if (key !== 'all') setTimeRange(key); }} options={['7d', 'month', '30d', 'year', 'lastYear']} />
           </View>
 
           <View className="rounded-2xl p-5 mt-4" style={colors.getCardStyle()}>

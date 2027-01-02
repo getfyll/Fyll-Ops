@@ -17,7 +17,7 @@ export const salesSentence = (
     null
   );
   if (!best) return null;
-  const unit = range === '7d' ? 'day' : range === 'year' ? 'month' : 'week';
+  const unit = range === '7d' ? 'day' : range === 'year' || range === 'lastYear' || range === 'all' ? 'month' : 'week';
   const name = range === '7d' ? (WEEKDAY_LONG[best.label] ?? best.label) : best.label;
   const refundText = refundsAmount > 0 ? ` ${formatCurrency(refundsAmount)} went back in refunds.` : ' No refunds in this period, so all of it is net.';
   return { bold: `${name} was your best ${unit}`, rest: ` at ${formatCurrency(best.value)}.${refundText}` };

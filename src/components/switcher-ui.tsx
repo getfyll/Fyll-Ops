@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View, useWindowDimensions, type TextInputProps } from 'react-native';
 import { Building2, Check, ChevronRight, X, type LucideIcon } from 'lucide-react-native';
 import { FYLL_LIME, FYLL_LIME_HOVER, FYLL_LIME_INK, isHovered, usePaymentsPalette } from '@/components/payments/payments-ui';
 import { PasswordEyeToggle } from '@/components/PasswordEyeToggle';
@@ -7,6 +7,10 @@ import { useBricolageButtonLabel } from '@/lib/useBricolageButtonLabel';
 
 // The Switch business page's parts, drawn like the desktop sidebar's switcher menu (BusinessSwitcherMenu)
 // at phone sizes: one card of businesses, the one in use ticked, then the add row under a hairline.
+
+// Phones get a slightly smaller business name and Keep / Remove label: 14px instead of 15px.
+const PHONE_MAX_WIDTH = 600;
+const useIsPhone = () => useWindowDimensions().width < PHONE_MAX_WIDTH;
 
 export function SwitcherCard({ children }: { children: React.ReactNode }) {
   const palette = usePaymentsPalette();
@@ -29,6 +33,7 @@ export function SwitcherBusinessRow({ name, detail, active, pending, disabled, o
   onRemove?: () => void;
 }) {
   const palette = usePaymentsPalette();
+  const isPhone = useIsPhone();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       <Pressable
@@ -44,7 +49,7 @@ export function SwitcherBusinessRow({ name, detail, active, pending, disabled, o
             : <Building2 size={18} color={active ? FYLL_LIME_INK : palette.text} strokeWidth={2} />}
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ color: palette.text, fontSize: 15, fontWeight: '600' }} numberOfLines={1}>{name || 'Business'}</Text>
+          <Text style={{ color: palette.text, fontSize: isPhone ? 14 : 15, fontWeight: '600' }} numberOfLines={1}>{name || 'Business'}</Text>
           <Text style={{ color: palette.muted, fontSize: 13 }} numberOfLines={1}>{detail}</Text>
         </View>
         {pending
@@ -114,9 +119,11 @@ export function SwitcherField({ label, password = false, ...input }: TextInputPr
   );
 }
 
-export function SwitcherButton({ label, onPress, disabled = false, pending = false, kind = 'lime' }: { label: string; onPress: () => void; disabled?: boolean; pending?: boolean; kind?: 'lime' | 'outline' | 'danger' }) {
+// size 'small' is for choices inside a card (Keep / Remove): shorter, with a 15px label like the business names.
+export function SwitcherButton({ label, onPress, disabled = false, pending = false, kind = 'lime', size = 'regular' }: { label: string; onPress: () => void; disabled?: boolean; pending?: boolean; kind?: 'lime' | 'outline' | 'danger'; size?: 'regular' | 'small' }) {
   const palette = usePaymentsPalette();
   const buttonLabel = useBricolageButtonLabel();
+  const isPhone = useIsPhone();
   const lime = kind === 'lime';
   const ink = lime ? FYLL_LIME_INK : kind === 'danger' ? palette.danger : palette.text;
   return (
@@ -128,9 +135,9 @@ export function SwitcherButton({ label, onPress, disabled = false, pending = fal
       style={(state) => {
         const lit = isHovered(state) || state.pressed;
         return {
-          height: 52,
+          height: size === 'small' ? 40 : 52,
           borderRadius: 999,
-          paddingHorizontal: 20,
+          paddingHorizontal: size === 'small' ? 18 : 20,
           alignItems: 'center',
           justifyContent: 'center',
           borderWidth: lime ? 0 : 1,
@@ -140,7 +147,7 @@ export function SwitcherButton({ label, onPress, disabled = false, pending = fal
         };
       }}
     >
-      {pending ? <ActivityIndicator size="small" color={ink} /> : <Text style={[{ color: ink, fontSize: 16 }, buttonLabel]}>{label}</Text>}
+      {pending ? <ActivityIndicator size="small" color={ink} /> : <Text style={[{ color: ink, fontSize: size === 'small' ? (isPhone ? 14 : 15) : 16 }, buttonLabel]}>{label}</Text>}
     </Pressable>
   );
 }

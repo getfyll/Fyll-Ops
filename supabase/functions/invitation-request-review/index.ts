@@ -50,6 +50,8 @@ Verdicts:
 - "decline": one or more rules are clearly not met (for example a policy answer is "No", or the message says they have not started yet).
 - "needs_review": the answers are met on paper but something is unclear or looks off (a message that is too vague to judge, a handle that looks fake, signs of spam). Say what a person should check.
 
+When they pasted a policy, read it: if it is not really a policy (too short, copied from somewhere unrelated, missing what it should cover), say so in the reasons and use "needs_review" or "decline". When they gave a link or a file, you can't open it: tell the admin in the reasons to open it before inviting.
+
 Write "reasons" for the Fyll admin: short, plain sentences, one per point.
 
 Write the email only for "decline" (for other verdicts return empty strings). The email goes to the applicant from the Fyll team. It must:
@@ -141,6 +143,22 @@ const sendEmail = async (to: string, subject: string, text: string) => {
   return data;
 };
 
+// The policies they shared on the form. Links and files can't be opened here, so the AI is told only
+// that one was given; pasted text is passed in (clipped) so it can judge whether it is a real policy.
+const describeEvidence = (raw: unknown): string[] => {
+  if (!raw || typeof raw !== 'object') return ['Policies shared: none (older form)'];
+  const evidence = raw as Record<string, { kind?: string; value?: string } | undefined>;
+  return (['refund', 'return', 'delivery'] as const).map((key) => {
+    const item = evidence[key];
+    const name = `${key[0].toUpperCase()}${key.slice(1)} policy shared`;
+    if (!item) return `${name}: nothing`;
+    if (item.kind === 'same_as_refund') return `${name}: they say it is inside their refund policy`;
+    if (item.kind === 'link') return `${name}: a link (${String(item.value ?? '').slice(0, 300)}), a person must open it`;
+    if (item.kind === 'file') return `${name}: an uploaded file, a person must open it`;
+    return `${name}: pasted text:\n"""\n${String(item.value ?? '').slice(0, 4000)}\n"""`;
+  });
+};
+
 const assess = async (request: Record<string, unknown>, hasAccount: boolean): Promise<Assessment> => {
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
   if (!apiKey) throw new Error('AI is not set up (missing ANTHROPIC_API_KEY)');
@@ -153,8 +171,10 @@ const assess = async (request: Record<string, unknown>, hasAccount: boolean): Pr
     `Has a refund policy: ${yesNo(request.refund_policy)}`,
     `Has a return policy: ${yesNo(request.return_policy)}`,
     `Has a delivery policy: ${yesNo(request.delivery_policy)}`,
-    `Instagram: ${request.instagram_handle ? `@${request.instagram_handle}` : 'none given'}`,
-    `TikTok: ${request.tiktok_handle ? `@${request.tiktok_handle}` : 'none given'}`,
+    `Instagram: ${request.instagram_handle ? `@${String(request.instagram_handle).replace(/^@+/, '')}` : 'none given'}`,
+    `TikTok: ${request.tiktok_handle ? `@${String(request.tiktok_handle).replace(/^@+/, '')}` : 'none given'}`,
+    `Says they are already selling: ${request.already_selling === true ? 'Yes' : request.already_selling === false ? 'No' : 'Not asked (older form)'}`,
+    ...describeEvidence(request.policy_evidence),
     `Their message: ${request.message}`,
     `Already has a Fyll account with this email: ${hasAccount ? 'Yes (they can use free Fyll Lite now)' : 'No'}`,
   ].join('\n');

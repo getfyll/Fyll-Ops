@@ -271,8 +271,8 @@ export function SwitchBusinessPanel({ variant, onClose, startAdding = false }: {
                         <Text style={{ color: palette.muted, fontSize: 13, lineHeight: 19 }}>Nothing in the business is deleted. You can add it again with its login.</Text>
                       </View>
                       <View style={{ flexDirection: 'row', gap: 10 }}>
-                        <View style={{ flex: 1 }}><SwitcherButton kind="outline" label="Keep" onPress={() => setRemoving(null)} /></View>
-                        <View style={{ flex: 1 }}><SwitcherButton kind="danger" label="Remove" onPress={() => { forget(business.businessId, business.userId); setRemoving(null); }} /></View>
+                        <View style={{ flex: 1 }}><SwitcherButton kind="outline" size="small" label="Keep" onPress={() => setRemoving(null)} /></View>
+                        <View style={{ flex: 1 }}><SwitcherButton kind="danger" size="small" label="Remove" onPress={() => { forget(business.businessId, business.userId); setRemoving(null); }} /></View>
                       </View>
                     </View>
                   ) : null}

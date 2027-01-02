@@ -26,6 +26,8 @@ export default function RefundsInsightScreen({ inline }: { inline?: boolean }) {
     { key: 'month', label: 'This Month' },
     { key: '30d', label: 'Last 30 days' },
     { key: 'year', label: 'This Year' },
+    { key: 'lastYear', label: 'Last Year' },
+    { key: 'all', label: 'All Time' },
   ];
 
   // Get refunded orders in range

@@ -307,8 +307,8 @@ function KpiGrid({
   );
 }
 
-const RANGE_LABEL_LONG: Record<TimeRange, string> = { '7d': 'last 7 days', month: 'this month', '30d': 'last 30 days', year: 'this year' };
-const RANGE_LABEL_PREVIOUS: Record<TimeRange, string> = { '7d': 'previous 7 days', month: 'last month', '30d': 'previous 30 days', year: 'last year' };
+const RANGE_LABEL_LONG: Record<TimeRange, string> = { '7d': 'last 7 days', month: 'this month', '30d': 'last 30 days', year: 'this year', lastYear: 'last year', all: 'all time' };
+const RANGE_LABEL_PREVIOUS: Record<TimeRange, string> = { '7d': 'previous 7 days', month: 'last month', '30d': 'previous 30 days', year: 'last year', lastYear: 'the year before', all: '' };
 const WEEKDAY_LONG: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
 
 // The Today card on phones: a short row with the figure on the left and the day's shape on the right.
@@ -437,7 +437,7 @@ function InsightsHeroCard({
       (top, point) => (point.value > (top?.value ?? 0) ? { label: point.label, value: point.value } : top),
       null
     );
-    const unit = timeRange === '7d' ? 'day' : timeRange === 'year' ? 'month' : 'week';
+    const unit = timeRange === '7d' ? 'day' : timeRange === 'year' || timeRange === 'lastYear' || timeRange === 'all' ? 'month' : 'week';
     const bestName = timeRange === '7d' ? (WEEKDAY_LONG[best?.label ?? ''] ?? best?.label ?? '') : best?.label ?? '';
     const refundText = analytics.refundsAmount > 0
       ? ` ${formatCurrency(analytics.refundsAmount)} went back in refunds.`
@@ -477,7 +477,7 @@ function InsightsHeroCard({
     stats = kpis.slice(1).map((kpi) => ({ label: kpi.label, value: kpi.getValue(analytics) }));
   }
 
-  const hasChange = change !== undefined && Number.isFinite(change);
+  const hasChange = change !== undefined && Number.isFinite(change) && timeRange !== 'all';
   const up = (change ?? 0) >= 0;
   const chipInk = !hasChange ? palette.muted : up ? palette.limeOnSurface : palette.danger;
   const chipBg = !hasChange ? palette.softFill : up ? palette.nudgeBg : palette.dangerBg;
@@ -628,6 +628,8 @@ export default function InsightsScreen() {
       { key: 'month', label: 'Month' },
       { key: '30d', label: '30 days' },
       { key: 'year', label: 'Year' },
+      { key: 'lastYear', label: 'Last year' },
+      { key: 'all', label: 'All time' },
     ],
     []
   );

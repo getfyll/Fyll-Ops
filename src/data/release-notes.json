@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "version": "2.19.3",
+      "date": "2027-01-02T18:00:00Z",
+      "features": [
+        "Insights and Finance have Last year and All time in the date filter, so last year's sales, orders and money are one tap away now that it's a new year.",
+        "Request an invitation starts with five quick questions and tells you straight away if your business is ready. If something is missing, you get the free policy tools to fix it and can start on Fyll Lite now.",
+        "When you request an invitation you can share your refund, return and delivery policies as a link, pasted text or a file, so the Fyll team can review them.",
+        "Fyll Lite sign-up is shorter (four steps) and shows the fyll | Lite logo, so you know which account you're making."
+      ],
+      "fixes": [
+        "Fyll console: Instagram and TikTok links on invite requests no longer have two @ signs.",
+        "Get started no longer says \"Your account is still loading\" when you were already signed in with an account that has no business.",
+        "Switch business: the Keep and Remove buttons are smaller, and business names are a little smaller on phones."
+      ]
+    },
+    {
       "version": "2.19.1",
       "date": "2027-01-01T21:00:00Z",
       "features": [

@@ -41,6 +41,8 @@ export default function PartnerJobsInsightScreen({ inline }: { inline?: boolean 
     { key: 'month', label: 'This Month' },
     { key: '30d', label: 'Last 30 days' },
     { key: 'year', label: 'This Year' },
+    { key: 'lastYear', label: 'Last Year' },
+    { key: 'all', label: 'All Time' },
   ];
 
   const dispatchedJobs = useMemo(() => (
@@ -135,7 +137,7 @@ export default function PartnerJobsInsightScreen({ inline }: { inline?: boolean 
   const topService = serviceBreakdown[0];
   const awaitingDispatch = partnerJobs.filter((job) => job.status === 'awaiting_dispatch').length;
   const jobsThisMonth = jobsByMonth[jobsByMonth.length - 1]?.value ?? 0;
-  const rangeLong = timeRange === '7d' ? 'last 7 days' : timeRange === '30d' ? 'last 30 days' : timeRange === 'year' ? 'this year' : 'this month';
+  const rangeLong = timeRange === '7d' ? 'last 7 days' : timeRange === '30d' ? 'last 30 days' : timeRange === 'year' ? 'this year' : timeRange === 'lastYear' ? 'last year' : timeRange === 'all' ? 'all time' : 'this month';
   const jobsSentence = topCategory
     ? { bold: `${topCategory.label} is your top category`, rest: topService ? `, and ${topService.label} is your top service.` : '.' }
     : { bold: 'No partner jobs yet', rest: ' in this period.' };

@@ -21,6 +21,7 @@ import { supabaseData } from '@/lib/supabase/data';
 import { supabaseSettings } from '@/lib/supabase/settings';
 import { buildSocialCheckoutUrl, getPaymentLinkOrigin } from '@/lib/tracking-url';
 import { openWhatsApp } from '@/lib/open-whatsapp';
+import { FyllProductLockup } from '@/components/FyllLogo';
 
 // Get started: a free Fyll Lite account and a first bill in about two minutes. Five steps: account, what to start
 // with, the business, where customers pay, the first bill. Then the usual Bills page. Everything here can be changed
@@ -42,7 +43,6 @@ const C = {
   error: '#FF7A6B',
 };
 
-const wordmark = require('../../assets/fyll-wordmark-thick-light.png');
 
 const STEPS = 5;
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -110,8 +110,13 @@ export default function GetStartedScreen() {
   const userId = useAuthStore((s) => s.currentUser?.id ?? '');
   const { saveSettings, businessSlug } = useBusinessSettings();
 
-  // Signed in already (a refresh halfway through): carry on from step 2.
-  const [step, setStep] = useState<Step>(isAuthenticated ? 2 : 1);
+  // Signed in already (a refresh halfway through): carry on from the business step.
+  // Step 2 ("What do you want to start with?") is skipped: Get started is the free Fyll Lite sign-up,
+  // and the database keeps every new business without an invite on Lite (20261223120000_fyll_lite_lock),
+  // so offering the shop, stock or full Fyll Ops there promised things they wouldn't get.
+  // Only when that sign-in has a business: someone signed in without one (a console account, say) starts at
+  // the account step, and signing up there replaces that sign-in.
+  const [step, setStep] = useState<Step>(isAuthenticated && businessId ? 3 : 1);
   const [error, setError] = useState<string>('');
 
   // 1 · Account
@@ -180,7 +185,7 @@ export default function GetStartedScreen() {
         await mergeBusinessData(id, { businessPhone: normalizeNigerianPhone(phone), signupSource: 'get-started' }).catch(() => undefined);
       }
     },
-    onSuccess: () => next(2),
+    onSuccess: () => next(3),
     onError: (err) => fail(err instanceof Error ? err.message : 'Could not create your account.'),
   });
 
@@ -199,6 +204,10 @@ export default function GetStartedScreen() {
     mutationFn: async () => {
       if (!businessId) throw new Error('Your account is still loading. Try again in a moment.');
       const trimmed = businessName.trim();
+      // Start in Fyll Lite (what the skipped "start with" step saved for "Get paid by customers").
+      const plan = planForGoals(['pay']);
+      await saveAppMode(businessId, plan.appMode);
+      await mergeBusinessData(businessId, { startGoals: ['pay'], enabledFeatures: plan.enabledFeatures });
       const result = await saveSettings({ businessName: trimmed, companyName: trimmed, ...(phone ? { businessPhone: normalizeNigerianPhone(phone) } : {}) });
       if (!result.success) throw new Error(result.error || 'Could not save your business.');
       await mergeBusinessData(businessId, { businessCategory: category, salesChannels: channels });
@@ -331,7 +340,8 @@ export default function GetStartedScreen() {
     if (step === 1) {
       return (
         <>
-          <Image source={wordmark} style={{ height: 24, width: 44, tintColor: C.ink }} resizeMode="contain" accessibilityLabel="Fyll" />
+          {/* fyll | Lite, small, so they know this is the free Fyll Lite account. */}
+          <FyllProductLockup label="Lite" dark size={16} />
           {heading('Get paid.\nKeep a record.', 'Make a bill, send it to your customer, and see every sale in one place. Free, and takes about two minutes.')}
           <View style={{ gap: 14 }}>
             <Field label="Your name" value={name} onChangeText={setName} placeholder="Amaka Obi" autoComplete="name" textContentType="name" />
@@ -541,7 +551,10 @@ export default function GetStartedScreen() {
   );
 
   // You can't go back to the sign-up step once the account exists.
-  const canGoBack = step > 2 && !created;
+  const canGoBack = step > 3 && !created;
+  // What the progress bar shows: four steps, since step 2 is skipped.
+  const shownStep = step === 1 ? 1 : step - 1;
+  const shownSteps = STEPS - 1;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.ground }}>
@@ -550,16 +563,16 @@ export default function GetStartedScreen() {
           <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' }}>
             <View style={{ paddingTop: 14, paddingHorizontal: 20, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               {canGoBack ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => next((step - 1) as Step)} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)' }}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => next((step === 3 ? 1 : step - 1) as Step)} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)' }}>
                   <ChevronLeft size={19} color={C.ink} strokeWidth={2.4} />
                 </Pressable>
               ) : <View style={{ width: 40 }} />}
-              <View accessibilityLabel={`Step ${step} of ${STEPS}`} style={{ flex: 1, flexDirection: 'row', gap: 5 }}>
-                {Array.from({ length: STEPS }, (_, index) => (
-                  <View key={index} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: index < step ? C.lime : 'rgba(255,255,255,0.12)' }} />
+              <View accessibilityLabel={`Step ${shownStep} of ${shownSteps}`} style={{ flex: 1, flexDirection: 'row', gap: 5 }}>
+                {Array.from({ length: shownSteps }, (_, index) => (
+                  <View key={index} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: index < shownStep ? C.lime : 'rgba(255,255,255,0.12)' }} />
                 ))}
               </View>
-              <Text style={{ width: 40, textAlign: 'right', color: C.hint, fontSize: 12.5 }}>{step}/{STEPS}</Text>
+              <Text style={{ width: 40, textAlign: 'right', color: C.hint, fontSize: 12.5 }}>{shownStep}/{shownSteps}</Text>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: 22, paddingHorizontal: 20, paddingBottom: 20, gap: 24 }}>
               {body}

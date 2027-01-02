@@ -30,6 +30,8 @@ export default function PartnerBillsInsightScreen({ inline }: { inline?: boolean
     { key: 'month', label: 'This Month' },
     { key: '30d', label: 'Last 30 days' },
     { key: 'year', label: 'This Year' },
+    { key: 'lastYear', label: 'Last Year' },
+    { key: 'all', label: 'All Time' },
   ];
 
   const partnerById = useMemo(() => new Map(partners.map((p) => [p.id, p] as const)), [partners]);

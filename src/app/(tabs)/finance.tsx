@@ -107,7 +107,8 @@ type MobileFinanceMenuOption =
   | { type: 'tab'; key: TabType; label: string; icon: typeof TrendingUp }
   | { type: 'procurement-page'; key: ProcurementWorkspaceSection; label: string; icon: typeof TrendingUp }
   | { type: 'route'; key: 'calculator'; label: string; icon: typeof TrendingUp; href: '/calculator' };
-type OverviewRange = '7d' | 'month' | '30d' | 'year';
+// 'lastYear' is the previous calendar year; 'all' runs from the business's first record to now.
+type OverviewRange = '7d' | 'month' | '30d' | 'year' | 'lastYear' | 'all';
 type FinanceSettingsView = 'suppliers' | 'categories' | 'fixed-costs' | 'salary-templates' | 'statuses' | 'rules' | 'export';
 
 type TrendBucket = {
@@ -426,6 +427,8 @@ const overviewRangeOptions: { key: OverviewRange; label: string }[] = [
   { key: 'month', label: 'This Month' },
   { key: '30d', label: 'Last 30 days' },
   { key: 'year', label: 'This Year' },
+  { key: 'lastYear', label: 'Last Year' },
+  { key: 'all', label: 'All Time' },
 ];
 const DEFAULT_PROCUREMENT_STATUSES = ['Draft', 'Sent', 'Confirmed', 'Received', 'Cancelled'];
 const STAMP_DUTY_THRESHOLD = 10000;
@@ -5043,40 +5046,22 @@ const buildExpenseDescription = (
     setActiveProcurementVariantLineId(null);
   };
 
-  const overviewWindow = useMemo(() => {
-    const nowMs = Date.now();
-    const now = new Date(nowMs);
-
-    if (overviewRange === '7d') {
-      return {
-        startMs: nowMs - (7 * 24 * 60 * 60 * 1000),
-        endMs: nowMs + 1,
-        label: 'Last 7 days',
-      };
-    }
-
-    if (overviewRange === 'year') {
-      return {
-        startMs: new Date(now.getFullYear(), 0, 1).getTime(),
-        endMs: nowMs + 1,
-        label: 'This Year',
-      };
-    }
-
-    if (overviewRange === 'month') {
-      return {
-        startMs: new Date(now.getFullYear(), now.getMonth(), 1).getTime(),
-        endMs: nowMs + 1,
-        label: 'This Month',
-      };
-    }
-
-    return {
-      startMs: nowMs - (30 * 24 * 60 * 60 * 1000),
-      endMs: nowMs + 1,
-      label: 'Last 30 days',
+  // The earliest finance record (order, expense, other income or purchase), where "All Time" starts. Fixed
+  // costs are spread over the window, so starting at 1970 would invent decades of rent.
+  const firstRecordMs = useMemo(() => {
+    let earliest = Number.POSITIVE_INFINITY;
+    const consider = (value?: string) => {
+      const timestamp = parseTimestamp(value);
+      if (timestamp !== null && timestamp > 0 && timestamp < earliest) earliest = timestamp;
     };
-  }, [overviewRange]);
+    orders.forEach((order) => consider(order.orderDate ?? order.createdAt));
+    expenses.forEach((expense) => consider(expense.date ?? expense.createdAt));
+    otherIncomes.forEach((income) => consider(income.date ?? income.createdAt));
+    procurements.forEach((procurement) => consider(procurement.createdAt));
+    if (!Number.isFinite(earliest)) return new Date(new Date().getFullYear(), 0, 1).getTime();
+    const first = new Date(earliest);
+    return new Date(first.getFullYear(), first.getMonth(), 1).getTime();
+  }, [orders, expenses, otherIncomes, procurements]);
 
   const calcPeriodWindow = useCallback((range: OverviewRange) => {
     const nowMs = Date.now();
@@ -5084,8 +5069,13 @@ const buildExpenseDescription = (
     if (range === '7d') return { startMs: nowMs - 7 * 24 * 60 * 60 * 1000, endMs: nowMs + 1, label: 'Last 7 days' };
     if (range === 'month') return { startMs: new Date(now.getFullYear(), now.getMonth(), 1).getTime(), endMs: nowMs + 1, label: 'This Month' };
     if (range === 'year') return { startMs: new Date(now.getFullYear(), 0, 1).getTime(), endMs: nowMs + 1, label: 'This Year' };
+    if (range === 'lastYear') return { startMs: new Date(now.getFullYear() - 1, 0, 1).getTime(), endMs: new Date(now.getFullYear(), 0, 1).getTime(), label: 'Last Year' };
+    if (range === 'all') return { startMs: Math.min(firstRecordMs, nowMs), endMs: nowMs + 1, label: 'All Time' };
     return { startMs: nowMs - 30 * 24 * 60 * 60 * 1000, endMs: nowMs + 1, label: 'Last 30 days' };
-  }, []);
+  }, [firstRecordMs]);
+
+  const overviewWindow = useMemo(() => calcPeriodWindow(overviewRange), [calcPeriodWindow, overviewRange]);
+
 
   const revenuePeriodWindow = useMemo(() => calcPeriodWindow(revenuePeriod), [calcPeriodWindow, revenuePeriod]);
   const otherIncomePeriodWindow = useMemo(() => calcPeriodWindow(otherIncomePeriod), [calcPeriodWindow, otherIncomePeriod]);
@@ -6182,16 +6172,21 @@ const buildExpenseDescription = (
 
   const revenuePeriodTrendData = useMemo<LineChartDatum[]>(() => {
     const durationMs = Math.max(1, revenuePeriodWindow.endMs - revenuePeriodWindow.startMs);
-    const bucketCount = revenuePeriod === 'year' ? 12 : Math.min(8, Math.max(4, Math.ceil(durationMs / (4 * 24 * 60 * 60 * 1000))));
+    const monthsSpan = Math.max(1, Math.round(durationMs / (30.44 * 24 * 60 * 60 * 1000)));
+    const yearly = revenuePeriod === 'year' || revenuePeriod === 'lastYear';
+    // All time: one bar per month (up to two years' worth), labelled with the year.
+    const bucketCount = yearly ? 12 : revenuePeriod === 'all' ? Math.min(24, Math.max(4, monthsSpan)) : Math.min(8, Math.max(4, Math.ceil(durationMs / (4 * 24 * 60 * 60 * 1000))));
     const bucketSize = durationMs / bucketCount;
     const buckets = Array.from({ length: bucketCount }, (_, index) => {
       const start = revenuePeriodWindow.startMs + index * bucketSize;
       const end = index === bucketCount - 1 ? revenuePeriodWindow.endMs : revenuePeriodWindow.startMs + (index + 1) * bucketSize;
       return {
         key: `${index}-${Math.round(start)}`,
-        label: revenuePeriod === 'year'
+        label: yearly
           ? format(new Date(start), 'MMM')
-          : format(new Date(start), 'MMM d'),
+          : revenuePeriod === 'all'
+            ? format(new Date(start), 'MMM yy')
+            : format(new Date(start), 'MMM d'),
         start,
         end,
         value: 0,

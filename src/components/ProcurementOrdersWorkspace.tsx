@@ -25,7 +25,7 @@ export type ProcurementWorkspaceSection =
   | 'fee-templates';
 
 type ProcurementStatusFilter = string;
-type ProcurementDateFilter = '7d' | 'month' | '30d' | 'year';
+type ProcurementDateFilter = '7d' | 'month' | '30d' | 'year' | 'lastYear' | 'all';
 type GoodsReceiptFilter = 'all' | 'awaiting' | 'partial' | 'complete';
 type GoodsReceiptSort = 'date' | 'urgency' | 'progress';
 type BulkEditField =
@@ -178,6 +178,8 @@ const procurementDateFilterOptions: { key: ProcurementDateFilter; label: string 
   { key: 'month', label: 'This Month' },
   { key: '30d', label: 'Last 30 days' },
   { key: 'year', label: 'This Year' },
+  { key: 'lastYear', label: 'Last Year' },
+  { key: 'all', label: 'All Time' },
 ];
 
 const procurementStatusColorOptions = [
@@ -239,6 +241,14 @@ const tintColor = (hexColor: string, fallback: string) => {
   const g = Number.parseInt(normalized.slice(2, 4), 16);
   const b = Number.parseInt(normalized.slice(4, 6), 16);
   return `rgba(${r}, ${g}, ${b}, 0.14)`;
+};
+
+// Where each date filter starts and ends (end is exclusive; only Last Year ends before now).
+const getDateFilterWindow = (filter: ProcurementDateFilter) => {
+  const now = new Date();
+  if (filter === 'all') return { startMs: 0, endMs: Number.POSITIVE_INFINITY };
+  if (filter === 'lastYear') return { startMs: new Date(now.getFullYear() - 1, 0, 1).getTime(), endMs: new Date(now.getFullYear(), 0, 1).getTime() };
+  return { startMs: getDateFilterStartMs(filter), endMs: Number.POSITIVE_INFINITY };
 };
 
 const getDateFilterStartMs = (filter: ProcurementDateFilter) => {
@@ -843,8 +853,8 @@ export function ProcurementOrdersWorkspace({
   const hasFloatingMenuOpen = Boolean(openActionMenuId || openStatusMenuId || openProductMenuId || openPoMenuId || openDateCellId || openFeeCellKey);
 
   const periodRows = useMemo(() => {
-    const startMs = getDateFilterStartMs(dateFilter);
-    return rows.filter((row) => row.createdAtMs >= startMs);
+    const { startMs, endMs } = getDateFilterWindow(dateFilter);
+    return rows.filter((row) => row.createdAtMs >= startMs && row.createdAtMs < endMs);
   }, [dateFilter, rows]);
 
   const filteredRows = useMemo(() => {

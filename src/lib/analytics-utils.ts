@@ -4,7 +4,43 @@ import { isPickupOrder } from '@/lib/pickup';
 import type { Order, OrderClassification, Product, ProductVariant } from './state/fyll-store';
 import { normalizeProductType } from './product-utils';
 
-export type TimeRange = '7d' | 'month' | '30d' | 'year';
+// 'lastYear' is the whole previous calendar year; 'all' is everything since the first order.
+export type TimeRange = '7d' | 'month' | '30d' | 'year' | 'lastYear' | 'all';
+
+// The range picker list shared by Insights and Finance, so every screen offers the same choices.
+export const TIME_RANGE_LABELS: Record<TimeRange, string> = {
+  '7d': 'Last 7 days',
+  month: 'This Month',
+  '30d': 'Last 30 days',
+  year: 'This Year',
+  lastYear: 'Last Year',
+  all: 'All Time',
+};
+
+// Sums into calendar-month buckets. Inside one calendar year the labels are Jan..Dec (as before). When the
+// orders span more than one year (All time) each month keeps its year ("Jan 26"), so January of two
+// different years is never added together.
+function bucketByMonth<T>(items: T[], dateOf: (item: T) => Date, valueOf: (item: T) => number): ChartDataPoint[] {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dated = items
+    .map((item) => ({ date: dateOf(item), value: valueOf(item) }))
+    .filter((entry) => !Number.isNaN(entry.date.getTime()));
+  const years = new Set(dated.map((entry) => entry.date.getFullYear()));
+  if (years.size <= 1) {
+    const totals = new Array(12).fill(0);
+    dated.forEach((entry) => { totals[entry.date.getMonth()] += entry.value; });
+    return months.map((label, index) => ({ label, value: totals[index] }));
+  }
+  const monthIndex = (date: Date) => date.getFullYear() * 12 + date.getMonth();
+  const first = Math.min(...dated.map((entry) => monthIndex(entry.date)));
+  const last = Math.max(...dated.map((entry) => monthIndex(entry.date)));
+  const totals = new Array(last - first + 1).fill(0);
+  dated.forEach((entry) => { totals[monthIndex(entry.date) - first] += entry.value; });
+  return totals.map((value, offset) => {
+    const index = first + offset;
+    return { label: `${months[index % 12]} ${String(Math.floor(index / 12)).slice(-2)}`, value };
+  });
+}
 export type TabKey = 'sales' | 'orders' | 'customers' | 'inventory' | 'services';
 
 export interface ChartDataPoint {
@@ -406,6 +442,13 @@ export function getDateRange(range: TimeRange): { start: Date; end: Date } {
     case 'year':
       start.setMonth(0, 1); // January 1st of current year
       break;
+    case 'lastYear':
+      start.setFullYear(start.getFullYear() - 1, 0, 1); // January 1st of last year…
+      end.setFullYear(start.getFullYear(), 11, 31); // …to December 31st of last year
+      break;
+    case 'all':
+      start.setTime(0); // everything Fyll has
+      break;
   }
 
   return { start, end };
@@ -416,6 +459,16 @@ export function getDateRange(range: TimeRange): { start: Date; end: Date } {
  */
 export function getPreviousPeriodRange(range: TimeRange): { start: Date; end: Date } {
   const { start: currentStart, end: currentEnd } = getDateRange(range);
+  // All time has nothing before it: compare it with itself, so changes read 0% instead of a made-up jump.
+  if (range === 'all') return { start: currentStart, end: currentEnd };
+  // Last year compares with the calendar year before it.
+  if (range === 'lastYear') {
+    const start = new Date(currentStart);
+    start.setFullYear(start.getFullYear() - 1);
+    const end = new Date(currentEnd);
+    end.setFullYear(end.getFullYear() - 1);
+    return { start, end };
+  }
   const duration = currentEnd.getTime() - currentStart.getTime();
 
   const previousEnd = new Date(currentStart.getTime() - 1);
@@ -516,19 +569,7 @@ export function groupByWeek(orders: Order[], start: Date, end: Date): ChartDataP
  * Group orders by month and sum sales
  */
 export function groupByMonth(orders: Order[]): ChartDataPoint[] {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthSales = new Array(12).fill(0);
-
-  orders.forEach((order) => {
-    const orderDate = getOrderDate(order);
-    const month = orderDate.getMonth();
-    monthSales[month] += order.totalAmount;
-  });
-
-  return months.map((label, index) => ({
-    label,
-    value: monthSales[index],
-  }));
+  return bucketByMonth(orders, getOrderDate, (order) => order.totalAmount);
 }
 
 /**
@@ -841,19 +882,7 @@ export function groupServiceByWeek(
 }
 
 export function groupServiceByMonth(orders: Order[], products: Product[]): ChartDataPoint[] {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthRevenue = new Array(12).fill(0);
-
-  orders.forEach((order) => {
-    const orderDate = getOrderDate(order);
-    const month = orderDate.getMonth();
-    monthRevenue[month] += getServiceRevenueForOrder(order, products);
-  });
-
-  return months.map((label, index) => ({
-    label,
-    value: monthRevenue[index],
-  }));
+  return bucketByMonth(orders, getOrderDate, (order) => getServiceRevenueForOrder(order, products));
 }
 
 export function getServiceRevenueByPeriod(
@@ -950,19 +979,7 @@ export function groupAddOnsByWeek(
 }
 
 export function groupAddOnsByMonth(orders: Order[]): ChartDataPoint[] {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthRevenue = new Array(12).fill(0);
-
-  orders.forEach((order) => {
-    const date = getOrderDate(order);
-    const month = date.getMonth();
-    monthRevenue[month] += getAddOnRevenueForOrder(order);
-  });
-
-  return months.map((label, index) => ({
-    label,
-    value: monthRevenue[index],
-  }));
+  return bucketByMonth(orders, getOrderDate, getAddOnRevenueForOrder);
 }
 
 export function getAddOnRevenueByPeriod(
@@ -1226,19 +1243,7 @@ export function groupOrdersByWeek(orders: Order[], start: Date, end: Date): Char
 }
 
 export function groupOrdersByMonth(orders: Order[]): ChartDataPoint[] {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthCounts = new Array(12).fill(0);
-
-  orders.forEach((order) => {
-    const orderDate = getOrderDate(order);
-    const month = orderDate.getMonth();
-    monthCounts[month] += 1;
-  });
-
-  return months.map((label, index) => ({
-    label,
-    value: monthCounts[index],
-  }));
+  return bucketByMonth(orders, getOrderDate, () => 1);
 }
 
 // ====== CUSTOMERS TAB HELPERS ======
