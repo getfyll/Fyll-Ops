@@ -29,6 +29,8 @@ import { getFyllPublicAppOrigin } from '@/lib/fyll-app-url';
 import { buildCustomerTrackingUrl } from '@/lib/tracking-url';
 import { useWooCommerceAvailable } from '@/hooks/useWooCommerceAvailable';
 import { buildWhatsAppUrl } from '@/lib/quotes';
+import { BrandSwitch } from '@/components/BrandSwitch';
+import { SHOPPER_SHARE_LIVE, isStorefrontCheckoutOrder, normalizeShopperPhone, nextEditShopperShare, sendShopperStage, describeShopperShareReason, type ShopperShare } from '@/lib/shopper-share';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { sendOrderNotification } from '@/hooks/useWebPushNotifications';
 import { addBusinessDays, getCustomerTrackingCode, isPickupTimeline, resolveOrderTimeline } from '@/lib/fulfillment';
@@ -467,6 +469,8 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
   const [isAddingCustomItem, setIsAddingCustomItem] = useState(false);
   const [showDiscountInput, setShowDiscountInput] = useState(false);
   const [sendReceipt, setSendReceipt] = useState(false);
+  // "Send to Fyll Shopper": on for new orders; an existing order keeps what the seller chose for it.
+  const [sendToShopper, setSendToShopper] = useState<boolean>(true);
   const [sendToWoo, setSendToWoo] = useState(false);
   const [notifyWooCustomer, setNotifyWooCustomer] = useState(false);
   const [stateSearchQuery, setStateSearchQuery] = useState('');
@@ -629,6 +633,7 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
     setCustomerName(editingOrder.customerName ?? '');
     setCustomerEmail(editingOrder.customerEmail ?? '');
     setCustomerPhone(editingOrder.customerPhone ?? '');
+    setSendToShopper(editingOrder.shopperShare?.enabled ?? false);
     setDeliveryState(normalizeDeliveryStateValue(editingOrder.deliveryState ?? ''));
     setDeliveryAddress(editingOrder.deliveryAddress ?? '');
     setDeliveryPostcode(editingOrder.deliveryPostcode ?? '');
@@ -1437,6 +1442,29 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
     }
   };
 
+  // Storefront checkout orders already email the shopper, so the switch is only for orders logged by hand.
+  const showShopperOption = SHOPPER_SHARE_LIVE
+    && !params.linkPaymentId
+    && !socialCheckoutReference.trim()
+    && !(editingOrder && isStorefrontCheckoutOrder(editingOrder));
+  const shopperPhoneTyped = Boolean(customerPhone.trim());
+  const shopperPhoneValid = Boolean(normalizeShopperPhone(customerPhone));
+  const shopperShareOn = showShopperOption && sendToShopper && shopperPhoneTyped;
+
+  // Send the confirmation in the background once the order is saved. Nothing is sent twice: a stage that already
+  // went out is skipped (shopper-share.ts). The result shows on the order page, with Try again if it failed.
+  const sendToShopperInBackground = (orderId: string, retry: boolean) => {
+    const saved = useFyllStore.getState().orders.find((entry) => entry.id === orderId);
+    if (!saved?.shopperShare?.enabled) return;
+    void sendShopperStage(saved, 'confirmed', (id, updates) => updateOrder(id, updates, businessId), { retry })
+      .then((result) => {
+        if (result?.status === 'failed') {
+          showToast('error', `Couldn't send to Fyll Shopper: ${describeShopperShareReason(result.reason)}. Try again from the order.`);
+        }
+      })
+      .catch((error) => console.warn('Send to Fyll Shopper failed:', error));
+  };
+
   // Pre-order items get the delivery day. When the shop sells some of the order's products as pre-orders,
   // only those are marked (the rest are ready and wait for them, as in the shop); otherwise every product is.
   const applyPreorderToItems = (list: OrderItem[]): OrderItem[] => {
@@ -1562,9 +1590,12 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
           fulfillmentOriginalEta: nextOriginalEta.toISOString(),
           fulfillmentEffectiveEta: keepRevisedEta ? editingOrder.fulfillmentEffectiveEta : nextOriginalEta.toISOString(),
           orderDate: orderDateValue.toISOString(),
+          ...(showShopperOption ? { shopperShare: nextEditShopperShare(editingOrder.shopperShare, shopperShareOn) } : {}),
           updatedAt: new Date().toISOString(),
           updatedBy: currentUser?.name,
         }, businessId);
+        // Switched on while editing: the confirmation goes out only if it never went out before.
+        if (shopperShareOn) sendToShopperInBackground(editingOrder.id, false);
 
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         showToast('success', 'Order updated successfully.');
@@ -1620,9 +1651,14 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
         createdAt: orderDateIso,
         updatedAt: new Date().toISOString(),
         createdBy: currentUser?.name,
+        ...(showShopperOption && shopperPhoneTyped
+          ? { shopperShare: (shopperShareOn ? { enabled: true, status: 'pending' } : { enabled: false, status: 'off' }) as ShopperShare }
+          : {}),
       };
 
       await addOrder(order, businessId);
+      // The order was saved as "pending", so this send is the one that owns it.
+      if (shopperShareOn) sendToShopperInBackground(order.id, true);
 
       // Created from a storefront / website payment: link that payment to this order.
       const linkPaymentId = typeof params.linkPaymentId === 'string' ? params.linkPaymentId.trim() : '';
@@ -1695,7 +1731,7 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
       }
 
       // Optional WhatsApp receipt: a ready-to-send message with the order, total and tracking link.
-      if (sendReceipt && customerPhone.trim()) {
+      if (sendReceipt && customerPhone.trim() && !shopperShareOn) {
         try {
           const firstName = customerName.trim().split(/\s+/)[0] || 'there';
           const lineText = items.map((item) => {
@@ -3340,7 +3376,29 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
                 <Text style={{ color: palette.text, fontSize: 17, fontWeight: '600' }}>Total</Text>
                 <MoneyText style={{ color: palette.text, fontSize: compact ? 30 : 38, letterSpacing: -1.2 }} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(totalAmount)}</MoneyText>
               </View>
-              {isEditing ? null : <Pressable
+              {showShopperOption ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: shopperPhoneTyped ? 1 : 0.55 }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: palette.text, fontSize: 15, fontWeight: '500' }}>Send to Fyll Shopper</Text>
+                    <Text style={{ color: shopperPhoneTyped && !shopperPhoneValid && sendToShopper ? palette.danger : palette.muted, fontSize: 13 }}>
+                      {!shopperPhoneTyped
+                        ? 'Add a phone number to send'
+                        : !shopperPhoneValid && sendToShopper
+                          ? "This doesn't look like a Nigerian mobile number"
+                          : isEditing && editingOrder?.shopperShare?.lastStageSent && sendToShopper
+                            ? 'Already sent. Saving changes won\'t send it again.'
+                            : `${customerName.trim().split(/\s+/)[0] || 'Your customer'} gets a receipt and live tracking on WhatsApp.`}
+                    </Text>
+                  </View>
+                  <BrandSwitch
+                    value={shopperShareOn}
+                    onValueChange={setSendToShopper}
+                    disabled={!shopperPhoneTyped}
+                    accessibilityLabel="Send to Fyll Shopper"
+                  />
+                </View>
+              ) : null}
+              {isEditing || shopperShareOn ? null : <Pressable
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: sendReceipt, disabled: !receiptPhone }}
                 disabled={!receiptPhone}
@@ -3395,7 +3453,7 @@ export default function NewOrderScreen({ editOrderId: editOrderIdProp }: { editO
                 <Text style={{ color: FYLL_LIME_INK, fontSize: 18, fontWeight: '600' }}>{isSubmitting ? (isEditing ? 'Saving...' : 'Creating...') : isEditing ? 'Save changes' : isServiceOrder ? 'Create service order' : 'Create order'}</Text>
               </Pressable>
               <Text style={{ color: palette.faint, fontSize: 13.5, textAlign: 'center' }}>
-                {isEditing ? 'Changes update the order straight away' : sendReceipt && receiptPhone ? `Receipt goes to ${customerName.trim().split(/\s+/)[0] || 'the customer'} on WhatsApp` : 'You can edit the order after you create it'}
+                {isEditing ? 'Changes update the order straight away' : shopperShareOn ? `${customerName.trim().split(/\s+/)[0] || 'Your customer'} gets it on WhatsApp from Fyll` : sendReceipt && receiptPhone ? `Receipt goes to ${customerName.trim().split(/\s+/)[0] || 'the customer'} on WhatsApp` : 'You can edit the order after you create it'}
               </Text>
             </View>
           );

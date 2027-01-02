@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.19.4",
+      "date": "2027-01-02T18:30:00Z",
+      "features": [
+        "Invite past customers: on Customers, send your recent buyers one email so their orders are waiting in a free Fyll account. Each buyer only ever gets it once from your store, and See the email shows you what they'll get."
+      ],
+      "fixes": []
+    },
+    {
       "version": "2.19.3",
       "date": "2027-01-02T18:00:00Z",
       "features": [
