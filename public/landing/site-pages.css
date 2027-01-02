@@ -1,0 +1,46 @@
+/* Features and Pricing pages (fyll.app/features, fyll.app/pricing). Built on tools.css. */
+
+.page { padding-top: clamp(40px, 6vw, 88px); padding-bottom: 96px; font-family: var(--sans); color: var(--ink); }
+.page-hero { max-width: 860px; }
+.page-hero.center { margin: 0 auto; text-align: center; display: grid; justify-items: center; }
+.page-hero h1 { font-weight: 600; font-size: clamp(38px, 6vw, 72px); letter-spacing: -.03em; line-height: 1.02; margin: 14px 0 18px; }
+.page-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+
+.feature-group { margin-top: clamp(56px, 7vw, 96px); }
+.feature-group h2, .page-end h2, .page-faq h2 { font-weight: 600; font-size: clamp(26px, 3.2vw, 40px); letter-spacing: -.02em; line-height: 1.1; margin: 0 0 22px; }
+.feature-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.feature { background: var(--mist); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px; }
+.feature h3 { font-size: 18px; font-weight: 700; margin: 0 0 8px; }
+.feature p { margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--ink-2); }
+
+.page-end { margin-top: clamp(64px, 8vw, 112px); padding: clamp(28px, 4vw, 48px); border-radius: var(--r-xl); background: var(--forest); color: #fff; }
+.page-end h2 { color: #fff; }
+.page-end p { color: rgba(255,255,255,.78); font-size: 17px; margin: 0; max-width: 34em; }
+.page-end .btn-ink { background: var(--lime); color: var(--ink); }
+.page-end .btn-line { background: transparent; color: #fff; border-color: rgba(255,255,255,.35); }
+
+.plans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 44px; align-items: stretch; }
+.plan { position: relative; display: flex; flex-direction: column; gap: 10px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 26px 24px; }
+.plan.featured { border: 2px solid var(--ink); box-shadow: var(--shadow); }
+.plan-badge { position: absolute; top: -13px; left: 24px; margin: 0; padding: 4px 12px; border-radius: 999px; background: var(--lime); font-size: 12.5px; font-weight: 700; }
+.plan h2 { margin: 0; font-size: 22px; font-weight: 700; }
+.plan-for { margin: 0; color: var(--ink-2); font-size: 15px; }
+.plan-cost { margin: 10px 0 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.plan-cost strong { font-size: 36px; font-weight: 700; letter-spacing: -.02em; }
+.plan-cost s { color: var(--ink-3); font-size: 15px; }
+.plan-cost span { color: var(--ink-2); font-size: 15px; }
+.plan-note { margin: 0 0 8px; color: var(--ink-3); font-size: 13.5px; }
+.plan ul { list-style: none; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.plan li { font-size: 15px; color: var(--ink-2); padding-left: 24px; position: relative; line-height: 1.45; }
+.plan li::before { content: ""; position: absolute; left: 0; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--lime); }
+.plans-small { margin: 20px auto 0; max-width: 60em; text-align: center; color: var(--ink-3); font-size: 13.5px; line-height: 1.6; }
+
+.page-faq { margin: clamp(56px, 7vw, 96px) auto 0; max-width: 760px; }
+.page-faq p { font-size: 16px; line-height: 1.65; color: var(--ink-2); margin: 0 0 18px; }
+.page-faq strong { color: var(--ink); }
+.page-faq a { color: var(--olive); text-decoration: underline; }
+
+@media (max-width: 1080px) { .plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .plans { grid-template-columns: 1fr; }
+}
